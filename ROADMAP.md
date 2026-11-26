@@ -90,10 +90,12 @@ foram descartados ou implementados. Até lá, só o que está acima é atual.
 O plano completo, com fases, método, estágios, bootstrap e decisões em aberto,
 está em [`design/cgen-em-keel.md`](design/cgen-em-keel.md). Aqui, só o resumo.
 
-- **Pré-requisito:** a `keel_libs` fechada (coleções, `string`/`strview`, o que o
-  motor usa: texto, tabelas, ordenação). Não adianta iniciar o `cgen` em keel sem
-  elas. A `keel_libs` mais a base compilada em keel já é, sozinha, um passo na
-  direção de keel escrita em keel.
+- **Pré-requisito:** `coll` e `str` fechadas (`matrix`/`tensor` não entram; o
+  `cgen` não os usa). De `str`: `strbuf`/`strview` com comparação contra
+  literal C e `join_path`; de `coll`: `map` de hash com chave `strview` e
+  ordenação por comparador. Não adianta iniciar o `cgen` em keel sem elas. A
+  `keel_libs` mais a base compilada em keel já é, sozinha, um passo na direção
+  de keel escrita em keel.
 - **0.5.0, a estreia.** Arruma a casa (os achados baratos da revisão 03: X1 a X4,
   Q1 a Q13, S2, Q9, a divisão do `stop_gen.c`), troca a base do bootstrap pela
   base real compilada pelo `cgen`, e porta o primeiro módulo e as folhas (léxico,

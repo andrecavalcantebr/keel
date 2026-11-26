@@ -35,19 +35,28 @@ vale por duas razões, e as duas contam como critério de sucesso:
   tropeçar volta como relatório (`achados/README.md`), com repro mínimo, e não
   como pedido de construção.
 - Que o C do `cgen` seja igual ao de antes, nem entre estágios. Keel escrito do
-  jeito de keel gera um C diferente do escrito à mão, e exigir o contrário seria
-  exigir que o port imitasse o original. O oráculo é o que o `cgen` **produz**:
-  compilando o `golden/`, cada estágio gera exatamente o `expected/` escrito à
-  mão, nos dois perfis (§6).
+  jeito de keel pode gerar um C diferente do que já está escrito, até porque há
+  construções keel que são mais simples de usar e geram um C "mais complexo";
+  exigir o contrário seria exigir que o port imitasse o original. 
+  O oráculo é o que o `cgen` **produz**: compilando o `golden/`, cada estágio 
+  gera exatamente o `expected/` escrito à mão, nos dois perfis (§6).
 - Reescrever por reescrever. O port de um módulo só vale se o módulo fica igual
   ou melhor de ler, de testar e de depurar; a regra de cada passo está na §5.
+- Um teto de desempenho que trava o port sem informar. Keel não deveria piorar
+  o desempenho — ao contrário, tende a favorecer vetorização —, mas isso não é
+  medido ainda. O critério é medir e alarmar, não bloquear (§6.4).
 
 ## 2. Pré-requisitos
 
-1. **A `keel_libs` fechada** (coleções, `string`/`strview`, o que faltar para
-   texto, tabelas e ordenação). O inventário do que o motor usa e como ficaria em
-   keel está na §4; o André dispara o trabalho nas bibliotecas antes de começar a
-   Fase 1.
+1. **`coll` e `str` fechadas** (`matrix` e `tensor` não entram; não há uso
+   delas no `cgen`). De `str`: `strbuf` e `strview`, com comparação contra
+   literal C sem `strlen` por chamada (lacuna de hoje), `split` iterável além
+   de `split_first`, e um `join_path` pequeno para o `tool/`. De `coll`: um
+   `map` de hash com chave `strview` (substitui a tabela de símbolos linear,
+   ROADMAP §5 "Medido e adiado") e ordenação por comparador (o motor usa
+   `qsort` em `tool/run_cc.c`, e `coll` não lista `sort` hoje). O inventário
+   completo do que o motor usa está na §4; o André dispara o trabalho nas
+   bibliotecas antes de começar a Fase 1.
 2. **A 0.4.1 como estágio 0.** É o último `cgen` só em C, e fica à mão (§7).
 3. **A casa arrumada** (Fase 0, §4): S2, Q9, a divisão do `stop_gen.c`, o resto dos
    achados baratos.
@@ -100,6 +109,18 @@ o registro do que o port revelou. Os números de versão são a proposta da §8.
    O que medir aqui: a base real checa `ptr(b, i)` contra `len`, e o motor às vezes
    escreve por índice no espaço entre `len` e `cap`. Cada caso é achado e vira
    uma troca no motor (`push`) ou uma pergunta à spec.
+5. **Linha de base de desempenho.** Mede-se o tempo de
+   `test/cgen/gen_golden.sh` (mediana de 5 execuções) e o pico de arena na
+   0.4.1, e grava-se em `test/cgen/perf-baseline.txt`, versionado. É a
+   referência do alarme da §6.4.
+6. **O tempo da suíte.** Hoje passa de 10 minutos entre compilar, executar e
+   comparar com os `expected/`; o port vai pressionar isso mais. Entra aqui:
+   paralelizar os casos do `golden/` (`xargs -P` ou equivalente) e, se
+   compensar medir, um cache por hash de (entrada, binário do `cgen`) para não
+   regenerar o que não mudou.
+7. **Oráculo de `#line 0`.** Um `#line 0` já apareceu numa saída gerada durante
+   o uso da `keel_libs` (achado não localizado ainda); nenhuma saída do
+   `golden/` deveria conter isso. Vira checagem barata do `golden/run.sh`.
 
 ### Fase 1 — o piloto e as folhas (0.5.0)
 
@@ -196,9 +217,14 @@ Para cada estágio, o aceite é o mesmo:
 2. **Passa a suíte do cgen inteira**, `unit cli lex parse diag gen golden docs`, e
    o alvo `asan`.
 3. **O C do próprio `cgen` pode e deve diferir** entre os estágios; não é critério.
-4. **Desempenho:** o tempo de `test/cgen/gen_golden.sh` e o pico de arena não passam
-   de um teto combinado **[D6]** (proposta: 1,5× o do estágio 0), medidos antes
-   de cada fase.
+4. **Desempenho: medir e alarmar, não bloquear [D6].** Compara-se o tempo de
+   `test/cgen/gen_golden.sh` (mediana de 5 execuções) e o pico de arena com a
+   linha de base da Fase 0 (`test/cgen/perf-baseline.txt`), a cada fase. Um
+   desvio de tempo acima de 1,5× dispara investigação, não trava o commit —
+   keel não deveria piorar o desempenho (ao contrário, tende a favorecer
+   vetorização), mas isso ainda não é medido o bastante para virar portão de
+   aceite. A arena é determinística e não deveria mudar fora da D5; mudança
+   nela entra sempre com justificativa registrada.
 
 O estágio 2 existe para provar que o `cgen` em keel compila a si mesmo e que o
 binário que sai continua passando nos dois oráculos. Se o estágio 2 falhar onde o
@@ -207,20 +233,26 @@ binário que sai continua passando nos dois oráculos. Se o estágio 2 falhar on
 
 ## 7. Bootstrap: de onde sai o estágio 0
 
-Quem clona o repositório precisa de um `cgen` para compilar o `cgen`. Há duas
-fontes honestas **[D1]**:
+Quem clona o repositório precisa de um `cgen` para compilar o `cgen`. **[D1,
+decidido]** O estágio 0 é o binário da 0.4.1, com `coll` e `str` fechadas como
+dependência em fonte (§2) — não `matrix` nem `tensor`, que o `cgen` não usa.
+Duas fontes honestas para esse binário:
 
-- **(a)** o binário da release anterior (o estágio 0 é o `cgen` da 0.4.1 no
-  `PATH`, ou apontado por `CGEN_STAGE0`);
+- **(a)** o binário da release anterior no `PATH`, ou apontado por
+  `CGEN_STAGE0` — o caminho de quem desenvolve;
 - **(b)** o C gerado do estágio 1, versionado no repositório e renovado a cada
-  release (`bootstrap/`), de modo que `git clone && make` precise só de um compilador C.
+  release (`bootstrap/`), de modo que `git clone && make` precise só de um
+  compilador C — o que garante que o projeto sempre se constrói do zero.
 
-A proposta é fazer as duas: (b) é o que garante que o projeto sempre se constrói
-do zero, e (a) é o caminho de quem desenvolve. O custo de (b) é o C gerado no
-repositório e a disciplina de atualizá-lo; o ganho é nunca depender de um binário
-que ninguém mais tem. O que o `transform` faz hoje pelo `gen/` da base é o mesmo
-papel de (b), e o `transform` sai quando a base real o substitui, na Fase 0, ou, se
-a Fase 0 mostrar que ele ainda é necessário, no fim da 5.
+As duas convivem: `bootstrap/` nasce já com o piloto da Fase 1 (não espera a
+Fase 5) e cresce módulo a módulo. O hook de pre-push confere que `bootstrap/`
+bate com o que o estágio 0 gera agora, para não ficar velho. Como verificação
+extra (não critério de aceite, que continua sendo §6.1): o C do estágio 1 e o
+do estágio 2, gerados do mesmo `.k`, devem sair byte a byte iguais — o `cgen`
+é determinístico, e isso aponta um `bootstrap/` desatualizado cedo. O que o
+`transform` faz hoje pelo `gen/` da base é o mesmo papel de (b), e o
+`transform` sai quando a base real o substitui, na Fase 0, ou, se a Fase 0
+mostrar que ele ainda é necessário, no fim da 5.
 
 ## 8. Versões
 
@@ -237,36 +269,53 @@ a Fase 0 mostrar que ele ainda é necessário, no fim da 5.
 A 1.0.0 não é só o último commit do port: é o lançamento, com tudo o que isso
 pede (site, documentação em inglês, a história de adoção incremental contada com o
 `cgen` como exemplo). Esse trabalho tem plano próprio, que este documento não
-cobre. As versões intermediárias podem se mexer; o que não muda é que **cada uma
-sai com o golden e a suíte verdes, e traz achados fechados**. Se uma fase se
-alongar, sai uma versão intermediária de correção sem parar o port.
+cobre. **[D2, decidido]** O mapa acima é a proposta, com flexibilidade: as
+versões intermediárias podem se mexer; o que não muda é que **cada uma sai com
+o golden e a suíte verdes, e traz achados fechados**. Se uma fase se alongar,
+sai uma versão intermediária de correção sem parar o port. Em particular, a
+Fase 1 só abre com `coll` e `str` fechadas (§2); se a 0.5.0 chegar ao fim da
+Fase 0 sem isso, ela sai só com a Fase 0 (casa arrumada, base real), e a
+estreia (piloto, lexer, `diag`) passa para a 0.6.0, com o restante deslocado.
 
-## 9. Decisões em aberto
+## 9. Decisões
 
-| # | Decisão | Proposta | Quando |
-| :-: | :-- | :-- | :-- |
-| D1 | De onde sai o estágio 0 (§7) | as duas: binário da release anterior e o C do estágio 1 versionado | antes da Fase 1 |
-| D2 | Mapa de versões da §8 | o da tabela | agora |
-| D3 | Política de nomes: um módulo keel prefixa o símbolo com o nome do módulo; o motor usa `k_*`, e os `.c` que sobram em C chamam esses nomes | decidir com o piloto da Fase 1, com um caso real (`diag` ou `names`); o ponto é não renomear em massa as chamadas de C | Fase 1 |
-| D4 | Nível 1 basta, ou todo módulo vai ao nível 2? | nível 2 só onde o ganho aparece; a transliteração pode ficar | por módulo |
-| D5 | O AST em `extent` (colunas), ou o `buffer` de structs de hoje | decidir na Fase 2, medindo tempo e arena | Fase 2 |
-| D6 | O teto de desempenho dos estágios | 1,5× em tempo, 1,0× no pico de arena do estágio 0 | antes da Fase 1 |
-| D7 | Onde mora o `.k` do motor: `src/` ao lado do `.c`, ou árvore própria (`src-k/`) | ao lado, durante a migração; o `.c` e o `.k` do mesmo módulo nunca coexistem no mesmo commit | Fase 1 |
+Todas fechadas em 2026-11-26.
+
+| # | Decisão | Fechada como |
+| :-: | :-- | :-- |
+| D1 | De onde sai o estágio 0 (§7) | as duas: (a) binário da 0.4.1 no `PATH`/`CGEN_STAGE0`, com `coll`+`str` fechadas em fonte; (b) o C do estágio 1 versionado em `bootstrap/`, nascendo já no piloto e renovado a cada módulo; conferido pelo pre-push |
+| D2 | Mapa de versões da §8 | o da tabela, com flexibilidade; portão explícito: a Fase 1 só abre com `coll`+`str` fechadas, senão a 0.5.0 sai só com a Fase 0 e tudo desloca uma versão |
+| D3 | Política de nomes | o módulo keel já dá o prefixo (`KAst`, `KSymbol` já existem); sem renomeação em massa das chamadas de C, só o nome correto de cada coisa; revisitar no piloto da Fase 1 se aparecer atrito |
+| D4 | Nível 1 basta, ou todo módulo vai ao nível 2? | nível 2 só onde compensar; nível 1 (C legal em keel) fica onde não compensar — o que importa é que no fim tudo esteja em `.k`, não que todo módulo chegue ao nível 2 |
+| D5 | O AST em `extent` (colunas), ou o `buffer` de structs de hoje | medir na Fase 2 e decidir depois; ligado à discussão à parte sobre `parallel` sobre `extent` — só vale a troca se medir ganho real de desempenho (hoje discutível) |
+| D6 | O teto de desempenho dos estágios | sem teto de aceite — keel não deveria piorar desempenho, mas isso não é medido o bastante para travar o port nisso; mede-se contra a linha de base da Fase 0 e alarma-se (investiga, não bloqueia) a 1,5× em tempo; arena sem teto, mudança só com justificativa (§6.4) |
+| D7 | Onde mora o `.k` do motor | ao lado do `.c`, aos poucos, durante toda a migração; o que muda é o C/H *gerado* (`gen-k/`), que sai do commit e entra no `Makefile` — não o `.k` fonte |
 
 ## 10. Riscos
 
 - **O `cgen` em keel só funciona se o `cgen` em C funciona nos recursos que o
-  próprio código dele usa.** Um bug do estágio 0 em, por exemplo, `match` ou
-  `defer`, bloqueia o port daquele módulo. O remédio é o fluxo de achados:
-  o bug entra no `golden/`, é consertado em C, e o estágio 0 passa a ser a
-  release seguinte.
-- **Texto e tabelas.** O motor trabalha com `keel_slice_char`, comparação de nomes,
-  tabela de símbolos, ordenação de edições, e `printf` do `tool/`. Se a
-  `keel_libs` não os traz do jeito certo na Fase 1, o port volta a ser C com
-  extensão `.k`; a pré-condição da §2 existe para evitar isso.
-- **Tempo de compilação.** Cada `.k` passa pelo `cgen` antes do `cc`; o ciclo de
-  edição do `cgen` fica mais lento. Medir no piloto e ajustar o `Makefile`
-  (dependência por módulo, não por arquivo).
+  próprio código dele usa.** Risco baixo: o `cgen` já está em uso real (o
+  próprio `keel_libs`, os casos do golden), então `match`, `defer` e o
+  resto já são exercitados. Se ainda assim um bug do estágio 0 bloquear o
+  port de um módulo, o remédio é o fluxo de achados: o bug entra no `golden/`,
+  é consertado em C, e o estágio 0 passa a ser a release seguinte.
+- **Texto e tabelas.** O motor trabalha com `keel_slice_char`, comparação de
+  nomes, tabela de símbolos, ordenação de edições, e `printf` do `tool/`. A
+  pré-condição da §2 é exatamente isto: `coll` precisa trazer `map` de
+  `strview` e um comparador de ordenação, e `str` precisa trazer `strbuf`,
+  `strview` e a comparação contra literal C sem `strlen` repetido. Falta
+  disso faz o port voltar a ser C com extensão `.k`.
+- **Tempo de compilação, e o tempo da suíte junto.** Cada `.k` passa pelo
+  `cgen` antes do `cc`; o ciclo de edição do `cgen` fica mais lento. Mas o
+  problema já existe hoje: a suíte inteira já passa de 10 minutos entre
+  compilar, executar e comparar com os `expected/`, e o port vai pressionar
+  isso mais. Medir no piloto e ajustar o `Makefile` (dependência por módulo,
+  não por arquivo); a Fase 0 já entra com paralelização e cache dos casos do
+  `golden/` (§4).
+- **Um `#line 0` já apareceu numa saída gerada**, ao usar a `keel_libs` (achado
+  ainda não localizado com precisão). A Fase 0 ganha uma checagem barata no
+  `golden/run.sh` contra isso (§4), para não deixar passar de novo sem ser
+  notado.
 - **Diagnósticos do depurador.** O `#line` aponta para o `.k`, ótimo, mas o
   `gdb` precisa do mapa; a Fase 1 mede se o fluxo de depuração fica pior ou melhor.
 - **Fadiga de migração.** 22 mil linhas é muito. As fases são cortadas para que
@@ -276,3 +325,26 @@ alongar, sai uma versão intermediária de correção sem parar o port.
 
 Mudança de linguagem, novo normativo, Windows, paralelizar o carregamento de
 módulos (embora o S2 o torne possível), e a 1.0.0 em si (site, tradução).
+
+## 12. Registro do port
+
+Este é o projeto que prova a razão de existir da keel: migração para um
+ambiente mais seguro, com mais produtividade na escrita do que C, num software
+médio — não um exercício de brinquedo. Essa história é parte da entrega, não
+um subproduto; é matéria-prima do relato de adoção da 1.0.0 (§8).
+
+Cada fase fechada (§4) ganha uma entrada em `design/cgen-em-keel-diario.md`,
+com o mesmo modelo:
+
+- **O que portou.** Módulos, de que nível (§5) para que nível.
+- **Dificuldades.** O que o port tropeçou, com link para o achado
+  (`achados/README.md`) quando virou um.
+- **Ganhos e prejuízos.** Legibilidade, tamanho do `.k` contra o `.c` que saiu,
+  o que `outcome`/`match`/`defer`/`foreach` substituíram e como ficou.
+- **Métricas.** Linhas antes/depois, tempo de `gen_golden.sh` e pico de arena
+  contra `test/cgen/perf-baseline.txt` (§6.4).
+- **Lições.** O que valeria para quem for portar um projeto C médio para keel,
+  fora do `cgen`.
+
+O diário é o rascunho; o relato final da 1.0.0 (fora do escopo deste
+documento, §11) o consolida.

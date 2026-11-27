@@ -104,3 +104,5 @@ test/cgen/gen/share|use.k|-
 088-pool-entity|app/pl.k|app.pl
 089-pub-import|app.k facade.k middle.k owner.k|-
 090-aggregate-objects|aggregate.k|-
+091-generic-pointer-foreign-type|app/use.k id.k|app.use
+092-module-name-collides-with-own-type|view.k|view

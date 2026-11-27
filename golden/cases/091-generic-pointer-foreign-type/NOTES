@@ -1,0 +1,36 @@
+Notas do caso.
+
+Achado 1 da keel_libs (0.4.2, `../keel_libs/Achados/coll/typedef_generic/`):
+`box strview` (um `typedef` de outro módulo, usado só por ponteiro no campo
+do `modifier`) gerava C com `strview` sem definição. Este caso isola a causa
+sem depender de `coll`/`str`: `holder type T` guarda `T *ptr`, e é instanciado
+com `Id`, um `typedef i32 Id;` de outro módulo (`id.k`).
+
+Comentários dos esperados
+=========================
+
+**`id.type.h`**, **`id.h`** (c23, c11)
+
+o módulo `id`, que só declara `typedef i32 Id;`; sai mangled (`id_Id`), e o
+par existe porque `app.use` o importa (backend §4.1, regra 2).
+
+**`holder.type.h`**, **`holder.h`** (c23, c11)
+
+o par do módulo genérico, vazio: `box` e a função `make`/`ok` mencionam `T`,
+então pertencem à instância (backend §4.3, regra 1; §4.4.1, regra 5).
+
+**`holder_box_id_Id.type.h`**, **`holder_box_id_Id.h`** (c23, c11)
+
+a instância `box Id`. O campo `T *ptr` só usa `T` por ponteiro — ao contrário
+de um argumento que já é outra instância (sempre um `struct` com tag, que
+basta adiantar com `typedef struct X X;`), `Id` é o `typedef` de outro módulo
+e pode não ter tag nenhuma para adiantar: por isso o `.type.h` inclui
+`id.type.h` por completo, do mesmo jeito que faria se o campo guardasse `Id`
+por valor. Esse include que faltava era o bug: sem ele, o C gerado citava
+`id_Id *ptr` sem a declaração do tipo.
+
+**`app/app_use.type.h`**, **`app/app_use.h`**, **`app/app_use.c`**, **`main_app_use.c`** (c23, c11)
+
+o módulo cliente, que declara `main`: sem `proof.c` (`golden/README.md`,
+"Casos com main"). O `.c` inclui o `.h` da instância e o de `id`, porque usa
+os dois símbolos (`backend §4.4.1`, regra 7).

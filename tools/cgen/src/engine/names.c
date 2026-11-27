@@ -108,7 +108,18 @@ const KSymbol *k_symbol_resolve(const KSymbolTable *table, keel_slice_char name)
     size_t len = k_name_normalize(name, (keel_slice_char){sizeof compact, compact});
     if (len == SIZE_MAX) return NULL;
     name = (keel_slice_char){len, compact};
-    const KSymbol *plain = k_symtab_lookup(table, name);
+    /* the module's own self-qualifier placeholder (ast.c, K_SYM_MODULE with no `origin`) sits
+       first in the table, ahead of anything the module declares: a plain lookup would let it
+       shadow a real declaration of the same name (`module strview` with `typedef ... strview;`).
+       It is a last resort, read only when no real symbol of that name exists. */
+    const KSymbol *plain = NULL;
+    for (size_t i = 0; i < table->len; i++) {
+        const KSymbol *s = keel_buffer_KSymbol_ptr(table, i);
+        if (!k_symtab_same_name(s->name, name)) continue;
+        if (s->kind == K_SYM_MODULE && !s->origin) { if (!plain) plain = s; continue; }
+        plain = s;
+        break;
+    }
     if (plain && plain->kind != K_SYM_MODULE) return plain;
 
     size_t prefix = name.len;

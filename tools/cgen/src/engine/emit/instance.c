@@ -548,6 +548,18 @@ int k_em_binder_use(const Emit *e, size_t k) {
     return use;
 }
 
+/* Whether binder k's C spelling is a bare tag reference (`struct recs_Person`, written
+ * by the user as `struct Person` when naming the argument): C forward-declares a tag with
+ * the keyword alone, so a field that holds it only by pointer needs no further declaration.
+ * A plain name (a `typedef`, built-in or not) carries no such keyword and has no tag to
+ * forward-declare — a pointer field needs its real .type.h just as a by-value one does. */
+static bool arg_is_tag_ref(const Emit *e, size_t k) {
+    keel_slice_char sp = e->inst->arg_spell[k].len ? e->inst->arg_spell[k] : e->inst->arg[k];
+    return (sp.len > 7 && memcmp(sp.ptr, "struct ", 7) == 0) ||
+           (sp.len > 6 && memcmp(sp.ptr, "union ", 6) == 0) ||
+           (sp.len > 5 && memcmp(sp.ptr, "enum ", 5) == 0);
+}
+
 static void emit_file(Emit *e, KEmitFile which) {
     bool type_h = which == K_EMIT_TYPE_H;
     char path_buf[NAME_CAP], guard_buf[NAME_CAP], type_buf[NAME_CAP];
@@ -576,15 +588,19 @@ static void emit_file(Emit *e, KEmitFile which) {
         for (int pass = 0; pass < 2; pass++)
             for (size_t k = 0; k < e->inst->argc && e->ok && !e->inst->unit_len; k++) {
                 if (!e->inst->arg_module[k].len) {
-                    /* a plain type of another module (a `typedef` of `box`): its .type.h, when a field holds it by value */
+                    /* a plain type of another module (a `typedef` of `box`): its .type.h, when a field
+                     * holds it by value, or by pointer without a tag keyword to forward-declare with */
                     const KAstNode *mn = keel_buffer_KAstNode_ptr(&e->ast->nodes, e->ast->module);
                     size_t pre = 0;   /* the `dim` and `tags` binders come before the `type` ones in the arguments */
                     for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (k_token_is_ident(k_em_tok(e->ast, j))) pre++;
                     for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (k_token_is_ident(k_em_tok(e->ast, j))) pre++;
-                    if (pass == 0 && e->inst->user && k >= pre && binder_use_in_fields(e, k - pre) == 2) {
-                        char path[NAME_CAP];
-                        size_t pl = k_em_header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", path, sizeof path);
-                        if (pl) { raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n"); }
+                    if (pass == 0 && e->inst->user && k >= pre) {
+                        int bu = binder_use_in_fields(e, k - pre);
+                        if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {
+                            char path[NAME_CAP];
+                            size_t pl = k_em_header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", path, sizeof path);
+                            if (pl) { raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n"); }
+                        }
                     }
                     continue;
                 }

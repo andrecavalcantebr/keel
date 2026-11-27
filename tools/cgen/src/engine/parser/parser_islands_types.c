@@ -106,11 +106,14 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
     }
     if (spec.kind == K_SPEC_NAMED_TYPE) {
         const KSymbol *s = k_symbol_resolve(symbols, spec.type_name);
-        /* `typedef buffer u8 text;`: the name stands for that instance, written in the module that declares it */
+        /* `typedef buffer u8 text;`: the name stands for that instance, written in the module that declares it.
+         * A typedef is transparent all the way down (`typedef slice.cursor cursor;` over `pub typedef struct
+         * {...} cursor;`, neither a modifier): any recognized kind the chase reaches is the real type, not just
+         * a modifier instance — only an unresolved link (KT_NONE) falls back to this alias's own named identity. */
         if (s && s->kind == K_SYM_TYPE && s->alias.len && depth < 4) {
             const KSymbolTable *home = s->origin && s->origin->ast ? s->origin->ast->symbols : symbols;
             int al = isl_kt_from_text_depth(c, home, s->alias, depth + 1);
-            if (al >= 0 && isl_kt(c, al)->kind == KT_MODIFIER) return al;
+            if (al >= 0 && isl_kt(c, al)->kind != KT_NONE) return al;
         }
         isl_kt(c, t)->kind = k_primitive_name(spec.type_name) ? KT_PRIM : KT_NAMED;
         if (s) { isl_kt(c, t)->module = s->origin; isl_kt(c, t)->name = s->name; }

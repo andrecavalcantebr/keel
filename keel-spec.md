@@ -15,7 +15,7 @@
 > [rationale](keel-rationale.md#por-que-a-base-é-copyleft-com-exceção-e-não-gpl-simples-nem-mit)
 > para o argumento. Esta nota não é normativa.
 
-**Versão descrita: keel 0.4.1.** Regra, diagnóstico ou opção que entrou ou mudou depois da 0.1.2 leva a marca *(desde 0.2.0)*, *(desde 0.3.0)* ou *(desde 0.4.0)*, conforme a versão em que sai; o registro por versão está em [`CHANGELOG.md`](CHANGELOG.md).
+**Versão descrita: keel 0.4.2.** Regra, diagnóstico ou opção que entrou ou mudou depois da 0.1.2 leva a marca *(desde 0.2.0)*, *(desde 0.3.0)*, *(desde 0.4.0)* ou *(desde 0.4.2)*, conforme a versão em que sai; o registro por versão está em [`CHANGELOG.md`](CHANGELOG.md).
 
 Este documento especifica a sintaxe, o reconhecimento, as transformações e as restrições de keel. As decisões e justificativas pertencem ao [rationale](keel-rationale.md); a representação e a emissão formal de C pertencem ao [keel-c-backend.md](keel-c-backend.md); a interface de linha de comando pertence à ferramenta [cgen-tool-spec.md](cgen-tool-spec.md).
 
@@ -625,7 +625,7 @@ priv i32 helper(i32 x) { return x; }
 
 **Reconhecimento**
 
-- A declaração de módulo estabelece o qualificador de seus símbolos. Os imports carregam interfaces keel e registram qualificadores e aliases.
+- A declaração de módulo estabelece o qualificador de seus símbolos, e o próprio módulo pode escrevê-lo sobre eles: em `module shapes`, `shapes.matrix(C, R)` é o modificador `matrix`, como `matrix(C, R)` *(desde 0.4.2)*. Os imports carregam interfaces keel e registram qualificadores e aliases.
 - A coleta registra as declarações reconhecidas do arquivo antes da resolução dos usos. A análise de cada corpo respeita os escopos léxicos.
 - `import_c` introduz uma inclusão C. keel não abre o header nem registra os tipos, funções, variáveis ou macros que ele possa declarar.
 - `extern_c` delimita texto C preservado, sem tradução de construções keel. O registro de nomes explícitos pode distinguir variável e função segundo a §2.3, sem determinar seus tipos.
@@ -821,7 +821,7 @@ Os parâmetros ficam na linha `module`, e não no `modifier`, porque a unidade
 instanciada é o módulo: todos os seus modificadores e funções compartilham os
 argumentos.
 
-Os parâmetros pertencem à linha `module`, nesta ordem: `dim`, `tags`, `type`. Cada um admite lista separada por vírgulas. O uso espelha a assinatura: `blocos.bloco(3) i32`, `marked.mark Kind i32`. Um modificador de módulo com `dim` leva, no uso, um valor para cada `dim` da linha `module`, entre parênteses e antes dos tipos; com mais ou menos valores, ou sem eles, o uso é `modifier-dimension-count`. *(desde 0.3.0)* `modifier` e `instance` são declarações de arquivo; `byref` segue o nome do modificador. Um módulo pode declarar mais de um modificador, e o nome do módulo não precisa coincidir com o de nenhum deles.
+Os parâmetros pertencem à linha `module`, nesta ordem: `dim`, `tags`, `type`. Cada um admite lista separada por vírgulas. O uso espelha a assinatura: `blocos.bloco(3) i32`, `marked.mark Kind i32`. Um modificador de módulo com `dim` leva, no uso, um valor para cada `dim` da linha `module`, entre parênteses e antes dos tipos; com mais ou menos valores, ou sem eles, o uso é `modifier-dimension-count`. Do mesmo modo, um modificador de módulo com `type` leva, no uso, um argumento de tipo para cada `type` da linha `module`, depois das dimensões; com mais ou menos argumentos, ou sem eles (`m *t` onde se esperava `m u32 *t`), o uso é `modifier-argument-count` *(desde 0.4.2)*. Dentro do próprio módulo genérico o nome sem argumentos é o da instância corrente e não é uso. *(desde 0.3.0)* `modifier` e `instance` são declarações de arquivo; `byref` segue o nome do modificador. Um módulo pode declarar mais de um modificador, e o nome do módulo não precisa coincidir com o de nenhum deles.
 
 **Reconhecimento**
 
@@ -847,7 +847,7 @@ Definir modificadores de tipos e expandir suas declarações para os argumentos 
 12. Com argumento qualificado `const`, ficam indisponíveis os verbos que têm escrita explícita reconhecida no valor tornado constante: atribuição simples, atribuição composta, incremento ou decremento. O reconhecimento segue o campo declarado e seus acessos explícitos por valor, índice ou desreferenciamento; ser uma expressão lvalue, por si só, não é escrita. Para um campo `const T *ptr`, atribuir a `ptr` é permitido, mas atribuir a `*ptr` ou `ptr[i]` não é. Inicializar um membro constante é permitido; atribuir posteriormente a esse membro, ou a um agregado conhecido que o contém por valor, não é.
 13. A indisponibilidade é calculada por instância e propagada pelas chamadas keel conhecidas: se um verbo chama outro indisponível, também fica indisponível. A propagação termina quando nenhuma nova função é marcada. O parser guarda a causa direta e a cadeia de chamadas, suprime a emissão dos corpos indisponíveis e emite `verb-not-in-instance` na posição de uma chamada reconhecida que permaneceria no programa emitido. Importar o módulo ou instanciar o tipo, sem esse uso, não produz erro apenas pela existência de verbos indisponíveis. O resultado depende do genérico e dos argumentos escritos, não das chamadas presentes em cada importador.
 14. Um verbo que devolve ou recebe `T` por valor é emitido sobre o tipo sem o qualificador de topo.
-15. Um `typedef` que menciona um parâmetro pertence à instância e é emitido por instância. Ele não tem forma escrita com argumento: só modificador aceita argumento em posição de tipo.
+15. Um `typedef` dá nome a um tipo que já existe; quem define um tipo parametrizado é o `modifier`. Um `typedef` que menciona um parâmetro pertence à instância e é emitido por instância. Ele não tem forma escrita com argumento: só modificador aceita argumento em posição de tipo. Em módulo genérico, um `typedef` com corpo `struct`, `union` ou `enum` que menciona um parâmetro define um tipo, e é `typedef-aggregate-of-binder` *(desde 0.4.2)*; a definição se escreve com `modifier`. O `typedef` de um tipo existente (`typedef T *Ref`, `typedef buffer u8 string`) não muda. [R: por que `typedef` não define tipo genérico](keel-rationale.md#por-que-typedef-não-define-tipo-genérico)
 16. O uso de um modificador instancia suas declarações e, recursivamente, os modificadores usados por elas. A identidade inclui todos os argumentos canônicos. Um uso finito aninhado, como `stack stack i32`, é permitido, até o limite de profundidade de aninhamento da implementação; acima dele, `instance-depth`.
 17. `byref` recusa parâmetros por valor e diagnostica a cópia entre instâncias. Retorno por valor é permitido, sujeito à procedência da memória.
 18. Em módulo genérico, o default é `pub inline`. Declarações fora de linha exigem que um módulo do programa coloque seus corpos por `instance`.
@@ -2822,7 +2822,7 @@ foreach (u8 q, size_t i : weights) { acc += q; }
 
 #### 4. Erros
 
-De keel, na tradução; condições no [catálogo](#62-catálogo): `protocol-not-satisfied`, `modifier-dimension-count`, `from-without-target`. Do backend: `bitbuffer-width-invalid` (tradução, pelo compilador C) e, em execução debug, `index-out-of-length`, `set-out-of-length` e `bit-value-out-of-width`.
+De keel, na tradução; condições no [catálogo](#62-catálogo): `protocol-not-satisfied`, `modifier-dimension-count`, `modifier-argument-count`, `from-without-target`. Do backend: `bitbuffer-width-invalid` (tradução, pelo compilador C) e, em execução debug, `index-out-of-length`, `set-out-of-length` e `bit-value-out-of-width`.
 
 #### 5. Casos especiais
 
@@ -3236,6 +3236,8 @@ esse vínculo no C emitido, conforme seu contrato de mapeamento de linhas.
 | `type-param-shadows-type` | Parâmetro `type` apagado com nome de tipo conhecido no escopo | `error` | keel | §4.4 |
 | `type-arg-foreign` | Argumento de tipo escrito num parâmetro `type` apagado (§4.4, regra 13) que é de outro módulo | `error` | keel | §4.4 |
 | `modifier-dimension-count` | Modificador de módulo com `dim` usado com número de dimensões diferente do declarado na linha `module`, inclusive sem nenhuma *(desde 0.3.0)* | `error` | keel | §4.3 |
+| `modifier-argument-count` | Modificador de módulo com `type` usado com número de argumentos de tipo diferente do declarado na linha `module`, inclusive sem nenhum *(desde 0.4.2)* | `error` | keel | §4.3 |
+| `typedef-aggregate-of-binder` | `typedef` com corpo `struct`, `union` ou `enum` que menciona parâmetro do módulo genérico (`dim`, `tags` ou `type`) *(desde 0.4.2)* | `error` | keel | §4.3 |
 | `role-position` | Papel fora de posição admitida | `error` | keel, na tradução | §4.12 |
 | `role-missing` | Corpo cujo retorno depende de parâmetro, ou que invalida ou consome parâmetro, sem o papel correspondente na assinatura *(desde 0.2.0)* | `error` | keel, na tradução | §4.12 |
 | `return-may-escape` | Retorno de expressão que contém, como operando, símbolo que depende de origem local ou de parâmetro sem o papel *(desde 0.2.0)* | `warning` | keel, na tradução | §4.12 |

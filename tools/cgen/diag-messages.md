@@ -155,7 +155,7 @@ O conteúdo das tabelas é em inglês, como o código.
 | `restrict-on-container` | `restrict` does not apply to the type `%s`: qualify a pointer to it (`T *restrict p`) | `restrict` written before a modifier: the `note` gives the form with a pointer |
 | `specific-format-unavailable` |  | The module uses `f16` or `bf16`, and the target does not offer the format |
 | `bitbuffer-width-invalid` |  | An instance of `bitbuffer` or `bitslice` with `W` outside `1..8*sizeof(T)`, a signed or non-integer `T`, or a `bool` with `W` other than 1 |
-| `nonconstant-dim` | the dimension `%s` of `%s` is not known at translation time: write a decimal literal or a `constexpr` | An argument of `dim` that is not a decimal literal or a `constexpr` with a known decimal initializer |
+| `nonconstant-dim` | the dimension `%s` of `%s` is not known at translation time: write a decimal literal of up to 18 digits or a `constexpr` | An argument of `dim` that is not a decimal literal of up to 18 digits or a `constexpr` with a known decimal initializer |
 | `alloc-overflow` |  | `arena.alloc` whose `n * sz` does not fit in `size_t` |
 | `entity-generation-mismatch` |  | `pool.ptr(p, e)` whose `e` is out of `p`'s capacity, or whose generation does not match the slot's |
 | `pool-generation-overflow` |  | `pool.free` whose slot's generation is already `UINT32_MAX` |
@@ -192,6 +192,8 @@ O conteúdo das tabelas é em inglês, como o código.
 | `type-param-shadows-type` | the erased type parameter `%s` has the name of a known type: choose another name | An erased `type` parameter with the name of a type known in scope |
 | `type-arg-foreign` | `%s` erases to `sizeof`/`alignof` here, and is from another module: write it in a local type, or pass the instance some other way | A type argument of an erased `type` parameter that is from another module |
 | `modifier-dimension-count` | `%s` takes %s dimension value(s), one per `dim` of its module, and %s are written here: put them in parentheses after the name, as in `name(4) T` | A modifier of a `dim` module written with another number of dimensions than the `module` line declares, none included |
+| `modifier-argument-count` | `%s` takes %s type argument(s), one per `type` of its module, and %s are written here: write them after the name, as in `name u32` | A modifier of a generic module with `type` used with a number of type arguments other than the module line declares, including none |
+| `typedef-aggregate-of-binder` | `typedef` defines a type that depends on the module parameter `%s`: typedef is allowed only in use, not in the definition of a generic type; use modifier instead of typedef | A `typedef` with a `struct`, `union` or `enum` body that mentions a parameter of a generic module |
 | `role-position` | `%s` is a role: a role stands before the type of a parameter, and only `child` before the return type | A role outside an admitted position |
 | `role-missing` | the body %s `%s`: the signature needs %s | A body whose returned symbol depends on a parameter, or that invalidates or consumes a parameter, with the role missing from the signature |
 | `return-may-escape` | the returned expression holds `%s`, which %s | A returned expression that holds, as an operand, a symbol that depends on local storage or on a parameter without the role |

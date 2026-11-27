@@ -103,7 +103,7 @@
     X(TAG_NOT_IN_SET, "`%s` is not a tag of `%s`") \
     X(TAG_WITHOUT_LABEL, "`%s` of `%s` has no arm in this `match`: every tag of the set has a label") \
     X(RESTRICT_ON_CONTAINER, "`restrict` does not apply to the type `%s`: qualify a pointer to it (`T *restrict p`)") \
-    X(NONCONSTANT_DIM, "the dimension `%s` of `%s` is not known at translation time: write a decimal literal or a `constexpr`") \
+    X(NONCONSTANT_DIM, "the dimension `%s` of `%s` is not known at translation time: write a decimal literal of up to 18 digits or a `constexpr`") \
     X(CANONICAL_NAME_COLLISION, "`%s` is the C name of both `%s` and `%s` in this module: rename one") \
     X(MODIFIER_NAMED_INSTANCE, "a modifier cannot be named `instance`: the word opens the declaration that places an instance's bodies") \
     X(ADDRESS_IN_OBJECT_POSITION, "`%s` takes its object without `&`: the object is written as itself and the address is inserted from the parameter (`%s`)") \
@@ -135,6 +135,8 @@
     X(TYPE_PARAM_SHADOWS_TYPE, "the erased type parameter `%s` has the name of a known type: choose another name") \
     X(TYPE_ARG_FOREIGN, "`%s` erases to `sizeof`/`alignof` here, and is from another module: write it in a local type, or pass the instance some other way") \
     X(MODIFIER_DIMENSION_COUNT, "`%s` takes %s dimension value(s), one per `dim` of its module, and %s are written here: put them in parentheses after the name, as in `name(4) T`") \
+    X(MODIFIER_ARGUMENT_COUNT, "`%s` takes %s type argument(s), one per `type` of its module, and %s are written here: write them after the name, as in `name u32`") \
+    X(TYPEDEF_AGGREGATE_OF_BINDER, "`typedef` defines a type that depends on the module parameter `%s`: typedef is allowed only in use, not in the definition of a generic type; use modifier instead of typedef") \
     X(ROLE_POSITION, "`%s` is a role: a role stands before the type of a parameter, and only `child` before the return type") \
     X(ROLE_MISSING, "the body %s `%s`: the signature needs %s") \
     X(RETURN_MAY_ESCAPE, "the returned expression holds `%s`, which %s") \

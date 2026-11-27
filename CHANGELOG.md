@@ -9,6 +9,38 @@ leva marca.
 
 Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
+## 0.4.2 (2026-11-27)
+
+**Linguagem** (`keel-spec.md`)
+
+- §4.3: o uso de um modificador de módulo com `type` leva um argumento de tipo
+  para cada `type`. Diagnóstico novo: `modifier-argument-count` (erro). Antes,
+  `m *t` passava pelo cgen como C cru e falhava no compilador C
+  (`unknown type name`; achado A3 da keel_libs).
+- §4.3, regra 15: em módulo genérico, `typedef` com corpo `struct`, `union` ou
+  `enum` que menciona parâmetro passa a ser recusado. Diagnóstico novo:
+  `typedef-aggregate-of-binder` (erro), cujo hint manda usar `modifier`. O
+  `typedef` de tipo existente (`typedef T *Ref`, `typedef buffer u8 string`) não
+  muda. O golden 059 passa a declarar `typedef T Elem` (achado N1 da keel_libs).
+
+- §2.5: o módulo pode escrever o próprio qualificador sobre os próprios símbolos
+  (`shapes.matrix(C, R)` dentro de `module shapes`). Era a regra implícita; o
+  texto agora a diz. O cgen deixava `shapes.matrix(...)` passar como C cru
+  (`unknown type name`; achado A9 da keel_libs, sonda `shapes_use`).
+
+**Ferramenta**
+
+- O alvo escrito como `typedef` de uma instância (`typedef buffer u8 text;`,
+  `text t = buffer.of(src, 4);`) infere a instância, como o tipo direto; a
+  instância continua a original (`keel_buffer_u8`), o alias só a nomeia. Antes,
+  `from-without-target` (achado N2 da keel_libs). Sem mudança normativa.
+- `-Wno-<nome>` e `-Werror` passam a valer para os diagnósticos do keel, como o
+  manual (§7.7) e a spec da ferramenta (§7) já diziam (A2); função de módulo com
+  dois modificadores só entra na instância do modificador que a assinatura cita
+  (A1); binder `const T *p` do `walk` (A4, A5); `type T` não usado sem aviso do
+  `cc` (A6); `dim` decimal de até 18 dígitos (A7); `implementation-limit` de
+  instância com posição (A8).
+
 ## 0.4.1 (2026-11-25)
 
 **Linguagem** (`keel-spec.md`)

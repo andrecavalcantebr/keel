@@ -451,6 +451,12 @@ static bool parse(KAst *a,
                 }
             }
         }
+        /* `static` without `pub` is `priv` (spec §4.1, rule 4): internal linkage is not interface */
+        if ((node.kind == K_AST_FUNCTION || node.kind == K_AST_VARIABLE) && !node.is_inline &&
+            node.is_public && !named(a, start, "pub") && node.name_first != node.name_end) {
+            for (size_t j = start; j < node.name_first; j++)
+                if (named(a, j, "static")) { node.is_public = false; break; }
+        }
         if (node.end <= start) return false;
         if (!append(a, node)) return false;
         i = node.end;

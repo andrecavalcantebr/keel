@@ -361,8 +361,8 @@ app/cfg.k  →  app/app_cfg.type.h                tipos
 | variável (`pub` implícito) | — | `extern T var;` | `T var = ...;` |
 | `constexpr` de módulo | definição (§9.2) | — | — |
 | tipo (`pub` implícito) | definição | — | — |
-| função `priv` | — | — | corpo, com `static` |
-| variável `priv` | — | — | definição, com `static` |
+| função `priv`, ou `static` sem `pub` *(desde 0.5.0)* | — | — | corpo, com `static` |
+| variável `priv`, ou `static` sem `pub` *(desde 0.5.0)* | — | — | definição, com `static` |
 | tipo `priv` | definição | — | — |
 | `import_c` | `#include` | — | — |
 | `extern_c { … }` / `pub extern_c { … }` | — | o conteúdo, intacto | — |
@@ -374,7 +374,7 @@ app/cfg.k  →  app/app_cfg.type.h                tipos
 8. O `.type.h` recebe os `import_c`, as diretivas de topo, as definições de tipo (`struct`, `union`, `enum`, `typedef`, `tags` e `extent`), públicas e `priv`, as declarações adiantadas dos campos por ponteiro e os `constexpr` de módulo. [D29](#10-decisões-de-emissão) *Limite conhecido:* um grupo `#if`/`#ifdef` de topo que abrange um tipo e uma função tem a abertura e o fechamento no `.type.h`, e a função, no `.h`, fica fora do grupo. O cgen conta as diretivas só para fechar delimitadores (linguagem §2.1), e não avalia condições; dividir o grupo entre as camadas está pendente.
 9. O `.h` recebe os protótipos e as declarações `extern`, depois os corpos `static inline`, e inclui o `.type.h`: é o arquivo que se inclui para usar o módulo. O conteúdo de `extern_c { … }` sem `[type_h]` entra no `.h` na ordem do fonte, entre os protótipos e as declarações `extern` das declarações vizinhas, intacto e precedido de `#line` com a linha do seu primeiro caractere (§6), para que um erro de C dentro dele caia no `.k`. Os corpos `static inline` de `pub inline` continuam depois de todos os protótipos.
 10. O `.c` recebe os corpos fora de linha, as definições de variável e o conteúdo de `priv extern_c`, este na posição do fonte. O `.c` não repete linha a linha o `.k`: o que a regra 9 e as outras levam aos headers deixa de estar nele, e o `#line` aparece onde o contador diverge (§6).
-11. Quem decide o arquivo é `pub`/`priv` (linguagem §4.1) e a camada (§4.3.1), pela tabela acima.
+11. Quem decide o arquivo é `pub`/`priv` (linguagem §4.1) e a camada (§4.3.1), pela tabela acima. `static` sem `pub` conta como `priv` *(desde 0.5.0)*, e a emissão escreve um único `static`, tenha o autor escrito `static`, `priv` ou `priv static`.
 12. `pub inline` sai `static inline` no `.h`, com o protótipo na seção de protótipos e o corpo depois dela (§4.3.2, regra 3).
 13. Variável pública nunca sai `static` no `.h`, e `const` não é exceção: `pub const float PI = 3.14f;` sai `extern const float PI;` no `.h` e a definição no `.c`. [D30](#10-decisões-de-emissão)
 14. `import_c` vai para o `.type.h`. O header de um `import_c` não inclui gerado do próprio módulo; keel não abre o header para verificar (linguagem §4.1), e o ciclo seria erro do compilador C. [D31](#10-decisões-de-emissão)

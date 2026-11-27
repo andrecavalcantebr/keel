@@ -1,0 +1,24 @@
+O que este caso afirma
+======================
+
+Achado 3 do xprk (0.4.2, `../xprk/keel-achados.md`): `static void f(void) { }`, sem `pub`
+nem `priv`, era `pub` pela regra 2 do §4.1, e o `.h` recebia o protótipo
+`static void s_f(void);`. O gcc avisava `-Wunused-function` em toda unidade que incluía o `.h`.
+Desde a 0.5.0, `static` em função ou variável sem `pub` equivale a `priv` (spec §4.1, regra 4):
+nada disso vai ao `.h`. E `priv static` saía `static static`, que o C recusa; agora sai um
+`static` só (backend §4.1, regra 11).
+
+O caso cobre as quatro formas: `static` função, `static` variável, `priv static` função,
+`priv static` variável. O `.h` declara só `run`.
+
+Comentários dos esperados
+=========================
+
+**`static_priv.c`** (c23, c11)
+
+os quatro símbolos internos com um `static` cada; `priv ` vira `static` e `priv static ` perde
+o `priv `. Os perfis são iguais (só o cabeçalho muda).
+
+**`static_priv.h`**, **`static_priv.type.h`** (c23, c11)
+
+só `run` na interface; o `.type.h` fica vazio de tipos.

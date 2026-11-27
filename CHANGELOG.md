@@ -9,6 +9,21 @@ leva marca.
 
 Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
+## 0.5.0 (em desenvolvimento)
+
+**Linguagem** (`keel-spec.md`)
+
+- §4.1, regras 2 e 4: `static` em função ou variável de nível de módulo, sem
+  `pub`, equivale a `priv`. Antes valia a regra 2 (sem visibilidade, `pub`) e o
+  `.h` recebia um protótipo `static`, que avisa em `-Wunused-function` em toda
+  unidade que o inclui (achado 3 do xprk). `pub static` e `static inline` sem
+  visibilidade continuam erro.
+
+**Backend** (`keel-c-backend.md`)
+
+- §4.1, regra 11: a emissão escreve um único `static`. `priv static` saía
+  `static static`, que o compilador C recusa.
+
 ## 0.4.2 (2026-11-27)
 
 **Linguagem** (`keel-spec.md`)

@@ -107,3 +107,4 @@ test/cgen/gen/share|use.k|-
 091-generic-pointer-foreign-type|app/use.k id.k|app.use
 092-module-name-collides-with-own-type|view.k|view
 093-walk-cursor-typedef-alias|app/use.k cursoralias.k|app.use
+094-static-is-priv|static_priv.k|-

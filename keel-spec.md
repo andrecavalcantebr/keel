@@ -635,9 +635,9 @@ priv i32 helper(i32 x) { return x; }
 Organizar declarações em módulos e integrar interfaces e implementações C.
 
 1. O nome do módulo corresponde ao caminho do `.k` relativo à raiz de fontes. Cada componente forma um identificador admitido para esse caminho.
-2. Sem `pub` nem `priv`, a declaração é `pub`. Em módulo genérico, o default também é `inline` (§4.3). Esta regra não cobre `import`: sem `pub`, um import não publica nada (regra 7a) — ali o padrão é o oposto.
+2. Sem `pub` nem `priv`, a declaração é `pub`, salvo a regra 4. Em módulo genérico, o default também é `inline` (§4.3). Esta regra não cobre `import`: sem `pub`, um import não publica nada (regra 7a) — ali o padrão é o oposto.
 3. Declarações públicas compõem a interface; declarações privadas e corpos fora de linha compõem a implementação, conforme o backend.
-4. `priv` não muda por si só o linkage C. `static` conserva seu significado C.
+4. `static` em função ou variável de nível de módulo, sem `pub`, equivale a `priv` *(desde 0.5.0)*: ligação interna não consta da interface, que outras unidades de tradução incluem. `priv static` é aceito e redundante. `pub static` sem `inline` continua sendo `pub-static`, e `static inline` sem visibilidade, `inline-without-visibility`. Fora isso, `static` conserva seu significado C. [R: `static` sem visibilidade é `priv`](keel-rationale.md#static-sem-visibilidade-é-priv)
 5. Um alias muda a escrita usada pelo importador e preserva a identidade de origem. Sem alias, o qualificador é o nome do módulo por inteiro, com os pontos do caminho *(desde 0.3.0)*.
 6. `types` disponibiliza sem qualificador os nomes de tipos, modificadores, protocolos e conjuntos de tags *(desde 0.3.0)* do módulo importado. Não injeta funções, variáveis nem constantes de enum. A forma qualificada continua disponível, e a injeção não se propaga por imports.
 7. O módulo e o modificador que ele declara têm identidades distintas. Em `import keel.outcome as outcome types;`, `outcome` é o alias do módulo e `outcome.outcome` é o modificador; `types` permite escrever o modificador como `outcome` em posição de tipo, e em `outcome.ok(r)` o prefixo qualifica um verbo do módulo.

@@ -1433,6 +1433,18 @@ O ponto de entrada também segue a identidade do módulo. Prefixar sua função
 teste ou aplicações alternativas no mesmo conjunto de fontes, sem reservar um
 único nome C entre todas as implementações.
 
+### `static` sem visibilidade é `priv`
+
+Sem `pub` nem `priv`, uma declaração é `pub`, e uma função `static` pública
+seria um protótipo na interface que nenhuma outra unidade de tradução pode
+definir: o compilador C avisa (`-Wunused-function`) em toda unidade que inclui
+o `.h`, sem que o código tenha defeito. Quem escreve `static` já disse que o
+símbolo é interno, e exigir também `priv` seria repetir a intenção. A
+contradição é só com `pub`, e por isso `pub static` continua erro: ali o
+autor pede duas coisas incompatíveis. `static inline` sem visibilidade também
+continua erro: o corpo de `inline` mora no `.h`, e o `static` pediria o
+contrário.
+
 `import_c` e `extern_c` atendem necessidades distintas: o primeiro disponibiliza
 um header ao compilador C; o segundo permite escrever declarações externas no
 próprio fonte. Conhecer seus nomes explícitos ajuda a evitar conflitos, mas não

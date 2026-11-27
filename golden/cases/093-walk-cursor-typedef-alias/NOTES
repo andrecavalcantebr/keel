@@ -19,7 +19,7 @@ em si (não o cursor) só é citado pelo nome do `typedef` no arquivo que faz o
 (`k_collect_instances`, engine/instances.c) só reconhece o que o arquivo
 escreve literalmente, não o que um `typedef` importado esconde. Isso faz
 `verb_symbol` (engine/emit/foreach.c) não achar `begin`/`has_next`/`next` no
-`closure` do arquivo. Esse resto segue aberto; este caso usa um contêiner
+`closure` do arquivo. Esse resto foi fechado depois, no caso 095; este caso usa um contêiner
 escrito direto (`box i32`, não atrás de um `typedef`) para isolar só o
 primeiro bug.
 

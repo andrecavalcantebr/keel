@@ -228,7 +228,21 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
     isl_put_str(&d, " : ");
     isl_put_range(&d, a, box.first, box.end);
     const Local *l = box.end == box.first + 1 && isl_ident(a, box.first) ? isl_find_local(c, isl_tok(a, box.first)) : NULL;
-    if (l && l->spec.text.len) { isl_put_str(&d, " ("); isl_put(&d, l->spec.text.ptr, l->spec.text.len); isl_put_str(&d, ")"); }
+    if (l && l->spec.text.len) {
+        isl_put_str(&d, " ("); isl_put(&d, l->spec.text.ptr, l->spec.text.len);
+        /* a `typedef` of an instance is that instance (spec §4.3, rule 15): the traversal uses the
+           instance's verbs, so the detail names it after the arrow, and the closure gets it */
+        const KSymbol *ts = l->spec.kind == K_SPEC_NAMED_TYPE ? k_symbol_resolve(a->symbols, l->spec.type_name) : NULL;
+        if (ts && ts->kind == K_SYM_TYPE && ts->alias.len) {
+            int t = isl_kt_from_text(c, a->symbols, l->spec.text);
+            const char *ks = t >= 0 && isl_kt(c, t)->kind == KT_MODIFIER ? isl_kt_symbol(c, t) : "";
+            if (*ks) {
+                isl_put_str(&d, " \xe2\x86\x92 "); isl_put_str(&d, ks);
+                isl_record_seed(c, t, ks, K_CLOSURE_INSTANCE, isl_kt(c, t)->module);
+            }
+        }
+        isl_put_str(&d, ")");
+    }
     isl_emit(c, cursor ? K_ISLAND_WALK : K_ISLAND_FOREACH, at, &d);
     /* an element binder by value that is an instance copies it (spec §4.7) */
     if (!pointer && b1.end > b1.first + 1) {

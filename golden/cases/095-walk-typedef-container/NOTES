@@ -1,0 +1,33 @@
+O que este caso afirma
+======================
+
+Causa 2 do achado 3 da keel_libs (0.4.2, `../keel_libs/Achados/str/walk_typedef/`): `walk` sobre
+uma variável cujo tipo é um `typedef` importado de uma instância (`view`, `typedef mybox.box i32
+view;`) dava `implementation-limit`. O contêiner só era citado pelo nome do `typedef` no arquivo
+do `walk`, e o arquivo nunca escreve o modificador (`mybox.box i32`), de modo que a instância não
+entrava no fecho nem era achada pelo símbolo.
+
+Decisão (2026-11-27): em keel, como em C, `typedef` é outro nome para o mesmo tipo (spec §4.3,
+regra 15). O `walk` e o `foreach` usam, portanto, os verbos do módulo do tipo base
+(`mybox_box_i32_begin/has_next/next`), nunca verbos declarados no módulo do `typedef`. Os
+parâmetros dos dois nomes são intercambiáveis; os verbos, não: `boxview.verbo(v)` é
+`boxview_verbo(v)`, e `mybox.verbo(v)` é `mybox_box_i32_verbo(v)`.
+
+Comentários dos esperados
+=========================
+
+**`app_use.c`** (c23, c11)
+
+a variável sai com o nome do `typedef` (`boxview_view v`), e o laço com a instância
+(`mybox_box_i32 keel__c0 = v; ... mybox_box_i32_begin(keel__c0)`); o cursor é o `typedef` de
+`mybox.cursor` (`boxview_cursor c`). O `#include "mybox_box_i32.h"` vem do fecho, que agora
+recebe a instância a partir da declaração.
+
+**`boxview.*`** (c23, c11)
+
+só os dois `typedef`, no `.type.h`. Os headers do módulo não declaram nada; o `.c` inclui o header
+da instância `box i32` porque o `typedef` a usa (como o `strs.c` do caso 085).
+
+**`mybox*`**, **`main_app_use.c`** (c23, c11)
+
+iguais aos do caso 093.

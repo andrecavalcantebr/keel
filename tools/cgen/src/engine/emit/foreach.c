@@ -241,6 +241,18 @@ static size_t detail_type_open(const char *d, size_t len) {
     return 0;
 }
 
+/* the symbol of the container's type in a traversal detail: `<type>`, or `<typedef> → <instance>` when
+ * the type is a `typedef` of an instance, which stands for that instance (spec §4.3, rule 15) */
+static bool detail_type_symbol(const KAst *ast, const char *spelled, size_t len, const char **sym, size_t *sym_len) {
+    for (size_t i = 0; i + 3 < len; i++)
+        if ((unsigned char)spelled[i] == 0xe2 && (unsigned char)spelled[i + 1] == 0x86 && (unsigned char)spelled[i + 2] == 0x92) {
+            *sym = spelled + i + 3 + (spelled[i + 3] == ' ');
+            *sym_len = len - (size_t)(*sym - spelled);
+            return *sym_len != 0;
+        }
+    return k_em_type_symbol(ast, spelled, len, sym, sym_len);
+}
+
 /* `( T v , I i : c )` with the container's type in the island's detail:
  * `v, i : c (buffer i32)`; or the container is a call (analyze_call_over) */
 static bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, Over *o) {
@@ -283,7 +295,7 @@ static bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KA
     size_t len = is->text_len, open = len;
     open = detail_type_open(d, len);
     if (open == 0 || len < open + 2 || d[len - 1] != ')') return false;
-    if (!k_em_type_symbol(ast, d + open, len - 1 - open, &o->sym, &o->sym_len)) return false;
+    if (!detail_type_symbol(ast, d + open, len - 1 - open, &o->sym, &o->sym_len)) return false;
     /* the written modifier: the text up to its first space (`fv.vec i32` gives `fv.vec`) */
     if (o->ptr_binder) {
         size_t nl = 0;
@@ -365,7 +377,7 @@ static bool analyze_countable_var(const KAst *ast, const KIsland *is, size_t kw,
     if (open == 0 || len < open + 2 || d[len - 1] != ')') return false;
     size_t tl = len - 1 - open;
     if (tl == 5 && memcmp(d + open, "range", 5) == 0) return false;   /* analyze_range_var's */
-    if (!k_em_type_symbol(ast, d + open, tl, &c->sym, &c->sym_len)) return false;
+    if (!detail_type_symbol(ast, d + open, tl, &c->sym, &c->sym_len)) return false;
     /* by pointer (`T *c` in the function) or by value (`T c`): the same declaration scan as analyze_over */
     KToken t = k_em_tok(ast, c->cont);
     bool found = false;

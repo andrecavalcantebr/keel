@@ -126,6 +126,8 @@ typedef struct {
     size_t cont_end;            /* the container's last token, exclusive: cont + 1 for a variable */
     const char *dim; size_t dim_len; bool dim_binder;   /* its dimension 0 */
     const char *sym; size_t sym_len;   /* the container's instance */
+    const char *vsym; size_t vsym_len; /* the prefix of its verbs: the instance, or the module a `typedef` chain stopped at */
+    bool vdirect;                      /* the prefix is a module's, not an instance in the closure */
 } Over;
 
 /* `foreach (T b : r)` over a `range` variable (one binder): the parts, as token indices */
@@ -215,6 +217,7 @@ static bool analyze_call_over(const KAst *ast, size_t a, size_t close, Over *o) 
     while (s < n && (word(ast, s, "pub") || word(ast, s, "priv") || word(ast, s, "inline") ||
                      word(ast, s, "static") || word(ast, s, "extern"))) s++;
     if (!k_em_type_island_at(ast, s, &o->sym, &o->sym_len)) return false;
+    o->vsym = o->sym; o->vsym_len = o->sym_len; o->vdirect = false;
     /* the return's modifier written at s: the `ptr` suffix is its module's (§2.1.1, rule 1) */
     o->ptr_overloaded = false;
     if (o->ptr_binder) {
@@ -243,14 +246,23 @@ static size_t detail_type_open(const char *d, size_t len) {
 
 /* the symbol of the container's type in a traversal detail: `<type>`, or `<typedef> → <instance>` when
  * the type is a `typedef` of an instance, which stands for that instance (spec §4.3, rule 15) */
-static bool detail_type_symbol(const KAst *ast, const char *spelled, size_t len, const char **sym, size_t *sym_len) {
+static bool detail_type_symbol(const KAst *ast, const char *spelled, size_t len, const char **sym, size_t *sym_len,
+                               const char **vsym, size_t *vsym_len, bool *vdirect) {
+    *vdirect = false;
     for (size_t i = 0; i + 3 < len; i++)
         if ((unsigned char)spelled[i] == 0xe2 && (unsigned char)spelled[i + 1] == 0x86 && (unsigned char)spelled[i + 2] == 0x92) {
-            *sym = spelled + i + 3 + (spelled[i + 3] == ' ');
-            *sym_len = len - (size_t)(*sym - spelled);
+            const char *t = spelled + i + 3 + (spelled[i + 3] == ' ');
+            size_t tl = len - (size_t)(t - spelled);
+            if (!tl) return false;
+            size_t plus = 0;
+            while (plus < tl && t[plus] != '+') plus++;
+            if (plus < tl) { *vsym = t; *vsym_len = plus; *sym = t + plus + 1; *sym_len = tl - plus - 1; *vdirect = true; }
+            else { *sym = *vsym = t; *sym_len = *vsym_len = tl; }
             return *sym_len != 0;
         }
-    return k_em_type_symbol(ast, spelled, len, sym, sym_len);
+    if (!k_em_type_symbol(ast, spelled, len, sym, sym_len)) return false;
+    *vsym = *sym; *vsym_len = *sym_len;
+    return true;
 }
 
 /* `( T v , I i : c )` with the container's type in the island's detail:
@@ -295,7 +307,7 @@ static bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KA
     size_t len = is->text_len, open = len;
     open = detail_type_open(d, len);
     if (open == 0 || len < open + 2 || d[len - 1] != ')') return false;
-    if (!detail_type_symbol(ast, d + open, len - 1 - open, &o->sym, &o->sym_len)) return false;
+    if (!detail_type_symbol(ast, d + open, len - 1 - open, &o->sym, &o->sym_len, &o->vsym, &o->vsym_len, &o->vdirect)) return false;
     /* the written modifier: the text up to its first space (`fv.vec i32` gives `fv.vec`) */
     if (o->ptr_binder) {
         size_t nl = 0;
@@ -363,6 +375,7 @@ typedef struct {
     bool braced;
     bool by_pointer;            /* `T *c`: the verbs take `c`; by value they take `&c` */
     const char *sym; size_t sym_len;   /* the container's type symbol */
+    const char *vsym; size_t vsym_len; bool vdirect;   /* the verbs' prefix, as in Over */
 } Countable;
 
 static bool analyze_countable_var(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, Countable *c) {
@@ -377,7 +390,7 @@ static bool analyze_countable_var(const KAst *ast, const KIsland *is, size_t kw,
     if (open == 0 || len < open + 2 || d[len - 1] != ')') return false;
     size_t tl = len - 1 - open;
     if (tl == 5 && memcmp(d + open, "range", 5) == 0) return false;   /* analyze_range_var's */
-    if (!detail_type_symbol(ast, d + open, tl, &c->sym, &c->sym_len)) return false;
+    if (!detail_type_symbol(ast, d + open, tl, &c->sym, &c->sym_len, &c->vsym, &c->vsym_len, &c->vdirect)) return false;
     /* by pointer (`T *c` in the function) or by value (`T c`): the same declaration scan as analyze_over */
     KToken t = k_em_tok(ast, c->cont);
     bool found = false;
@@ -449,7 +462,7 @@ static const char *container_value(Emit *e, size_t n, const Over *o, size_t *vl)
     if (!word(ast, o->vtype_b - 1, "*")) k_em_put_bytes(e, " ", 1);
     put_tok(e, o->value);
     k_em_put_bytes(e, " = ", 3);
-    k_em_put_bytes(e, o->sym, o->sym_len);
+    k_em_put_bytes(e, o->vsym, o->vsym_len);
     if (o->ptr_binder) {   /* the element's address (rule 3): `ptr(c, i)`, suffixed `1` when overloaded */
         k_em_put_bytes(e, "_ptr", 4);
         if (o->ptr_overloaded) k_em_put_bytes(e, "1", 1);
@@ -544,7 +557,7 @@ static void edits_over(Emit *e, const KAstNode *fn, size_t kw, const Over *o, si
     k_em_put_range(e, o->cont, o->cont_end);
     k_em_put_bytes(e, "; size_t keel__n", 16); put_uint(e, n);
     k_em_put_bytes(e, " = ", 3);
-    k_em_put_bytes(e, o->sym, o->sym_len);
+    k_em_put_bytes(e, o->vsym, o->vsym_len);
     k_em_put_bytes(e, "_length(keel__c", 15); put_uint(e, n);
     k_em_put_bytes(e, "); for (", 8);
     k_em_put_range(e, o->itype_a, o->itype_b);
@@ -582,9 +595,15 @@ static void edits_over(Emit *e, const KAstNode *fn, size_t kw, const Over *o, si
 
 /* the symbol of a verb of the container's protocol: `<instance>_<verb>` for an instance of the
  * closure, else the module's own function of that name (backend §5.11); false when neither */
-static bool verb_symbol(Emit *e, const char *sym, size_t sym_len, const char *verb, char *out, size_t cap, size_t *len) {
+static bool verb_symbol(Emit *e, const char *sym, size_t sym_len, bool direct, const char *verb, char *out, size_t cap, size_t *len) {
     const KAst *ast = e->ast;
     size_t vl = strlen(verb);
+    if (direct) {   /* the chain of names chose a module: its verbs are `<module>_<verb>` */
+        if (sym_len + 1 + vl > cap) return false;
+        memcpy(out, sym, sym_len); out[sym_len] = '_'; memcpy(out + sym_len + 1, verb, vl);
+        *len = sym_len + 1 + vl;
+        return true;
+    }
     for (size_t c = 0; c < ast->closure.len; c++) {
         const KClosure *k = keel_buffer_KClosure_ptr(&ast->closure, c);
         if (k->kind != K_CLOSURE_INSTANCE || k->symbol_len != sym_len || memcmp(k->symbol, sym, sym_len) != 0) continue;
@@ -647,7 +666,7 @@ static void walk_brace_line(Emit *e, size_t n, const Over *o, size_t a, size_t b
     if (bo < a || bo >= b) return;
     char nx[NAME_CAP];
     size_t nl;
-    if (!verb_symbol(e, o->sym, o->sym_len, "next", nx, NAME_CAP, &nl)) return;
+    if (!verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "next", nx, NAME_CAP, &nl)) return;
     size_t vl;
     const char *val = walk_value(e, n, o, nx, nl, &vl);
     if (!val) return;
@@ -671,9 +690,9 @@ static void edits_walk(Emit *e, const KAstNode *fn, size_t kw, const Over *o, si
     if (k_em_declared_at(e, o->value) || k_em_declared_at(e, o->index)) { e->ok = false; return; }
     char vb[3][NAME_CAP];
     size_t vl3[3];
-    if (!verb_symbol(e, o->sym, o->sym_len, "begin", vb[0], NAME_CAP, &vl3[0]) ||
-        !verb_symbol(e, o->sym, o->sym_len, "has_next", vb[1], NAME_CAP, &vl3[1]) ||
-        !verb_symbol(e, o->sym, o->sym_len, "next", vb[2], NAME_CAP, &vl3[2])) { e->ok = false; return; }
+    if (!verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "begin", vb[0], NAME_CAP, &vl3[0]) ||
+        !verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "has_next", vb[1], NAME_CAP, &vl3[1]) ||
+        !verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "next", vb[2], NAME_CAP, &vl3[2])) { e->ok = false; return; }
     e->n = 0;
     put_s(e, "{   ");
     k_em_put_bytes(e, o->sym, o->sym_len);
@@ -818,8 +837,8 @@ static void edits_countable_var(Emit *e, const KAstNode *fn, size_t kw, const Co
     if (k_em_declared_at(e, c->binder)) { e->ok = false; return; }
     char vf[NAME_CAP], vl_[NAME_CAP];
     size_t lf, ll;
-    if (!verb_symbol(e, c->sym, c->sym_len, "first", vf, NAME_CAP, &lf) ||
-        !verb_symbol(e, c->sym, c->sym_len, "limit", vl_, NAME_CAP, &ll)) { e->ok = false; return; }
+    if (!verb_symbol(e, c->vsym, c->vsym_len, c->vdirect, "first", vf, NAME_CAP, &lf) ||
+        !verb_symbol(e, c->vsym, c->vsym_len, c->vdirect, "limit", vl_, NAME_CAP, &ll)) { e->ok = false; return; }
     /* the bounds: `first` and `limit` of the container, by pointer or of its address */
     e->n = 0;
     put_s(e, "{ size_t keel__f"); put_uint(e, n);

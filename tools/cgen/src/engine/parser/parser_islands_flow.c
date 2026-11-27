@@ -161,6 +161,98 @@ static bool meets(Ctx *c, Range r, const char *proto, Text *missing) {
     return isl_satisfies(c, own, k->name, &pd, missing, isl_tok(c->ast, r.first));
 }
 
+/* ---- the chain of names of a `typedef` (spec §5.1, rule 3) ------------------ */
+
+/* how many verbs of `pd` the module `own` declares with `receiver` as the receiver */
+static size_t declared_verbs(const KAst *own, keel_slice_char receiver, const KProtocolDecl *pd) {
+    size_t n = 0;
+    for (size_t i = 0; i < pd->verb_count; i++) {
+        const KProtocolVerb *v = &pd->verbs[i];
+        Sig sig = isl_find_verb(own, v->name, v->arity);
+        if (sig.found && receiver.len && v->receiver < sig.n && !sig.p[v->receiver].is_array &&
+            !k_symtab_same_name(sig.p[v->receiver].base, receiver))
+            sig.found = false;
+        if (sig.found) n++;
+    }
+    return n;
+}
+
+typedef struct { char verbs[K_SYMBOL_MAX]; char inst[K_SYMBOL_MAX]; } Chain;
+
+/* The container is declared by the name of a `typedef` of an instance: the protocol is looked for in
+   the module of that name and then, down the chain of names, in the module each one names, ending in
+   the instance's (spec §5.1, rule 3). A module that declares all the verbs of a protocol the
+   construction accepts decides; one that declares only some does not meet it, and the search stops
+   there. Returns 1 with the verbs' prefix, 0 when the container is not that case (the ordinary path
+   decides), -1 when the diagnostic was emitted. */
+static int chain_search(Ctx *c, const Local *l, const char *const *protos, size_t nprotos, Range box, Chain *out) {
+    KAst *a = c->ast;
+    if (l->spec.kind != K_SPEC_NAMED_TYPE) return 0;
+    const KSymbol *s = k_symbol_resolve(a->symbols, l->spec.type_name);
+    if (!s || s->kind != K_SYM_TYPE || !s->alias.len) return 0;
+    int it = isl_kt_from_text(c, a->symbols, l->spec.text);
+    if (it < 0 || isl_kt(c, it)->kind != KT_MODIFIER || !*isl_kt_symbol(c, it)) return 0;
+    const KAst *pa = protocols_ast(c);
+    KProtocolDecl pds[4];
+    size_t np = 0;
+    for (size_t k = 0; pa && k < nprotos && np < 4; k++)
+        if (isl_protocol_decl(c, pa, k_diag_text(protos[k]), &pds[np], 0)) np++;
+    if (!np) return 0;
+    KToken at = isl_tok(a, box.first);
+    for (int depth = 0; s && depth < 8; depth++) {
+        const KAst *ma = s->origin ? isl_ast_of(c, s->origin) : NULL;
+        if (!ma) ma = a;
+        size_t best = 0, partial = 0;
+        for (size_t k = 0; k < np; k++) {
+            size_t d = declared_verbs(ma, s->name, &pds[k]);
+            if (d == pds[k].verb_count) {
+                Text miss = { .ok = true };
+                isl_satisfies(c, ma, s->name, &pds[k], &miss, at);   /* the roles, once */
+                Text pre = { .ok = true };
+                isl_put_module_prefix(&pre, ma);
+                if (!pre.ok || pre.n >= sizeof out->verbs || strlen(isl_kt_symbol(c, it)) >= sizeof out->inst) return 0;
+                memcpy(out->verbs, pre.s, pre.n); out->verbs[pre.n] = 0;
+                strcpy(out->inst, isl_kt_symbol(c, it));
+                return 1;
+            }
+            if (d > best) { best = d; partial = k; }
+        }
+        if (best) {
+            Text miss = { .ok = true };
+            isl_satisfies(c, ma, s->name, &pds[partial], &miss, at);
+            isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, at, isl_range_text(a, box), k_diag_text(protos[partial]), isl_keep(c, &miss));
+            return -1;
+        }
+        const KSymbolTable *home = ma->symbols;
+        KLexer lexer;
+        TKPpKind pp;
+        KToken first = isl_enter_text(s->alias, &lexer, &pp);
+        while (first.len && (k_token_spelled(first, "const") || k_token_spelled(first, "volatile")))
+            first = k_lexer_next(&lexer, &pp);
+        KSpecifier sp;
+        KToken nxt;
+        if (!first.len || !k_token_is_ident(first) || !k_scan_known_type(&lexer, first, home, &sp, &nxt, &pp)) break;
+        const KSymbol *s2 = sp.kind == K_SPEC_NAMED_TYPE ? k_symbol_resolve(home, sp.type_name) : NULL;
+        if (!s2 || s2->kind != K_SYM_TYPE || !s2->alias.len) break;
+        s = s2;
+    }
+    /* the instance's own module closes the chain */
+    const KType *k = isl_kt(c, it);
+    const KAst *own = k->module ? isl_ast_of(c, k->module) : NULL;
+    Text miss = { .ok = true };
+    for (size_t p = 0; own && p < np; p++) {
+        Text m1 = { .ok = true };
+        if (isl_satisfies(c, own, k->name, &pds[p], &m1, at)) {
+            if (strlen(isl_kt_symbol(c, it)) >= sizeof out->inst) return 0;
+            strcpy(out->verbs, isl_kt_symbol(c, it)); strcpy(out->inst, out->verbs);
+            return 1;
+        }
+        if (!p) miss = m1;
+    }
+    isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, at, isl_range_text(a, box), k_diag_text(protos[0]), isl_keep(c, &miss));
+    return -1;
+}
+
 /* the statement after token `at`: a block to its '}', or a statement to its ';' */
 static size_t statement_end(const KAst *a, size_t at, size_t end) {
     size_t depth = 0;
@@ -228,17 +320,24 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
     isl_put_str(&d, " : ");
     isl_put_range(&d, a, box.first, box.end);
     const Local *l = box.end == box.first + 1 && isl_ident(a, box.first) ? isl_find_local(c, isl_tok(a, box.first)) : NULL;
+    int chain = 0;     /* 1: the chain of names decided (the detail says where), -1: it refused */
     if (l && l->spec.text.len) {
         isl_put_str(&d, " ("); isl_put(&d, l->spec.text.ptr, l->spec.text.len);
-        /* a `typedef` of an instance is that instance (spec §4.3, rule 15): the traversal uses the
-           instance's verbs, so the detail names it after the arrow, and the closure gets it */
-        const KSymbol *ts = l->spec.kind == K_SPEC_NAMED_TYPE ? k_symbol_resolve(a->symbols, l->spec.type_name) : NULL;
-        if (ts && ts->kind == K_SYM_TYPE && ts->alias.len) {
-            int t = isl_kt_from_text(c, a->symbols, l->spec.text);
-            const char *ks = t >= 0 && isl_kt(c, t)->kind == KT_MODIFIER ? isl_kt_symbol(c, t) : "";
-            if (*ks) {
-                isl_put_str(&d, " \xe2\x86\x92 "); isl_put_str(&d, ks);
-                isl_record_seed(c, t, ks, K_CLOSURE_INSTANCE, isl_kt(c, t)->module);
+        /* a `typedef` of an instance is the same type (spec §4.3, rule 15), but its verbs are looked for
+           by the name it was declared with, down the chain of names (spec §5.1, rule 3): the detail
+           names the module of the verbs after the arrow, and the instance after a `+` */
+        if (!literal && binders >= (cursor ? 2u : 1u)) {
+            static const char *const trav[] = { "Traversable" }, *const cnt[] = { "Countable" },
+                                    *const ptr[] = { "IndexPtr" }, *const get[] = { "IndexGet", "IndexPtr" };
+            const char *const *protos = cursor ? trav : binders == 1 ? cnt : pointer ? ptr : get;
+            size_t np = cursor || binders == 1 || pointer ? 1 : 2;
+            Chain ch;
+            chain = chain_search(c, l, protos, np, box, &ch);
+            if (chain > 0) {
+                isl_put_str(&d, " \xe2\x86\x92 "); isl_put_str(&d, ch.verbs);
+                if (strcmp(ch.verbs, ch.inst)) { isl_put_str(&d, "+"); isl_put_str(&d, ch.inst); }
+                isl_record_seed(c, isl_kt_from_text(c, a->symbols, l->spec.text), ch.inst, K_CLOSURE_INSTANCE,
+                                isl_kt(c, isl_kt_from_text(c, a->symbols, l->spec.text))->module);
             }
         }
         isl_put_str(&d, ")");
@@ -284,7 +383,7 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
     Text missing = { .ok = true };
     if (cursor) {
         if (binders < 2) { isl_diag3(c, K_DIAG_WALK_WITHOUT_CURSOR, isl_tok(a, at), isl_range_text(a, b1), none, none); return; }
-        if (!literal && !meets(c, box, "Traversable", &missing))
+        if (!literal && !chain && !meets(c, box, "Traversable", &missing))
             isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, box.first), isl_range_text(a, box), k_diag_text("Traversable"),
                   isl_keep(c, &missing));
         return;
@@ -299,7 +398,7 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
     int t = isl_type_of(c, box);
     if (t >= 0 && isl_kt(c, t)->kind == KT_ARRAY) return;          /* the core's own traversal (spec §4.2) */
     const char *proto = binders == 1 ? "Countable" : pointer ? "IndexPtr" : "IndexGet";
-    if (!meets(c, box, proto, &missing)) {
+    if (!chain && !meets(c, box, proto, &missing)) {
         Text other = { .ok = true };
         if (binders == 2 && !pointer && meets(c, box, "IndexPtr", &other)) return;
         isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, box.first), isl_range_text(a, box), k_diag_text(proto),

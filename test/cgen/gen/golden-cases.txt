@@ -110,3 +110,5 @@ test/cgen/gen/share|use.k|-
 094-static-is-priv|static_priv.k|-
 095-walk-typedef-container|app/use.k boxview.k|app.use
 096-own-module-qualifier|main.k|main
+097-typedef-verbs-specialized|app/use.k txt.k|app.use
+098-typedef-chain|app/use.k txt.k outer.k|app.use

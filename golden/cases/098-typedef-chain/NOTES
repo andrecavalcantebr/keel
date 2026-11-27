@@ -1,0 +1,10 @@
+O que este caso afirma
+======================
+
+A cadeia de nomes (spec §5.1, regra 3, desde 0.5.0) com dois elos: `outer.view` é um `typedef` de
+`txt.text`, que é um `typedef` de `slice.slice const char`. O módulo `outer` não declara verbo de
+protocolo nenhum, e por isso a busca desce ao módulo do elo seguinte, `txt`, que declara os
+protocolos `Traversable` e `IndexGet` completos: `walk` chama `txt_begin/has_next/next` e `foreach`
+chama `txt_length/txt_get`. Nenhum dos dois chega à instância `keel.slice const char`.
+
+`txt.k` é o do caso 097. Os esperados foram conferidos como nele.

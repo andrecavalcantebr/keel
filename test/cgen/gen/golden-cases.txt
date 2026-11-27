@@ -109,3 +109,4 @@ test/cgen/gen/share|use.k|-
 093-walk-cursor-typedef-alias|app/use.k cursoralias.k|app.use
 094-static-is-priv|static_priv.k|-
 095-walk-typedef-container|app/use.k boxview.k|app.use
+096-own-module-qualifier|main.k|main

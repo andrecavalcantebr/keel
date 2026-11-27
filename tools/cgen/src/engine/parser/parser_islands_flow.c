@@ -1336,6 +1336,10 @@ void isl_walk(Ctx *c, const KAstNode *n) {
 
         /* `alias.verb(` or `M.N...verb(`, `verb(x, ...)` over a container, and a
            function of the file */
+        if (isl_punct(a, i + 1, ".") || isl_punct(a, i + 2, ".")) {
+            size_t own = isl_own_qualified_name(c, i);
+            if (own) { i += own; continue; }
+        }
         if (isl_call_at(c, i)) continue;
         if (isl_punct(a, i + 1, ".") && isl_ident(a, i + 2)) {
             /* the qualifier: an alias, or — without `as` — the module's own

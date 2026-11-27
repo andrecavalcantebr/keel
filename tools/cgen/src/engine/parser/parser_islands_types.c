@@ -1478,6 +1478,42 @@ static bool tags_has_item(const KAst *where, keel_slice_char set, keel_slice_cha
     return false;
 }
 
+/* The module's own name written out in full before `.IDENT` (spec §2.5): `foo.helper(2)` inside
+   `module foo;`, and `main.helper(2)` inside `module main;` even though `main` is also a function.
+   A function, variable or constant the module declares gets the island `foo.helper -> foo_helper`;
+   returns the tokens after the first that it covers (the qualifier and the member), or 0 when
+   the use is not one: a local of that name wins, and so does a member access (`x.foo.helper`). */
+size_t isl_own_qualified_name(Ctx *c, size_t i) {
+    KAst *a = c->ast;
+    const KAstNode *mod = isl_module_node(a);
+    if (!mod || mod->name_first >= mod->name_end || !isl_ident(a, i)) return 0;
+    if (i > 0 && (isl_punct(a, i - 1, ".") || isl_punct(a, i - 1, "->"))) return 0;
+    size_t q = mod->name_end - mod->name_first;
+    for (size_t k = 0; k < q; k++)
+        if (!k_symtab_same_name(isl_tok(a, i + k), isl_tok(a, mod->name_first + k))) return 0;
+    if (!isl_punct(a, i + q, ".") || !isl_ident(a, i + q + 1)) return 0;
+    const Local *l = isl_find_local(c, isl_tok(a, i));
+    if (l && !l->global) return 0;
+    KToken member = isl_tok(a, i + q + 1);
+    bool declared = false;
+    for (size_t k = 0; k < a->nodes.len && !declared; k++) {
+        const KAstNode *d = isl_node_at(a, k);
+        declared = (d->kind == K_AST_FUNCTION || d->kind == K_AST_VARIABLE || d->kind == K_AST_CONSTEXPR) &&
+                   d->name_first < d->name_end && k_symtab_same_name(isl_tok(a, d->name_first), member);
+    }
+    const KSymbol *s = declared ? k_symbol_resolve(a->symbols, member) : NULL;
+    if (!s || !s->origin || (s->kind != K_SYM_FUNCTION && s->kind != K_SYM_VARIABLE && s->kind != K_SYM_CONSTANT)) return 0;
+    char sym[K_DETAIL_MAX];
+    size_t n = k_mangle_symbol(s, (keel_slice_char){ sizeof sym, sym });
+    if (n > sizeof sym) return 0;
+    Text t = { .ok = true };
+    isl_put_glued(&t, a, i, i + q + 2);
+    isl_put_str(&t, " \xe2\x86\x92 ");
+    isl_put(&t, sym, n);
+    isl_emit(c, K_ISLAND_NAME, i, &t);
+    return q + 1;
+}
+
 /* `Q.IDENT` that is not a call: a constant, a variable or a function of the
    module the qualifier names. `Q` is `qlen` tokens — an alias (1), or the
    module's own dotted name written out without `as` (spec §4.1 regra 5; `*qlen`

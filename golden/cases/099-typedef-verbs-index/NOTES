@@ -1,0 +1,14 @@
+O que este caso afirma
+======================
+
+A cadeia de nomes (spec §5.1, regra 3, desde 0.5.0) para `x[i]` e `x[a..b]`. `bitview` é
+`typedef slice.slice const char bitview;` no módulo `bits`, e `bits` declara `length`, `ptr` e
+`as_slice`, isto é, `IndexPtr` e `Sliceable` completos. Sobre uma variável `bitview`,
+`b[0]` é `*bits_ptr(b, 0)` e `b[0..2]` é `bits_as_slice(b, 0, 2)`, e não os verbos da instância
+`keel.slice const char` (que `bits` chama por dentro, como o faz um wrapper).
+
+O nome do `typedef` difere do nome do módulo de propósito: `module bits` com `typedef ... bits`
+perde o `#include "bits.h"` quando só os subscritos usam o módulo (registrado como achado a parte).
+
+Os esperados foram conferidos como no caso 097: a forma de `x[i]` e `x[a..b]` é a da §4.5, e a
+única diferença entre os perfis é o `[[nodiscard]]` em `bits_ptr` (backend §9.1).

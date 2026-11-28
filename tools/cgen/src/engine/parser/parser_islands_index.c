@@ -83,11 +83,11 @@ static void check_inverted(Ctx *c, KToken name, size_t open, size_t range, size_
 
 /* `<type symbol>_<verb><suffix>` for a container and a call of `arity` arguments,
    object included; `adapt` says the object takes an `&`. */
-bool isl_container_verb(const KType *k, const KAst *home, keel_slice_char verb, size_t arity, Text *tx,
+bool isl_container_verb_in(const char *prefix, const KType *k, const KAst *home, keel_slice_char verb, size_t arity, Text *tx,
                            bool *adapt) {
     Sig sig = isl_find_verb(home, verb, arity);
-    if (!sig.found || !*k->symbol) return false;
-    isl_put_str(tx, k->symbol);
+    if (!sig.found || !*prefix) return false;
+    isl_put_str(tx, prefix);
     isl_put_str(tx, "_");
     isl_put(tx, verb.ptr, verb.len);
     /* the vector accessor (rank suffix) is reached by call_core; the index form of a
@@ -96,6 +96,11 @@ bool isl_container_verb(const KType *k, const KAst *home, keel_slice_char verb, 
     if (sig.overloaded && arity > 1) isl_put_uint(tx, arity - 1);
     if (sig.n && sig.p[0].pointer && k->pointers == 0 && k->lvalue) *adapt = true;
     return true;
+}
+
+bool isl_container_verb(const KType *k, const KAst *home, keel_slice_char verb, size_t arity, Text *tx,
+                           bool *adapt) {
+    return isl_container_verb_in(k->symbol, k, home, verb, arity, tx, adapt);
 }
 
 /* One bracket group after the path [i, open): the islands of `x[…]`, where the
@@ -234,6 +239,17 @@ static size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
     if (range == SIZE_MAX && dims && !commas) return close + 1;
     keel_slice_char text = { (size_t)(isl_tok(a, close).ptr - isl_tok(a, open).ptr) + 1, isl_tok(a, open).ptr };
     bool adapt = false;
+    /* a container declared by the name of a `typedef`: its verbs are the first module of the chain of
+       names that declares the whole protocol (spec §5.1, rule 3) */
+    IslChain ch = { .home = home };
+    const char *prefix = k->symbol;
+    if (!dims && open == i + 1) {
+        const Local *hl = isl_find_local(c, name);
+        static const char *const idx[] = { "IndexPtr" }, *const slc[] = { "Sliceable" };
+        int r = hl ? isl_chain_search(c, hl, range == SIZE_MAX ? idx : slc, 1, (Range){ i, open }, &ch) : 0;
+        if (r < 0) return close + 1;
+        if (r > 0) { prefix = ch.verbs; home = ch.home; }
+    }
     isl_put(&tx, path.ptr, path.len);
     if (range == SIZE_MAX && dims) {
         /* the vector accessor `ptr(x, size_t idx[static N])`, N the instance's `dim` and the
@@ -258,7 +274,7 @@ static size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
         /* x[i] is *ptr(x, i); x[i, j] is *ptr(x, idx) with a vector of indices, and a
            module with no `dim` declares none (spec §4.5, item 1) */
         isl_put_str(&tx, " \xe2\x86\x92 ");
-        if (commas || !isl_container_verb(k, home, k_diag_text("ptr"), 2, &tx, &adapt)) {
+        if (commas || !isl_container_verb_in(prefix, k, home, k_diag_text("ptr"), 2, &tx, &adapt)) {
             isl_diag3(c, K_DIAG_NO_PTR_FOR_ARITY, name, path, text, none);
             return close + 1;
         }
@@ -272,8 +288,8 @@ static size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
         isl_put_source(&tx, isl_tok(a, open).ptr + 1, isl_tok(a, close).ptr);
         isl_put_str(&tx, " \xe2\x86\x92 ");
         bool ignored = false;
-        if (!isl_container_verb(k, home, k_diag_text("as_slice"), 3, &tx, &adapt) ||
-            (!high && (isl_put_str(&tx, " "), !isl_container_verb(k, home, k_diag_text("length"), 1, &tx, &ignored)))) {
+        if (!isl_container_verb_in(prefix, k, home, k_diag_text("as_slice"), 3, &tx, &adapt) ||
+            (!high && (isl_put_str(&tx, " "), !isl_container_verb_in(prefix, k, home, k_diag_text("length"), 1, &tx, &ignored)))) {
             isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, name, path, k_diag_text("Sliceable"), k_diag_text("length, as_slice"));
             return close + 1;
         }

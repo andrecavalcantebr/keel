@@ -238,6 +238,9 @@ bool isl_call_at(Ctx *c, size_t i);
 bool isl_tag_of_some_set(const KAst *where, keel_slice_char name);
 void isl_name_island(Ctx *c, size_t i);
 size_t isl_own_qualified_name(Ctx *c, size_t i);
+/* the module whose verbs a construction over a `typedef`-declared container calls (spec §5.1, rule 3) */
+typedef struct { char verbs[K_SYMBOL_MAX]; char inst[K_SYMBOL_MAX]; const KAst *home; } IslChain;
+int isl_chain_search(Ctx *c, const Local *l, const char *const *protos, size_t nprotos, Range box, IslChain *out);
 size_t isl_qualified_name(Ctx *c, size_t i, size_t qlen, const KModule *module);
 bool isl_tag_qualified(Ctx *c, size_t i);
 bool isl_proto_param(Ctx *c, size_t i, size_t *next);

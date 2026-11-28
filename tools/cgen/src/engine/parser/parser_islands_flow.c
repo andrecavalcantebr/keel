@@ -177,7 +177,6 @@ static size_t declared_verbs(const KAst *own, keel_slice_char receiver, const KP
     return n;
 }
 
-typedef struct { char verbs[K_SYMBOL_MAX]; char inst[K_SYMBOL_MAX]; } Chain;
 
 /* The container is declared by the name of a `typedef` of an instance: the protocol is looked for in
    the module of that name and then, down the chain of names, in the module each one names, ending in
@@ -185,7 +184,7 @@ typedef struct { char verbs[K_SYMBOL_MAX]; char inst[K_SYMBOL_MAX]; } Chain;
    construction accepts decides; one that declares only some does not meet it, and the search stops
    there. Returns 1 with the verbs' prefix, 0 when the container is not that case (the ordinary path
    decides), -1 when the diagnostic was emitted. */
-static int chain_search(Ctx *c, const Local *l, const char *const *protos, size_t nprotos, Range box, Chain *out) {
+int isl_chain_search(Ctx *c, const Local *l, const char *const *protos, size_t nprotos, Range box, IslChain *out) {
     KAst *a = c->ast;
     if (l->spec.kind != K_SPEC_NAMED_TYPE) return 0;
     const KSymbol *s = k_symbol_resolve(a->symbols, l->spec.type_name);
@@ -213,6 +212,8 @@ static int chain_search(Ctx *c, const Local *l, const char *const *protos, size_
                 if (!pre.ok || pre.n >= sizeof out->verbs || strlen(isl_kt_symbol(c, it)) >= sizeof out->inst) return 0;
                 memcpy(out->verbs, pre.s, pre.n); out->verbs[pre.n] = 0;
                 strcpy(out->inst, isl_kt_symbol(c, it));
+                out->home = ma;
+                isl_record_seed(c, it, out->inst, K_CLOSURE_INSTANCE, isl_kt(c, it)->module);
                 return 1;
             }
             if (d > best) { best = d; partial = k; }
@@ -245,6 +246,8 @@ static int chain_search(Ctx *c, const Local *l, const char *const *protos, size_
         if (isl_satisfies(c, own, k->name, &pds[p], &m1, at)) {
             if (strlen(isl_kt_symbol(c, it)) >= sizeof out->inst) return 0;
             strcpy(out->verbs, isl_kt_symbol(c, it)); strcpy(out->inst, out->verbs);
+            out->home = own;
+            isl_record_seed(c, it, out->inst, K_CLOSURE_INSTANCE, k->module);
             return 1;
         }
         if (!p) miss = m1;
@@ -331,13 +334,11 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
                                     *const ptr[] = { "IndexPtr" }, *const get[] = { "IndexGet", "IndexPtr" };
             const char *const *protos = cursor ? trav : binders == 1 ? cnt : pointer ? ptr : get;
             size_t np = cursor || binders == 1 || pointer ? 1 : 2;
-            Chain ch;
-            chain = chain_search(c, l, protos, np, box, &ch);
+            IslChain ch;
+            chain = isl_chain_search(c, l, protos, np, box, &ch);
             if (chain > 0) {
                 isl_put_str(&d, " \xe2\x86\x92 "); isl_put_str(&d, ch.verbs);
                 if (strcmp(ch.verbs, ch.inst)) { isl_put_str(&d, "+"); isl_put_str(&d, ch.inst); }
-                isl_record_seed(c, isl_kt_from_text(c, a->symbols, l->spec.text), ch.inst, K_CLOSURE_INSTANCE,
-                                isl_kt(c, isl_kt_from_text(c, a->symbols, l->spec.text))->module);
             }
         }
         isl_put_str(&d, ")");

@@ -847,7 +847,7 @@ Definir modificadores de tipos e expandir suas declarações para os argumentos 
 12. Com argumento qualificado `const`, ficam indisponíveis os verbos que têm escrita explícita reconhecida no valor tornado constante: atribuição simples, atribuição composta, incremento ou decremento. O reconhecimento segue o campo declarado e seus acessos explícitos por valor, índice ou desreferenciamento; ser uma expressão lvalue, por si só, não é escrita. Para um campo `const T *ptr`, atribuir a `ptr` é permitido, mas atribuir a `*ptr` ou `ptr[i]` não é. Inicializar um membro constante é permitido; atribuir posteriormente a esse membro, ou a um agregado conhecido que o contém por valor, não é.
 13. A indisponibilidade é calculada por instância e propagada pelas chamadas keel conhecidas: se um verbo chama outro indisponível, também fica indisponível. A propagação termina quando nenhuma nova função é marcada. O parser guarda a causa direta e a cadeia de chamadas, suprime a emissão dos corpos indisponíveis e emite `verb-not-in-instance` na posição de uma chamada reconhecida que permaneceria no programa emitido. Importar o módulo ou instanciar o tipo, sem esse uso, não produz erro apenas pela existência de verbos indisponíveis. O resultado depende do genérico e dos argumentos escritos, não das chamadas presentes em cada importador.
 14. Um verbo que devolve ou recebe `T` por valor é emitido sobre o tipo sem o qualificador de topo.
-15. Um `typedef` dá nome a um tipo que já existe; quem define um tipo parametrizado é o `modifier`. Um `typedef` que menciona um parâmetro pertence à instância e é emitido por instância. Ele não tem forma escrita com argumento: só modificador aceita argumento em posição de tipo. Em módulo genérico, um `typedef` com corpo `struct`, `union` ou `enum` que menciona um parâmetro define um tipo, e é `typedef-aggregate-of-binder` *(desde 0.4.2)*; a definição se escreve com `modifier`. O `typedef` de um tipo existente (`typedef T *Ref`, `typedef buffer u8 string`) não muda. [R: por que `typedef` não define tipo genérico](keel-rationale.md#por-que-typedef-não-define-tipo-genérico)
+15. Um `typedef` dá nome a um tipo que já existe; quem define um tipo parametrizado é o `modifier`. Um `typedef` que menciona um parâmetro pertence à instância e é emitido por instância. Ele não tem forma escrita com argumento: só modificador aceita argumento em posição de tipo. Em módulo genérico, um `typedef` com corpo `struct`, `union` ou `enum` que menciona um parâmetro define um tipo, e é `typedef-aggregate-of-binder` *(desde 0.4.2)*; a definição se escreve com `modifier`. O `typedef` de um tipo existente (`typedef T *Ref`, `typedef buffer u8 string`) não muda. O `typedef` não cria tipo: é outro nome do tipo que nomeia, e o protocolo de uma construção sobre um valor declarado por ele se resolve pela cadeia dos nomes (§5.1, regra 3) *(desde 0.5.0)*. [R: por que `typedef` não define tipo genérico](keel-rationale.md#por-que-typedef-não-define-tipo-genérico)
 16. O uso de um modificador instancia suas declarações e, recursivamente, os modificadores usados por elas. A identidade inclui todos os argumentos canônicos. Um uso finito aninhado, como `stack stack i32`, é permitido, até o limite de profundidade de aninhamento da implementação; acima dele, `instance-depth`.
 17. `byref` recusa parâmetros por valor e diagnostica a cópia entre instâncias. Retorno por valor é permitido, sujeito à procedência da memória.
 18. Em módulo genérico, o default é `pub inline`. Declarações fora de linha exigem que um módulo do programa coloque seus corpos por `instance`.
@@ -1939,6 +1939,19 @@ pub protocol Sequence [IndexPtr, Sliceable, Traversable];
    módulo declara cada verbo exigido, com o mesmo nome, a mesma aridade e o
    receptor na mesma posição; o receptor casa pela adaptação da §4.4. Verbos
    de módulos importados não contam. Não há declaração de conformidade.
+   Um tipo escrito pelo nome de um `typedef` (§4.3, regra 15) tem o protocolo
+   procurado pela cadeia dos nomes *(desde 0.5.0)*: no módulo que declara o
+   `typedef`, depois no módulo do tipo que ele nomeia, e assim por diante até o
+   módulo do tipo que não é `typedef`. A busca acontece no uso, e só para o
+   protocolo que a construção exige. O módulo que declara todos os verbos do
+   protocolo decide, e os verbos chamados são os dele. O módulo que não declara
+   nenhum deles não decide, e a busca desce ao próximo. O módulo que declara só
+   parte deles é `protocol-not-satisfied`, e a busca para ali; quem quer
+   reaproveitar o tipo base escreve os verbos do módulo, chamando os do base.
+   Onde a construção aceita alternativas (`IndexGet` ou `IndexPtr`), basta
+   completar uma. O valor é o mesmo sob qualquer dos nomes, e vale como
+   argumento de qualquer dos verbos; a cadeia só escolhe quais verbos a
+   construção chama.
 4. A conformidade é verificada no uso: pela construção (tabela abaixo) e pelo
    argumento de função sobre protocolo (§4.14). O tipo que não atende é
    `protocol-not-satisfied`, e a mensagem nomeia a construção ou o parâmetro,

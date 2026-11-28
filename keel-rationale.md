@@ -1551,6 +1551,15 @@ O reflexo contrário é legítimo, e por isso o diagnóstico paga: `byref` obrig
 vizinhas. O `.` é o que as separa — à esquerda dele há um módulo, e o primeiro
 argumento é o objeto, não um argumento C.
 
+A declaração do argumento fornece sua identidade conhecida, e `strview` e
+`slice const char` se distinguem por ela, embora sejam o mesmo tipo em C. Isso
+deixa o módulo de um `typedef` especializar um protocolo, como um percurso por
+caracteres UTF-8 ou por grupos de bits, sem que o valor deixe de ser aceito onde
+o tipo base é esperado. Um protocolo parcial não atende porque o `begin` de um
+módulo e o `next` de outro só concordam no cursor por acaso. Quem declara parte
+decide o resto, e herdar o tipo base é escrever o verbo que o chama, código
+visível. É a conformidade estrutural de sempre, não herança de métodos.
+
 Operações como `buffer.from`, que não carregam a instância nos argumentos,
 usam um alvo declarado. Os verbos de `outcome` recebem o objeto explicitamente
 e seguem o despacho pelo primeiro argumento.

@@ -18,11 +18,22 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   `.h` recebia um protótipo `static`, que avisa em `-Wunused-function` em toda
   unidade que o inclui (achado 3 do xprk). `pub static` e `static inline` sem
   visibilidade continuam erro.
+- §5.1, regra 3, e §4.3, regra 15: um contêiner declarado pelo nome de um
+  `typedef` tem o protocolo procurado pela cadeia dos nomes (o módulo do
+  `typedef`, depois os seguintes, até a instância); o módulo que declara todos
+  os verbos decide, o que declara só parte é `protocol-not-satisfied`, o que não
+  declara nenhum deixa a busca descer. Vale para `walk`, `foreach`, `x[i]` e
+  `x[a..b]`. Antes, `walk` sobre `strview` dava `implementation-limit` (achado 3
+  da keel_libs).
+- §2.5: o módulo escreve o próprio nome sobre função, variável e constante, e
+  não só sobre tipos (`foo.helper(2)` dentro de `module foo;`; antes saía como
+  estava e o C recusava).
 
 **Backend** (`keel-c-backend.md`)
 
 - §4.1, regra 11: a emissão escreve um único `static`. `priv static` saía
   `static static`, que o compilador C recusa.
+- §5.11, regra 5: os verbos de `walk`, `foreach` e subscrito sobre um `typedef` são os do módulo que a cadeia escolheu.
 
 ## 0.4.2 (2026-11-27)
 

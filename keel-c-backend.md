@@ -1527,6 +1527,7 @@ static inline keel_slice_i32 keel_buffer_i32_partition(keel_buffer_i32 *b,
 2. `next` devolve o endereço do elemento, e por isso `walk` sobre a base usa binder por ponteiro. Quem quer cópia escreve a indireção no corpo.
 3. `partition` devolve o produto declarado. Para `buffer T` e `slice T` é `keel_slice_T`, construído sem chamada: `{ hi - lo, base + lo }`. O passo é o teto de `n/k`, sem transbordamento intermediário, e a parte de índice alto pode sair vazia.
 4. A instância de `slice T` é arrastada pela de `buffer T`, pela regra recursiva do §4.3.
+5. Sobre um contêiner declarado pelo nome de um `typedef`, os verbos emitidos são os do módulo da cadeia que atendeu o protocolo (linguagem §5.1, regra 3) *(desde 0.5.0)*: `<módulo>_<verbo>` quando decide o módulo de um `typedef`, e `<instância>_<verbo>` quando a cadeia chega à instância. O contêiner é copiado ou apontado pelo tipo da instância, que é o do valor em C.
 
 **Verificações:** nenhuma de `debug`. **Perfis:** iguais.
 

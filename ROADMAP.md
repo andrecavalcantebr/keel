@@ -96,6 +96,21 @@ está em [`design/cgen-em-keel.md`](design/cgen-em-keel.md). Aqui, só o resumo.
   ordenação por comparador. Não adianta iniciar o `cgen` em keel sem elas. A
   `keel_libs` mais a base compilada em keel já é, sozinha, um passo na direção
   de keel escrita em keel.
+- **Antes do porte: a varredura crítica do gerador e da spec** (decidida em
+  2026-11-27, depois de fechadas as pendências da Fase 0 e liberada a versão
+  estável para a `keel_libs` e o `xprk`). O código de geração tem muitos `if`s e
+  caminhos alternativos para coisas que são, na essência, a mesma: o que varia
+  é a sintaxe com que a coisa é escrita, e não o que ela é (um `typedef`, uma
+  variável de topo, um campo e um parâmetro carregam o mesmo símbolo, o mesmo
+  tipo e os mesmos aliases; o qualificador próprio do módulo e o de um import
+  são o mesmo qualificador). A varredura lê o gerador de ponta a ponta, mede o
+  que de fato se emite para cada forma e reduz os caminhos paralelos a um: um
+  nome keel é um nome keel, e só muda como ele entra na tabela de símbolos. A
+  spec precisa do mesmo olhar: há regras que repetem, para um caso particular,
+  o que o caso geral já define (alias, qualificador, resolução de protocolo).
+  Entra em `design/` como relatório, com o que consolidar e o que cortar do
+  normativo, e só então o porte começa; portar o gerador com os caminhos
+  paralelos de hoje levaria a duplicação para keel.
 - **0.5.0, a estreia.** Arruma a casa (os achados baratos da revisão 03: X1 a X4,
   Q1 a Q13, S2, Q9, a divisão do `stop_gen.c`), troca a base do bootstrap pela
   base real compilada pelo `cgen`, e porta o primeiro módulo e as folhas (léxico,

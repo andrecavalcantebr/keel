@@ -9,6 +9,14 @@ leva marca.
 
 Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
+## 0.4.3 (2026-11-29)
+
+**Ferramenta** (`cgen`)
+
+- Resolve corretamente o tipo declarado por um módulo quando ambos têm o
+  mesmo nome e inclui seu cabeçalho ao usar o tipo importado por subscrito
+  (golden 100, C11 e C23).
+
 ## 0.4.2 (2026-11-27)
 
 **Linguagem** (`keel-spec.md`)

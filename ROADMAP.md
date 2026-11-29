@@ -8,12 +8,10 @@ só a sequência e os gatilhos.
 
 ## Onde estamos
 
-A versão publicada é a 0.4.2 em `master` (2026-11-27): os achados da `keel_libs`
-(A1 a A9, N1 e N2), com duas mudanças normativas novas (`modifier-argument-count`
-e `typedef-aggregate-of-binder`, spec §4.3) e uma regra dita (§2.5). O `cgen` emite C11 e C23 para os 89 casos do `golden/`. Os
-normativos são versionados e o `CHANGELOG.md` registra as mudanças. O que vem
-depois está na §5: uma 0.5.0 só de estabilidade, a `keel_libs` fechada e, em
-seguida, o `cgen` escrito em keel.
+A versão publicada é a 0.4.3 em `master` (2026-11-29). Corrige a resolução
+do tipo com o mesmo nome do módulo e a emissão do cabeçalho ao usar esse
+tipo importado por subscrito. O `CHANGELOG.md` registra as mudanças.
+O plano da 0.5.0 está na §5.
 
 ## 1. Agora: documentação e bibliotecas
 

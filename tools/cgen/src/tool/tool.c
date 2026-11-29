@@ -108,11 +108,17 @@ static bool exports(CgenTool *t, CgenModuleEntry *e) {
                 }
         }
         /* Complete the retained local entry (or insert functions/objects
-           found by the general declarator path). Imported identities stay. */
+           found by the general declarator path). Imported identities stay.
+           The kind must also match: a module whose own name collides with one of
+           its declarations (`module strview` with `typedef ... strview;`) left a
+           same-named, origin-less `K_SYM_MODULE` self-qualifier (ast.c) sitting
+           earlier in the table, and without this check it was clobbered here
+           instead of the real provisional entry, which this loop then never found
+           and left behind as an orphan — losing the declaration's alias. */
         bool found=false;
         for(size_t j=0;j<e->symbols.len;j++) {
             KSymbol *s=keel_buffer_KSymbol_ptr(&e->symbols, j);
-            if(!s->origin && k_symtab_same_name(s->name,sym.name)) {sym.alias=s->alias;*s=sym;found=true;break;}
+            if(!s->origin && s->kind==sym.kind && k_symtab_same_name(s->name,sym.name)) {sym.alias=s->alias;*s=sym;found=true;break;}
         }
         if(!found) {
             if(e->symbols.len==e->symbols.cap)return false;

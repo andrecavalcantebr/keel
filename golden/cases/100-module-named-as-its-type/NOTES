@@ -1,0 +1,12 @@
+O que este caso afirma
+======================
+
+Achado da Fase 0 da 0.5.0 (registrado em `achados/E05`): um módulo cujo tipo tem o mesmo nome do
+módulo (`module bview;` com `pub typedef ... bview;`, o tipo é `bview.bview` e o símbolo C é `bview`,
+backend §2.1), usado de outro módulo, saía sem o `#include "bview.h"` quando o uso era só por
+subscrito. `declared_here` (emit/uses.c) contava o nó `import bview types;` como declaração do
+próprio módulo de nome `bview`, e então o tipo injetado não parecia estrangeiro. Um `import` nomeia
+um módulo, e o nome de um import é um qualificador (spec §4.1), não uma declaração.
+
+Nesta branch, o subscrito ainda chama os verbos da instância base. O teste
+confere também a presença de `#include "bview.h"` na unidade que usa o tipo.

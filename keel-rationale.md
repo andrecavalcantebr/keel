@@ -1439,8 +1439,10 @@ Sem `pub` nem `priv`, uma declaração é `pub`, e uma função `static` públic
 seria um protótipo na interface que nenhuma outra unidade de tradução pode
 definir: o compilador C avisa (`-Wunused-function`) em toda unidade que inclui
 o `.h`, sem que o código tenha defeito. Quem escreve `static` já disse que o
-símbolo é interno, e exigir também `priv` seria repetir a intenção. A
-contradição é só com `pub`, e por isso `pub static` continua erro: ali o
+símbolo é interno. O aviso `static-without-visibility` *(desde 0.5.0)*
+pede que a função declare sua visibilidade, pois `static` expressa ligação
+em C e `pub`/`priv` expressa presença na interface keel.
+`pub static` sem `inline` continua erro: ali o
 autor pede duas coisas incompatíveis. `static inline` sem visibilidade também
 continua erro: o corpo de `inline` mora no `.h`, e o `static` pediria o
 contrário.

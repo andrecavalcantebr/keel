@@ -17,7 +17,8 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   `pub`, equivale a `priv`. Antes valia a regra 2 (sem visibilidade, `pub`) e o
   `.h` recebia um protótipo `static`, que avisa em `-Wunused-function` em toda
   unidade que o inclui (achado 3 do xprk). `pub static` e `static inline` sem
-  visibilidade continuam erro.
+  visibilidade continuam erro. Função `static` sem `inline` nem visibilidade
+  explícita recebe o aviso `static-without-visibility`.
 - §5.1, regra 3, e §4.3, regra 15: um contêiner declarado pelo nome de um
   `typedef` tem o protocolo procurado pela cadeia dos nomes (o módulo do
   `typedef`, depois os seguintes, até a instância); o módulo que declara todos

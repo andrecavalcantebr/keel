@@ -276,6 +276,8 @@ void isl_check_declarations(Ctx *c) {
         if (n->kind == K_AST_FUNCTION || n->kind == K_AST_VARIABLE) {
             if (has_pub && has_static && !has_inline) isl_diag3(c, K_DIAG_PUB_STATIC, isl_tok(a, n->first), none, none, none);
             if (isl_word(a, n->first, "static") && has_inline) isl_diag3(c, K_DIAG_INLINE_WITHOUT_VISIBILITY, isl_tok(a, n->first), none, none, none);
+            if (n->kind == K_AST_FUNCTION && has_static && !has_inline && !has_pub && !isl_word(a, n->first, "priv"))
+                isl_diag3(c, K_DIAG_STATIC_WITHOUT_VISIBILITY, isl_tok(a, n->first), none, none, none);
         }
         /* a `typedef` names a type that exists; a generic type is defined by `modifier` (spec §4.3, rule 15) */
         if (has_typedef && mod->dim_first != mod->type_end) {

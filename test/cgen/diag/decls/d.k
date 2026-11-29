@@ -11,6 +11,7 @@ pub tags Odd [X = y];                        /* DIAG: nonconstant-tag-value */
 pub tags Color [BLUE];                       /* DIAG: duplicate-tags-name */
 pub static int counter;                      /* DIAG: pub-static */
 static inline int helper(void) { return 0; } /* DIAG: inline-without-visibility */
+static int internal_fn(void) { return 0; }   /* DIAG: static-without-visibility */
 static typedef int handle;                   /* DIAG: static-on-type */
 pub int keel_count;                          /* DIAG: reserved-name */
 pub int foreach;                             /* DIAG: keel-name-shadowed */

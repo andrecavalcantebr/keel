@@ -72,6 +72,10 @@ for profile in c11 c23; do
         *keel-name-shadowed*) : ;;
         *) bad "$profile match: lost the keel-name-shadowed warning [$out]" ;;
     esac
+    case $out in
+        *static-without-visibility*) : ;;
+        *) bad "$profile match: missing static-without-visibility warning [$out]" ;;
+    esac
     grep -Fq 'if (owner_match(7))' "$gen/owner.c" || bad "$profile match: call was not mangled"
     grep -Fq 'switch (' "$gen/owner.c" || bad "$profile match: construction was not lowered"
     std=$profile

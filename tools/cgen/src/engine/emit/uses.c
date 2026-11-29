@@ -99,6 +99,9 @@ static bool declared_here(const KAst *ast, const Detail *d) {
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->name_first >= n->name_end) continue;
+        /* `import bview types;` names a module, not a declaration of this one: the type `bview` it
+           injects is foreign (an import's name is a qualifier, spec §4.1) */
+        if (n->kind == K_AST_IMPORT || n->kind == K_AST_IMPORT_C || k == ast->module) continue;
         KToken t = k_em_tok(ast, n->name_first);
         size_t nm = 0;
         while (nm < d->left_len && d->left[nm] != ' ') nm++;

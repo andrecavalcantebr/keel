@@ -113,7 +113,7 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
         if (s && s->kind == K_SYM_TYPE && s->alias.len && depth < 4) {
             const KSymbolTable *home = s->origin && s->origin->ast ? s->origin->ast->symbols : symbols;
             int al = isl_kt_from_text_depth(c, home, s->alias, depth + 1);
-            if (al >= 0 && isl_kt(c, al)->kind != KT_NONE) return al;
+            if (al >= 0 && isl_kt(c, al)->kind != KT_NONE) { isl_kt(c, al)->via = s; return al; }
         }
         isl_kt(c, t)->kind = k_primitive_name(spec.type_name) ? KT_PRIM : KT_NAMED;
         if (s) { isl_kt(c, t)->module = s->origin; isl_kt(c, t)->name = s->name; }

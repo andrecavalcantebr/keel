@@ -243,10 +243,9 @@ static size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
        names that declares the whole protocol (spec §5.1, rule 3) */
     IslChain ch = { .home = home };
     const char *prefix = k->symbol;
-    if (!dims && open == i + 1) {
-        const Local *hl = isl_find_local(c, name);
+    if (!dims && k->via) {
         static const char *const idx[] = { "IndexPtr" }, *const slc[] = { "Sliceable" };
-        int r = hl ? isl_chain_search(c, hl, range == SIZE_MAX ? idx : slc, 1, (Range){ i, open }, &ch) : 0;
+        int r = isl_chain_search(c, k->via, t, range == SIZE_MAX ? idx : slc, 1, (Range){ i, open }, &ch);
         if (r < 0) return close + 1;
         if (r > 0) { prefix = ch.verbs; home = ch.home; }
     }

@@ -184,12 +184,9 @@ static size_t declared_verbs(const KAst *own, keel_slice_char receiver, const KP
    construction accepts decides; one that declares only some does not meet it, and the search stops
    there. Returns 1 with the verbs' prefix, 0 when the container is not that case (the ordinary path
    decides), -1 when the diagnostic was emitted. */
-int isl_chain_search(Ctx *c, const Local *l, const char *const *protos, size_t nprotos, Range box, IslChain *out) {
+int isl_chain_search(Ctx *c, const KSymbol *s, int it, const char *const *protos, size_t nprotos, Range box, IslChain *out) {
     KAst *a = c->ast;
-    if (l->spec.kind != K_SPEC_NAMED_TYPE) return 0;
-    const KSymbol *s = k_symbol_resolve(a->symbols, l->spec.type_name);
     if (!s || s->kind != K_SYM_TYPE || !s->alias.len) return 0;
-    int it = isl_kt_from_text(c, a->symbols, l->spec.text);
     if (it < 0 || isl_kt(c, it)->kind != KT_MODIFIER || !*isl_kt_symbol(c, it)) return 0;
     const KAst *pa = protocols_ast(c);
     KProtocolDecl pds[4];
@@ -254,6 +251,13 @@ int isl_chain_search(Ctx *c, const Local *l, const char *const *protos, size_t n
     }
     isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, at, isl_range_text(a, box), k_diag_text(protos[0]), isl_keep(c, &miss));
     return -1;
+}
+
+/* the chain of names of a container declared as the local `l` */
+static int chain_of_local(Ctx *c, const Local *l, const char *const *protos, size_t nprotos, Range box, IslChain *out) {
+    if (l->spec.kind != K_SPEC_NAMED_TYPE) return 0;
+    const KSymbol *s = k_symbol_resolve(c->ast->symbols, l->spec.type_name);
+    return isl_chain_search(c, s, isl_kt_from_text(c, c->ast->symbols, l->spec.text), protos, nprotos, box, out);
 }
 
 /* the statement after token `at`: a block to its '}', or a statement to its ';' */
@@ -335,7 +339,7 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
             const char *const *protos = cursor ? trav : binders == 1 ? cnt : pointer ? ptr : get;
             size_t np = cursor || binders == 1 || pointer ? 1 : 2;
             IslChain ch;
-            chain = isl_chain_search(c, l, protos, np, box, &ch);
+            chain = chain_of_local(c, l, protos, np, box, &ch);
             if (chain > 0) {
                 isl_put_str(&d, " \xe2\x86\x92 "); isl_put_str(&d, ch.verbs);
                 if (strcmp(ch.verbs, ch.inst)) { isl_put_str(&d, "+"); isl_put_str(&d, ch.inst); }

@@ -113,3 +113,4 @@ test/cgen/gen/share|use.k|-
 097-typedef-verbs-specialized|app/use.k txt.k|app.use
 098-typedef-chain|app/use.k txt.k outer.k|app.use
 099-typedef-verbs-index|app/use.k bits.k|app.use
+100-module-named-as-its-type|app/use.k bview.k|app.use

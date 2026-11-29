@@ -479,12 +479,10 @@ static int match_set(Ctx *c, Range op, const KAst **where, keel_slice_char *set)
 }
 
 /* match (operand) { LABEL: … } (spec §4.9). */
-static void match_island(Ctx *c, const KAstNode *n, size_t at) {
+static void match_island(Ctx *c, const KAstNode *n, size_t at, size_t close) {
     KAst *a = c->ast;
     keel_slice_char none = {0};
-    size_t open = at + 1, close = isl_close_paren(a, open, n->end);
-    if (close == SIZE_MAX || !isl_punct(a, close + 1, "{")) return;
-    Range op = { open + 1, close };
+    Range op = { at + 2, close };
     size_t body = close + 1, depth = 0, end = SIZE_MAX;
     for (size_t j = body; j < n->end; j++) {
         if (isl_punct(a, j, "{")) depth++;
@@ -1313,10 +1311,14 @@ void isl_walk(Ctx *c, const KAstNode *n) {
             continue;
         }
         if (!signature && isl_word(a, i, "match") && isl_punct(a, i + 1, "(")) {
-            isl_resolution_begin(c);
-            match_island(c, n, i);
-            isl_resolution_end(c);
-            continue;
+            size_t close = isl_close_paren(a, i + 1, n->end);
+            /* Without a body, `match(...)` can be an ordinary call. */
+            if (close != SIZE_MAX && isl_punct(a, close + 1, "{")) {
+                isl_resolution_begin(c);
+                match_island(c, n, i, close);
+                isl_resolution_end(c);
+                continue;
+            }
         }
         /* `parallel` opens the construction only where it can: before a name, a
            policy or the parenthesis (spec §4.8); elsewhere it is a C name */

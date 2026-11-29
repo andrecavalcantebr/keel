@@ -109,6 +109,8 @@ do golden ou o commit, e a versão em que saiu.
 | 2026-11-25 | `keel_libs` (`keel_achados.md`) | A8: `implementation-limit` de instância ("the emitter does not cover this instance yet") chega sem posição no `.k`, ao contrário dos demais `implementation-limit` desta versão | bug (diagnóstico incompleto) | aberto; `keel_libs/keel_achados.md` §A8 |
 | 2026-11-25 | `keel_libs` (`keel_achados.md`, observação 2) | a gramática registrada (`keel-llm-context.md`) diz que o segundo binder do `walk` é opcional (`binder [ ',' binder ]`), mas o compilador recusa com `[walk-without-cursor]` quando só um é escrito | lacuna entre gramática documentada e implementação (a confirmar qual lado está certo) | aberto; `keel_libs/keel_achados.md`, observação 2 |
 
+| 2026-11-29 | `xprk` (`keel-achados.md`, item 4) | chamada comum a função chamada `match` saía sem o prefixo do módulo e falhava na ligação | bug reproduzido na 0.4.3 | corrigido na branch `0.5.0`; `test/cgen/cli/keel_word_as_name.sh` |
+
 Os dois probes de `keel_maths` que esperavam falha (`symbolic_shape_use`,
 `matrix_partition_protocol_call_gap`) compilam na 0.2.0: são os achados dos
 casos 070 e da regra 8 fechados, e o `check_probes.py` da biblioteca deve

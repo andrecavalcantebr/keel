@@ -128,7 +128,8 @@ bool k_em_named_island_at(const KAst *ast, size_t i) {
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         if (is->anchor > i) break;              /* sorted by anchor */
-        if (is->anchor == i) return true;
+        /* The match keyword belongs to the construction even if a function has its name. */
+        if (is->anchor == i && is->kind != K_ISLAND_MATCH) return true;
     }
     return false;
 }

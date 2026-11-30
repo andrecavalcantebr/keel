@@ -38,3 +38,4 @@
 - [Sessão 2026-11-23: estado e fila](sessao-2026-11-23-estado.md) — 215 aplicado mas NÃO commitado (suíte completa não vista); pendências: intervalos, pub import, handles, A1/A3, E02/E03, arena.
 - [Tipos C como argumento (2026-11-23)](tipos-c-como-argumento-2026-11-23.md) — unsigned char/long long normalizam p/ u8/i64 com warning c-type-spelling; long recusado; golden 086; A1-A3 fechados.
 - [Sessão 2026-11-24: pub import + keel.pool](sessao-2026-11-24-pub-import-pool.md) — texto normativo fechado (regra 7a, §5.9); medição da arena por categoria (memory.c); E03 pausado; fila: golden → implementação (Haiku) → suíte → push.
+- [0.5.0 publicada e validada (2026-11-29)](release-0-5-0-e-inicio-do-porte-2026-11-29.md) — release estável em master, instalada em ~/Apps; coll e str passaram; próxima etapa: limpeza e organização, depois início do cgen em keel.

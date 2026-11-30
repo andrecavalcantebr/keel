@@ -43,6 +43,12 @@ pub inline measure from(array const f64 values[size_t n]) {
     return result;
 }
 pub inline f64 total(measure m) { return m.sum; }
+pub inline measure from_rows(array const f64 values[size_t n][C]) {
+    measure result = {0};
+    for (size_t i = 0; i < n; i++)
+        for (size_t j = 0; j < C; j++) result.sum += values[i][j];
+    return result;
+}
 KEEL
 cat > "$tmp/use.k" <<'KEEL'
 module use;
@@ -59,13 +65,17 @@ pub int main(void) {
     box view b = generic.make(&text);
     array f64 values[2] = {1, 2};
     measure(3) result = shaped.from(values);
-    return a[0] == 1 && generic.ok(b) && shaped.total(result) == 3 ? 0 : 1;
+    array f64 rows[2][3] = {{1, 2, 3}, {4, 5, 6}};
+    measure(3) matrix = shaped.from_rows(rows);
+    return a[0] == 1 && generic.ok(b) && shaped.total(result) == 3 &&
+           shaped.total(matrix) == 21 ? 0 : 1;
 }
 KEEL
 for std in c11 c2x; do
     "$bin" --base-dir "$PWD/base" -I "$tmp" --dest-dir "$tmp/gen-$std" -std="$std" \
         -Wall -Wextra -Werror "$tmp/use.k" -o "$tmp/run-$std"
     grep -Fq "generic_box_view_rows_values_ptr(&r, 0)" "$tmp/gen-$std/generic_box_view.h"
+    grep -Fq 'const f64 values[][3], size_t keel__n' "$tmp/gen-$std/shaped_measure_3.h"
     "$tmp/run-$std"
 done
 echo ok

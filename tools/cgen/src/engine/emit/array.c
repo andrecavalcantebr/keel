@@ -185,11 +185,17 @@ static void declarator_edits(Emit *e, const ArrayDecl *d, size_t a, size_t b, Ed
         txt[w++] = ' ';
         memcpy(txt + w, "keel__", 6); w += 6;
         memcpy(txt + w, nm.ptr, nm.len); w += nm.len;
-        at = k_em_tok_end(ast, d->rbr);
+        size_t last = d->rbr;
+        while (last + 1 < d->fn_end && tok_is(ast, last + 1, "[")) {
+            size_t close = close_of(ast, last + 1, d->fn_end);
+            if (!close) break;
+            last = close;
+        }
+        at = k_em_tok_end(ast, last);
         if (at >= a && at < b)
             k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = txt, .text_len = w });
         /* each `n` of the function after the parameter list is `keel__n` */
-        for (size_t i = d->rbr + 1; i < d->fn_end; i++) {
+        for (size_t i = last + 1; i < d->fn_end; i++) {
             KToken t = k_em_tok(ast, i);
             if (t.len != nm.len || memcmp(t.ptr, nm.ptr, nm.len) != 0) continue;
             if (tok_is(ast, i - 1, ".") || tok_is(ast, i - 1, "->")) continue;

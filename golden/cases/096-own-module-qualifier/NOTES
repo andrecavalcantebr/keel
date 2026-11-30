@@ -1,0 +1,26 @@
+O que este caso afirma
+======================
+
+Pendência aberta em 2026-11-27 ("módulo `main` com função `main` falha em `main.Rec`"). A
+investigação mostrou que `main` era só o caso mais visível: o módulo escrever o próprio nome sobre
+os próprios símbolos (spec §2.5, desde 0.4.2) só valia para tipos e modificadores. Em função,
+variável e constante, `foo.helper(2)` dentro de `module foo;` saía como estava, e o compilador C
+recusava (`'foo' undeclared`). Em `module main;`, com uma função `main`, o `main` de `main.helper`
+era lido como essa função e saía `main_main.helper`.
+
+Agora o qualificador próprio, escrito por inteiro (com os pontos, se o nome os tem), vira o símbolo
+do membro: `main.helper(r)` é `main_helper(r)`, `main.base` é `main_base`. Um local de mesmo nome
+vence, como em qualquer escopo, e um acesso a campo (`x.main.helper`) não é qualificador.
+
+Comentários dos esperados
+=========================
+
+**`main.c`**, **`main.h`**, **`main.type.h`** (c23, c11)
+
+os símbolos levam o prefixo do módulo (`main_Rec`, `main_base`, `main_helper`, `main_main`); a
+struct sem tag recebe a do nome manglado (backend §3.1, regra 6). As três formas escritas com
+`main.` saem sem o qualificador.
+
+**`main_main.c`** (c23, c11)
+
+o wrapper `main` do C, que chama `main_main`.

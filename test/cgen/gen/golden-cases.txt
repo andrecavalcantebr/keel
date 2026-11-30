@@ -104,4 +104,13 @@ test/cgen/gen/share|use.k|-
 088-pool-entity|app/pl.k|app.pl
 089-pub-import|app.k facade.k middle.k owner.k|-
 090-aggregate-objects|aggregate.k|-
+091-generic-pointer-foreign-type|app/use.k id.k|app.use
+092-module-name-collides-with-own-type|view.k|view
+093-walk-cursor-typedef-alias|app/use.k cursoralias.k|app.use
+094-static-is-priv|static_priv.k|-
+095-walk-typedef-container|app/use.k boxview.k|app.use
+096-own-module-qualifier|main.k|main
+097-typedef-verbs-specialized|app/use.k txt.k|app.use
+098-typedef-chain|app/use.k txt.k outer.k|app.use
+099-typedef-verbs-index|app/use.k bits.k|app.use
 100-module-named-as-its-type|app/use.k bview.k|app.use

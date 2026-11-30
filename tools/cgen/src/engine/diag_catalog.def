@@ -21,6 +21,7 @@
     X(INJECTED_NAMES, "injected-names", K_INFO) \
     X(PUB_STATIC, "pub-static", K_ERROR) \
     X(INLINE_WITHOUT_VISIBILITY, "inline-without-visibility", K_ERROR) \
+    X(STATIC_WITHOUT_VISIBILITY, "static-without-visibility", K_WARNING) \
     X(STATIC_ON_TYPE, "static-on-type", K_ERROR) \
     X(NAME_TOO_LONG, "name-too-long", K_ERROR) \
     X(NOT_A_CONTAINER_EXPRESSION, "not-a-container-expression", K_ERROR) \

@@ -1,0 +1,55 @@
+Notas do caso.
+
+Achado 3 da keel_libs (0.4.2, `../keel_libs/Achados/str/walk_typedef/`):
+`walk` sobre um `typedef` do tipo base dava `implementation-limit`. Investigando,
+a causa não é uma só: o achado original passava primeiro por
+`cursor-type-mismatch` (o binder do cursor, escrito como um `typedef` de
+outro tipo nomeado — não um modificador —, comparava símbolo mangled contra
+o que `begin` produz: `isl_kt_from_text_depth`, engine/parser/parser_islands_types.c,
+só perseguia a cadeia de alias quando o alvo virava `KT_MODIFIER`; parava
+antes disso e comparava o nome do alias com o do tipo real). Esse é o bug que
+este caso isola e fecha: `mycursor` (`cursoralias.k`) é um `typedef` de
+`mybox.cursor`, que por sua vez é um tipo simples (`struct {...}`, não um
+modificador) — a cadeia tem dois elos, e o segundo não é modificador.
+
+O que falta do achado original (walk sobre `keel.slice const char` por um
+`typedef`, como em str/walk_typedef) é outra causa, mais funda: o contêiner
+em si (não o cursor) só é citado pelo nome do `typedef` no arquivo que faz o
+`walk` — nunca pelo texto do modificador real —, e a coleta de instâncias
+(`k_collect_instances`, engine/instances.c) só reconhece o que o arquivo
+escreve literalmente, não o que um `typedef` importado esconde. Isso faz
+`verb_symbol` (engine/emit/foreach.c) não achar `begin`/`has_next`/`next` no
+`closure` do arquivo. Esse resto foi fechado depois, no caso 095; este caso usa um contêiner
+escrito direto (`box i32`, não atrás de um `typedef`) para isolar só o
+primeiro bug.
+
+Comentários dos esperados
+=========================
+
+**`mybox.type.h`**, **`mybox.h`** (c23, c11)
+
+o par do módulo genérico, vazio: `box`, `cursor` e as funções mencionam `T`
+ou o modificador, então pertencem à instância — exceto `cursor`, que não
+menciona `T` (é `struct {size_t i;}`) e por isso sai aqui, no par do módulo
+(backend §4.3, regra 1).
+
+**`mybox_box_i32.type.h`**, **`mybox_box_i32.h`** (c23, c11)
+
+a instância `box i32`. `next` devolve `child T *`: o papel `child` leva
+`[[nodiscard]]` em C23 (backend §9.1), ausente em C11.
+
+**`cursoralias.type.h`**, **`cursoralias.h`** (c23, c11)
+
+`mycursor` é o `typedef` de `mybox.cursor`, usado só como o tipo do binder do
+`walk` em `app/use.k` — isolando o bug: antes da correção, `cursor-type-mismatch`
+recusava `mycursor` porque seu símbolo mangled (`cursoralias_mycursor`) não
+batia com o que `begin` produz (`mybox_cursor`), sem a cadeia de alias
+perseguida até o fim.
+
+**`app/app_use.type.h`**, **`app/app_use.h`**, **`app/app_use.c`**, **`main_app_use.c`** (c23, c11)
+
+o módulo cliente, com `main`. O `walk` lê o cursor pelo tipo `mycursor`
+(escrito) mas a declaração `cursoralias_mycursor c = ...` usa o símbolo do
+`typedef`, não o do tipo perseguido — só a comparação de igualdade (o
+`cursor-type-mismatch`) precisa seguir a cadeia; a grafia que o `.c` emite
+continua a do `typedef`, como qualquer outra (backend §4.9).

@@ -1,0 +1,21 @@
+O que este caso afirma
+======================
+
+A busca dos verbos de um protocolo por um contêiner declarado pelo nome de um `typedef` (spec §5.1,
+regra 3, desde 0.5.0). `text` é `typedef slice.slice const char text;` no módulo `txt`, e `txt`
+declara os verbos de dois protocolos: `begin/has_next/next` (`Traversable`) e `length/get`
+(`IndexGet`). O valor de `text` é uma `keel.slice const char` em C, e vale como argumento dos dois
+conjuntos de verbos; o que muda é quem a construção chama:
+
+- `walk (const char *p, cursor c : t)` chama `txt_begin`, `txt_has_next`, `txt_next`, e não os
+  `keel_slice_const_char_*`;
+- `foreach (char ch, size_t i : t)` chama `txt_length` e `txt_get`.
+
+Os verbos de `txt` delegam ao módulo base (`slice.begin(base)` etc.): quem quer herdar o percurso
+escreve o wrapper, e o cgen não herda verbo por conta própria. O caso 095 mostra o outro lado: um
+módulo de `typedef` sem verbo do protocolo deixa a busca descer até a instância.
+
+Os esperados foram conferidos linha a linha contra o backend (§5.7, §5.11), contra os casos 085, 093
+e 001 (a forma do laço `walk` e do `foreach` por valor sobre um contêiner por valor) e contra a
+regra de `[[nodiscard]]` para `child T *` (backend §9.1): a única diferença entre os perfis, além do
+cabeçalho, é esse atributo em `txt_next`.

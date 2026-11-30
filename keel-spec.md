@@ -15,7 +15,7 @@
 > [rationale](keel-rationale.md#por-que-a-base-é-copyleft-com-exceção-e-não-gpl-simples-nem-mit)
 > para o argumento. Esta nota não é normativa.
 
-**Versão descrita: keel 0.4.3.** Regra, diagnóstico ou opção que entrou ou mudou depois da 0.1.2 leva a marca *(desde 0.2.0)*, *(desde 0.3.0)*, *(desde 0.4.0)* ou *(desde 0.4.2)*, conforme a versão em que sai; o registro por versão está em [`CHANGELOG.md`](CHANGELOG.md).
+**Versão descrita: keel 0.5.0.** Regra, diagnóstico ou opção que entrou ou mudou depois da 0.1.2 leva a marca *(desde 0.2.0)*, *(desde 0.3.0)*, *(desde 0.4.0)* ou *(desde 0.4.2)*, conforme a versão em que sai; o registro por versão está em [`CHANGELOG.md`](CHANGELOG.md).
 
 Este documento especifica a sintaxe, o reconhecimento, as transformações e as restrições de keel. As decisões e justificativas pertencem ao [rationale](keel-rationale.md); a representação e a emissão formal de C pertencem ao [keel-c-backend.md](keel-c-backend.md); a interface de linha de comando pertence à ferramenta [cgen-tool-spec.md](cgen-tool-spec.md).
 
@@ -635,9 +635,9 @@ priv i32 helper(i32 x) { return x; }
 Organizar declarações em módulos e integrar interfaces e implementações C.
 
 1. O nome do módulo corresponde ao caminho do `.k` relativo à raiz de fontes. Cada componente forma um identificador admitido para esse caminho.
-2. Sem `pub` nem `priv`, a declaração é `pub`. Em módulo genérico, o default também é `inline` (§4.3). Esta regra não cobre `import`: sem `pub`, um import não publica nada (regra 7a) — ali o padrão é o oposto.
+2. Sem `pub` nem `priv`, a declaração é `pub`, salvo a regra 4. Em módulo genérico, o default também é `inline` (§4.3). Esta regra não cobre `import`: sem `pub`, um import não publica nada (regra 7a) — ali o padrão é o oposto.
 3. Declarações públicas compõem a interface; declarações privadas e corpos fora de linha compõem a implementação, conforme o backend.
-4. `priv` não muda por si só o linkage C. `static` conserva seu significado C.
+4. `static` em função ou variável de nível de módulo, sem `pub`, equivale a `priv` *(desde 0.5.0)*: ligação interna não consta da interface, que outras unidades de tradução incluem. Para função de nível de módulo com `static` sem `inline`, `pub` ou `priv`, o cgen emite o aviso `static-without-visibility` *(desde 0.5.0)*, orientando a escrever `priv` para manter a função interna ou `pub` sem `static` para exportá-la. `priv static` é aceito e redundante. `pub static` sem `inline` continua sendo `pub-static`, e `static inline` sem visibilidade, `inline-without-visibility`. Fora isso, `static` conserva seu significado C. [R: `static` sem visibilidade é `priv`](keel-rationale.md#static-sem-visibilidade-é-priv)
 5. Um alias muda a escrita usada pelo importador e preserva a identidade de origem. Sem alias, o qualificador é o nome do módulo por inteiro, com os pontos do caminho *(desde 0.3.0)*.
 6. `types` disponibiliza sem qualificador os nomes de tipos, modificadores, protocolos e conjuntos de tags *(desde 0.3.0)* do módulo importado. Não injeta funções, variáveis nem constantes de enum. A forma qualificada continua disponível, e a injeção não se propaga por imports.
 7. O módulo e o modificador que ele declara têm identidades distintas. Em `import keel.outcome as outcome types;`, `outcome` é o alias do módulo e `outcome.outcome` é o modificador; `types` permite escrever o modificador como `outcome` em posição de tipo, e em `outcome.ok(r)` o prefixo qualifica um verbo do módulo.
@@ -677,7 +677,7 @@ m.linalg.transpose(a);
 
 #### 4. Erros
 
-De keel, na tradução; condições no [catálogo](#62-catálogo): `missing-module`, `module-path-mismatch`, `invalid-stem`, `case-ambiguous-stem`, `symbol-collision`, `circular-import`, `nested-extern-c`, `main-in-extern-c`, `private-main`, `invalid-main-signature`, `import-clause-order`, `duplicate-injected-name`, `duplicate-alias`, `shadowed-injected-name`, `injected-names`, `pub-static`, `inline-without-visibility`, `static-on-type`, `type-layer-on-priv-extern-c`, `indirect-import`.
+De keel, na tradução; condições no [catálogo](#62-catálogo): `missing-module`, `module-path-mismatch`, `invalid-stem`, `case-ambiguous-stem`, `symbol-collision`, `circular-import`, `nested-extern-c`, `main-in-extern-c`, `private-main`, `invalid-main-signature`, `import-clause-order`, `duplicate-injected-name`, `duplicate-alias`, `shadowed-injected-name`, `injected-names`, `pub-static`, `inline-without-visibility`, `static-without-visibility`, `static-on-type`, `type-layer-on-priv-extern-c`, `indirect-import`.
 
 A validação semântica das declarações C é do compilador C. Os delimitadores de `extern_c` seguem sujeitos a `unmatched-delimiter`.
 
@@ -847,7 +847,7 @@ Definir modificadores de tipos e expandir suas declarações para os argumentos 
 12. Com argumento qualificado `const`, ficam indisponíveis os verbos que têm escrita explícita reconhecida no valor tornado constante: atribuição simples, atribuição composta, incremento ou decremento. O reconhecimento segue o campo declarado e seus acessos explícitos por valor, índice ou desreferenciamento; ser uma expressão lvalue, por si só, não é escrita. Para um campo `const T *ptr`, atribuir a `ptr` é permitido, mas atribuir a `*ptr` ou `ptr[i]` não é. Inicializar um membro constante é permitido; atribuir posteriormente a esse membro, ou a um agregado conhecido que o contém por valor, não é.
 13. A indisponibilidade é calculada por instância e propagada pelas chamadas keel conhecidas: se um verbo chama outro indisponível, também fica indisponível. A propagação termina quando nenhuma nova função é marcada. O parser guarda a causa direta e a cadeia de chamadas, suprime a emissão dos corpos indisponíveis e emite `verb-not-in-instance` na posição de uma chamada reconhecida que permaneceria no programa emitido. Importar o módulo ou instanciar o tipo, sem esse uso, não produz erro apenas pela existência de verbos indisponíveis. O resultado depende do genérico e dos argumentos escritos, não das chamadas presentes em cada importador.
 14. Um verbo que devolve ou recebe `T` por valor é emitido sobre o tipo sem o qualificador de topo.
-15. Um `typedef` dá nome a um tipo que já existe; quem define um tipo parametrizado é o `modifier`. Um `typedef` que menciona um parâmetro pertence à instância e é emitido por instância. Ele não tem forma escrita com argumento: só modificador aceita argumento em posição de tipo. Em módulo genérico, um `typedef` com corpo `struct`, `union` ou `enum` que menciona um parâmetro define um tipo, e é `typedef-aggregate-of-binder` *(desde 0.4.2)*; a definição se escreve com `modifier`. O `typedef` de um tipo existente (`typedef T *Ref`, `typedef buffer u8 string`) não muda. [R: por que `typedef` não define tipo genérico](keel-rationale.md#por-que-typedef-não-define-tipo-genérico)
+15. Um `typedef` dá nome a um tipo que já existe; quem define um tipo parametrizado é o `modifier`. Um `typedef` que menciona um parâmetro pertence à instância e é emitido por instância. Ele não tem forma escrita com argumento: só modificador aceita argumento em posição de tipo. Em módulo genérico, um `typedef` com corpo `struct`, `union` ou `enum` que menciona um parâmetro define um tipo, e é `typedef-aggregate-of-binder` *(desde 0.4.2)*; a definição se escreve com `modifier`. O `typedef` de um tipo existente (`typedef T *Ref`, `typedef buffer u8 string`) não muda. O `typedef` não cria tipo: é outro nome do tipo que nomeia, e o protocolo de uma construção sobre um valor declarado por ele se resolve pela cadeia dos nomes (§5.1, regra 3) *(desde 0.5.0)*. [R: por que `typedef` não define tipo genérico](keel-rationale.md#por-que-typedef-não-define-tipo-genérico)
 16. O uso de um modificador instancia suas declarações e, recursivamente, os modificadores usados por elas. A identidade inclui todos os argumentos canônicos. Um uso finito aninhado, como `stack stack i32`, é permitido, até o limite de profundidade de aninhamento da implementação; acima dele, `instance-depth`.
 17. `byref` recusa parâmetros por valor e diagnostica a cópia entre instâncias. Retorno por valor é permitido, sujeito à procedência da memória.
 18. Em módulo genérico, o default é `pub inline`. Declarações fora de linha exigem que um módulo do programa coloque seus corpos por `instance`.
@@ -1939,6 +1939,19 @@ pub protocol Sequence [IndexPtr, Sliceable, Traversable];
    módulo declara cada verbo exigido, com o mesmo nome, a mesma aridade e o
    receptor na mesma posição; o receptor casa pela adaptação da §4.4. Verbos
    de módulos importados não contam. Não há declaração de conformidade.
+   Um tipo escrito pelo nome de um `typedef` (§4.3, regra 15) tem o protocolo
+   procurado pela cadeia dos nomes *(desde 0.5.0)*: no módulo que declara o
+   `typedef`, depois no módulo do tipo que ele nomeia, e assim por diante até o
+   módulo do tipo que não é `typedef`. A busca acontece no uso, e só para o
+   protocolo que a construção exige. O módulo que declara todos os verbos do
+   protocolo decide, e os verbos chamados são os dele. O módulo que não declara
+   nenhum deles não decide, e a busca desce ao próximo. O módulo que declara só
+   parte deles é `protocol-not-satisfied`, e a busca para ali; quem quer
+   reaproveitar o tipo base escreve os verbos do módulo, chamando os do base.
+   Onde a construção aceita alternativas (`IndexGet` ou `IndexPtr`), basta
+   completar uma. O valor é o mesmo sob qualquer dos nomes, e vale como
+   argumento de qualquer dos verbos; a cadeia só escolhe quais verbos a
+   construção chama.
 4. A conformidade é verificada no uso: pela construção (tabela abaixo) e pelo
    argumento de função sobre protocolo (§4.14). O tipo que não atende é
    `protocol-not-satisfied`, e a mensagem nomeia a construção ou o parâmetro,
@@ -3106,6 +3119,7 @@ esse vínculo no C emitido, conforme seu contrato de mapeamento de linhas.
 | `injected-names` | Lista dos nomes que `types` injetou, no ponto do import | `info` | keel | §4.1 |
 | `pub-static` | `pub static` sem `inline` em escopo de arquivo | `error` | keel | §4.1 |
 | `inline-without-visibility` | `static inline` sem `pub`/`priv` em nível de módulo | `error` | keel | §4.1 |
+| `static-without-visibility` | Função `static` de nível de módulo sem `inline`, `pub` ou `priv` *(desde 0.5.0)* | `warning` | keel | §4.1 |
 | `static-on-type` | `static` aplicada a tipo | `error` | keel | §4.1 |
 | `name-too-long` | Nome gerado acima do teto de comprimento do alvo | `error` | Backend / compilador C | §4.2 |
 | `not-a-container-expression` | Expressão fora da gramática de contêiner em posição de contêiner | `error` | keel | §4.4 |

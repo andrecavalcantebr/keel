@@ -82,6 +82,15 @@ void k_em_put_bytes(Emit *e, const char *p, size_t len) {
 
 /* the mangled name of a declaration, written at the end of buf */
 void k_em_put_mangled(Emit *e, size_t name_tok, bool is_type) {
+    const KAstNode *decl = e->inst && is_type ? k_em_declared_at(e, name_tok) : NULL;
+    if (decl && k_em_is_extent(e->ast, decl) && k_em_generic_out(e->ast, decl)) {
+        keel_slice_char prefix = e->inst->symbol;
+        KToken name = k_em_tok(e->ast, name_tok);
+        k_em_put_bytes(e, prefix.ptr, prefix.len);
+        k_em_put_bytes(e, "_", 1);
+        k_em_put_bytes(e, name.ptr, name.len);
+        return;
+    }
     size_t room = LINE_CAP - e->n;
     size_t need = k_mangle_decl(e->module, k_em_tok(e->ast, name_tok), is_type,
                                 (keel_slice_char){ room, e->buf + e->n });
@@ -128,7 +137,8 @@ bool k_em_named_island_at(const KAst *ast, size_t i) {
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         if (is->anchor > i) break;              /* sorted by anchor */
-        if (is->anchor == i) return true;
+        /* The match keyword belongs to the construction even if a function has its name. */
+        if (is->anchor == i && is->kind != K_ISLAND_MATCH) return true;
     }
     return false;
 }

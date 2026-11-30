@@ -62,6 +62,7 @@ O conteúdo das tabelas é em inglês, como o código.
 | `injected-names` | `types` brings from `%s`, unqualified: %s | The list of names that `types` injected, at the import |
 | `pub-static` | `pub static` without `inline`: a public symbol cannot have internal linkage; drop `static` or make it `priv` | `pub static` without `inline` at file scope |
 | `inline-without-visibility` | `static inline` at module level needs `pub` or `priv`: say whether it belongs to the interface | `static inline` without `pub`/`priv` at module level |
+| `static-without-visibility` | module-level `static` function has no explicit visibility: write `priv` for an internal function or `pub` without `static` to export it | Module-level `static` function declared without `inline`, `pub` or `priv` |
 | `static-on-type` | `static` does not apply to a type | `static` applied to a type |
 | `name-too-long` | generated name exceeds the backend limit of 215 characters | A generated name above the length ceiling of the target |
 | `not-a-container-expression` | `%s` takes a container as its object, and `%s` is not one: name a symbol declared with a keel type (or an index, field or verb over one) | An expression outside the container grammar in container position |

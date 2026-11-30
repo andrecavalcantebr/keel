@@ -8,10 +8,9 @@ só a sequência e os gatilhos.
 
 ## Onde estamos
 
-A versão publicada é a 0.4.3 em `master` (2026-11-29). Corrige a resolução
-do tipo com o mesmo nome do módulo e a emissão do cabeçalho ao usar esse
-tipo importado por subscrito. O `CHANGELOG.md` registra as mudanças.
-O plano da 0.5.0 está na §5.
+A versão publicada é a 0.5.0 em `master` (2026-11-29), com correções
+para os repros da `keel_libs` e do `xprk`. O `CHANGELOG.md` registra
+as mudanças. O porte do cgen para keel segue o plano da §5.
 
 ## 1. Agora: documentação e bibliotecas
 
@@ -48,13 +47,17 @@ construções da keel dependem deles, e por nenhum outro motivo. O que as
 bibliotecas acham volta para cá como relatório de bug (`achados/README.md`),
 nunca como pedido de módulo novo.
 
-Candidatos a caso de uso, em ordem de dependência. Cada um só se torna caso
+Candidatos a caso de uso, em ordem de dependência. **Esta lista está
+defasada** — escrita antes de as bibliotecas existirem — e muda conforme o
+uso real mostra o que falta (o item 2 abaixo já caiu). Cada um só se torna caso
 quando uma biblioteca real o pedir, e o que importa é o que ele revela na
 linguagem:
 
 1. `pair` — sem dependências; o primeiro exercício.
-2. `buffer(N)` / `slice(N)` e `slice.from` — o que a `keel_coll` hoje resolve
-   com `coll.span` e `coll.readspan`.
+2. ~~`buffer(N)` / `slice(N)` e `slice.from`~~ — **não é preciso:** N colunas
+   contíguas com o mesmo `len` e `cap` são exatamente um `extent` (spec §4.11), que a
+   linguagem já tem. O que falta é a álgebra, que vem com o tensor
+   (`keel_libs/maths`).
 3. Coleções (`stack`, `queue`, `ring`) — já em `keel_libs/coll`.
 4. `string` / `strview`.
 5. `bitbuffer(W)` / `bitslice(W)`.
@@ -74,102 +77,57 @@ O desenho anterior, com ponteiro e geração sobre arena, está arquivado em
 | --- | --- |
 | Protocolo nominal | verbo de protocolo sobre `T` no corpo de um genérico (hoje `T` é opaco); ainda por estudar a fundo |
 | Moldes (`keel_code`) | engavetado; o caso real (conjunto ordenado) apontou antes para o comparador como eixo de instanciação |
-| Comparador como eixo de instanciação (`instance ... by cmp`) | chave que `==`/`<` direto e a coluna-índice não cobrem (string, ordem do usuário); medido em 2026-11-15: 5× sobre o ponteiro guardado (`achados/`, B3/B6) |
+| Comparador instanciado e inline (`instance ... by cmp`) — o único com impacto atual; v1+ ou v2+, a decidir | chave que `==`/`<` direto e a coluna-índice não cobrem (string, ordem do usuário); medido em 2026-11-15: 5× sobre o ponteiro guardado (`achados/`, B3/B6) |
 
 Esta tabela está defasada e vai ser reestruturada: vários itens antigos já
 foram descartados ou implementados. Até lá, só o que está acima é atual.
 
-## 5. A 0.5.0 e o cgen em keel
+## 5. O cgen em keel: 0.5.0 a 1.0.0
 
-Plano de 2026-11-25, ainda sem datas. Duas etapas, nesta ordem.
+O plano completo, com fases, método, estágios, bootstrap e decisões em aberto,
+está em [`design/cgen-em-keel.md`](design/cgen-em-keel.md). Aqui, só o resumo.
 
-### 5.1 A 0.5.0: estável, sem funcionalidade nova
+- **Pré-requisito:** `coll` e `str` fechadas (`matrix`/`tensor` não entram; o
+  `cgen` não os usa). De `str`: `strbuf`/`strview` com comparação contra
+  literal C e `join_path`; de `coll`: `map` de hash com chave `strview` e
+  ordenação por comparador. Não adianta iniciar o `cgen` em keel sem elas. A
+  `keel_libs` mais a base compilada em keel já é, sozinha, um passo na direção
+  de keel escrita em keel.
+- **Antes do porte: a varredura crítica do gerador e da spec** (decidida em
+  2026-11-27, depois de fechadas as pendências da Fase 0 e liberada a versão
+  estável para a `keel_libs` e o `xprk`). O código de geração tem muitos `if`s e
+  caminhos alternativos para coisas que são, na essência, a mesma: o que varia
+  é a sintaxe com que a coisa é escrita, e não o que ela é (um `typedef`, uma
+  variável de topo, um campo e um parâmetro carregam o mesmo símbolo, o mesmo
+  tipo e os mesmos aliases; o qualificador próprio do módulo e o de um import
+  são o mesmo qualificador). A varredura lê o gerador de ponta a ponta, mede o
+  que de fato se emite para cada forma e reduz os caminhos paralelos a um: um
+  nome keel é um nome keel, e só muda como ele entra na tabela de símbolos. A
+  spec precisa do mesmo olhar: há regras que repetem, para um caso particular,
+  o que o caso geral já define (alias, qualificador, resolução de protocolo).
+  Entra em `design/` como relatório, com o que consolidar e o que cortar do
+  normativo, e só então o porte começa; portar o gerador com os caminhos
+  paralelos de hoje levaria a duplicação para keel.
+- **0.5.0** fecha a rodada de correções para a `keel_libs` e o `xprk`.
+- **A partir da 0.6.0**, após a varredura, seguem os achados da revisão 03,
+  a troca do bootstrap pela base real, o léxico e `diag`. O porte então
+  avança por símbolos, AST, declarações, ilhas do parser e emissor.
+- **0.9.0:** `tool/`, o estágio 2 (o `cgen` em keel compilando a si mesmo) e o
+  congelamento. Aqui o `transform` já saiu, ou sai.
+- **1.0.0:** o lançamento: site em `github.io`, a documentação inteira em inglês, o
+  `cgen` todo em keel. Plano próprio, fora deste.
 
-A 0.5.0 não traz construção nova: fecha o que a revisão e o uso real acharam e
-deixa o `cgen` em C num estado que valha como ponto de partida. O que entra:
+**O critério de aceite não é o C do `cgen` ser igual entre os estágios** (keel gera
+um C naturalmente diferente do escrito à mão), e sim: cada estágio, compilando o
+`golden/`, gera exatamente o `expected/` escrito à mão, nos dois perfis, e passa a
+mesma suíte e o alvo `asan`.
 
-- **O `transform` endurecido** (achados 2026-11-25, X1): limite em `load_file`
-  (T1), valor ausente e `else` no laço de opções (T2), cabeçalho que não cabe em
-  `head` recusado em vez de descartado (T3), retorno de `fwrite` e `fclose`
-  verificado. Ele continua sendo o bootstrap da base do compilador (`gen/`);
-  só deixa de errar em silêncio. Fica até o fim do §5.2.
-- **O resto dos achados baratos:** X2 (`mktemp -d` nos scripts de teste), X3
-  (`git add` só do que o `install-zed.sh` copiou), X4 (linha malformada em
-  `.keelsyms`) e as clarezas Q1 a Q13.
-- **S2:** as quatro variáveis estáticas do motor (`spanned_end`, `pending_cap`,
-  `seed_node_count`, `seed_count`) passam para `KAst` ou `Emit`. É pré-requisito
-  do §5.2: um motor sem estado de arquivo é o que se porta e o que se usa como
-  biblioteca.
-- **Os achados abertos do `keel_libs`** (A1 a A8) que se reproduzirem como bug
-  do `cgen`.
-- **A suíte `asan`** (`make -C tools/cgen asan`) rodando limpa, e a lista de
-  warnings extras (Q9) decidida.
-
-Fica registrado, sem entrar na 0.5.0, o que foi medido e adiado: a tabela de
-símbolos linear (`k_symtab_lookup`, parser-design §2.1; cresce ×3 por
-duplicação a partir de uns 4 mil símbolos), a reserva por token de `KAstNode`
-(128 bytes) e `KSymbol` (72), e o limite de arena só em tempo de compilação. O
-gatilho é o mesmo de sempre: uma aplicação real que reclame do tempo ou do
-teto. A solução provável da tabela é um índice por dispersão com o
-armazenamento dado pelo chamador, como já é o `decl_slots`, e a troca da decisão
-do §2.1.
-
-### 5.2 O cgen em keel
-
-**Pré-requisito: a `keel_libs` fechada.** Um compilador precisa de coleções,
-texto (`string`, `strview`), tabelas e ordenação, e não adianta começar o port
-sem tê-los. A `keel_libs` (coleções, `string` etc.) tem de estar pronta e
-estável antes, e a base compilada em keel junto com ela já é, por si, um passo
-grande na direção de keel escrita em keel: é o `cgen` usando só keel nas
-bibliotecas de que depende, ainda que o motor continue em C. Os itens da §3
-(`string`/`strview`, `buffer(N)`/`slice(N)`) deixam de ser "quando uma biblioteca
-pedir" e passam a ser o que o port pede; o que faltar entra como caso de uso, no
-fluxo de sempre (`achados/README.md`).
-
-Com a 0.5.0 publicada e a `keel_libs` fechada, o `cgen` passa a ser escrito em
-keel, módulo a módulo. É,
-ao mesmo tempo, a maior aplicação para testar a linguagem e a prova do uso que o
-README promete: ilhas de keel num mar de C, em adoção incremental. A linguagem
-continua fechada: o que o port tropeçar volta como relatório de bug ou lacuna
-da spec (`achados/README.md`), não como pedido de construção.
-
-**A costura é a que já existe.** `src/engine/` é puro (sem I/O, sem alocação, só
-o fonte e a entrada); `src/tool/` é a CLI e o sistema de arquivos. Porta-se o
-`engine/` de dentro para fora, e cada passo deixa o resto em C:
-
-1. Folhas sem estado: léxico (`lexer*`, `token_predicates*`), `names`, `diag`.
-2. Símbolos e parser (`symtab`, `parser_*`, `instances`). É aqui que o índice da
-   tabela de símbolos entra.
-3. O emissor (`emit/*`), por último: é o maior e o que mais depende dos
-   anteriores.
-4. `tool/`, só se os passos acima mostrarem que vale.
-
-Para cada módulo portado: o `.k` substitui o `.c`, o `golden/` e a suíte do
-cgen continuam sendo o oráculo, e o oráculo de uma tarefa nunca é capturado da
-ferramenta (regra do `AGENTS.md`).
-
-**Bootstrap em estágios.**
-
-- *Estágio 0:* o `cgen` em C da 0.5.0, congelado como o binário da distribuição.
-- *Estágio 1:* o `cgen` em keel, compilado pelo estágio 0.
-- *Estágio 2:* o estágio 1 compilando a si mesmo.
-
-O critério de aceite **não** é o C do `cgen` ser igual entre os estágios: o jeito
-de escrever em keel produz, naturalmente, um C diferente do escrito à mão, e
-exigir igualdade seria exigir que o port imitasse o original. O que tem de ser
-byte a byte igual é o que cada `cgen` **produz**: o estágio 0, o 1 e o 2, cada um
-compilando o `golden/`, geram exatamente o `expected/` escrito à mão (perfis c11
-e c23), e passam a mesma suíte (`test/cgen/`). O estágio 2 existe para provar que
-o `cgen` em keel compila a si mesmo e que o binário resultante continua
-passando nos dois oráculos. Resta decidir se o C do estágio 1 entra no
-repositório, para quem clona sem um `cgen` anterior. Enquanto o `cgen` ainda
-usar a base do bootstrap (`tools/transform/base/`), o `transform` continua; ele
-sai quando o `cgen` compilar a base real (`base/keel`), e a retirada é o último
-passo, sem pressa.
-
-**O que medir antes do primeiro passo:** o que a base e a `keel_libs` já cobrem
-do que o motor usa (texto, tabelas, ordenação, buffers sobre arena), e o
-custo de cada módulo portado em tempo de compilação e de execução do `cgen`.
+**Medido e adiado** (gatilho: uma aplicação real que reclame): a tabela de símbolos
+linear (`k_symtab_lookup`, parser-design §2.1; cresce ×3 por duplicação a partir de
+uns 4 mil símbolos), a reserva por token de `KAstNode` e `KSymbol`, e o limite de
+arena só em tempo de compilação. A solução provável da tabela é um índice por
+dispersão com o armazenamento dado pelo chamador, como já é o `decl_slots`; o
+momento natural é a Fase 2 do plano, quando `symtab` for portado.
 
 ## Fora do escopo
 

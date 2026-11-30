@@ -8,5 +8,5 @@ subscrito. `declared_here` (emit/uses.c) contava o nó `import bview types;` com
 próprio módulo de nome `bview`, e então o tipo injetado não parecia estrangeiro. Um `import` nomeia
 um módulo, e o nome de um import é um qualificador (spec §4.1), não uma declaração.
 
-Nesta branch, o subscrito ainda chama os verbos da instância base. O teste
-confere também a presença de `#include "bview.h"` na unidade que usa o tipo.
+O módulo de `bview.k` é o `bits.k` do caso 099 com o `typedef` renomeado; os esperados foram
+conferidos como lá.

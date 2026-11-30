@@ -1,0 +1,47 @@
+Notas do caso.
+
+Achado 2 da keel_libs (0.4.2, `../keel_libs/Achados/str/typedef_container/`):
+`module strview` com `pub typedef slice.slice const char strview;` (o tipo
+tem o mesmo nome do módulo) dava `not-a-container-expression` em
+`slice.begin(v)`, mesmo com `v` do tipo `strview`. Renomear só o módulo (para
+`control`) bastava para compilar — o tipo seguia chamado `strview`. Este caso
+isola a causa com `view`/`view` no lugar de `strview`/`strview`, e com um
+genérico próprio (`mybox`) no lugar de `keel.slice`, para não arrastar
+`clone`/`arena`/`outcome` da base — o essencial é o `typedef` de uma
+instância genérica (`box`, com o papel `parent`/`child`, como `slice.begin`)
+com o mesmo nome do módulo que o declara.
+
+Causa: `k_collect_ast` (ast.c) insere um símbolo `K_SYM_MODULE` sem `origin`
+para o nome do próprio módulo (regra do §2.5, commit 343c51ab) — e esse
+símbolo some antes de qualquer declaração do módulo. Em `exports()`
+(tool/tool.c), ao "completar" a entrada provisória de cada declaração
+pública com o símbolo e a origem corretos, a busca pela entrada a completar
+comparava só nome e `!origin`, sem conferir o `kind`: quando o tipo declarado
+tem o mesmo nome do módulo, ela encontrava o símbolo do próprio módulo
+primeiro (mesma condição) e sobrescrevia ele, ao invés da entrada real do
+`typedef` — que ficava órfã, com o alias certo mas nunca mais alcançada.
+`k_symbol_resolve` (names.c) tinha o mesmo problema pelo lado da leitura: uma
+busca "simples" (sem `.`) encontrava esse símbolo-módulo primeiro e parava
+ali, em vez de procurar mais além por uma declaração real do mesmo nome.
+
+Comentários dos esperados
+=========================
+
+**`mybox.type.h`**, **`mybox.h`** (c23, c11)
+
+o par do módulo genérico, vazio: `box`, `make` e `begin` mencionam `T`, então
+pertencem à instância (backend §4.3, regra 1; §4.4.1, regra 5).
+
+**`mybox_box_i32.type.h`**, **`mybox_box_i32.h`** (c23, c11)
+
+a instância `box i32`. `begin` tem os papéis `parent`/`child` (spec §5.1):
+devolve algo que vem do parâmetro, e por isso o resultado precisa de `child`.
+
+**`view.type.h`**, **`view.h`**, **`view.c`**, **`main_view.c`** (c23, c11)
+
+o módulo `view`, sem componente-pai (nome sem ponto) e sem `proof.c`
+(declara `main`). `view` é o `typedef` de `box i32`; o `.type.h` inclui o
+`.type.h` da instância porque o tipo é usado por valor (backend §4.3.2,
+regra 2). `begin2` delega a `mybox.begin`; antes da correção, essa chamada
+recusava `v` com `not-a-container-expression`, porque o nome do módulo
+(`view`) e o do `typedef` que ele declara (`view`) colidiam.

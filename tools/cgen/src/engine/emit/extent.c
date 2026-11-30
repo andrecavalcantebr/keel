@@ -236,10 +236,7 @@ static void put_cap(Emit *e, const Extent *x, size_t g) {
         k_em_put_bytes(e, t.ptr, t.len);
         return;
     }
-    const KAstNode *d = k_em_declared_at(e, tok);
-    if (d) { k_em_put_mangled(e, d->name_first, d->kind == K_AST_TYPE || d->kind == K_AST_TAGS); return; }
-    KToken t = k_em_tok(ast, tok);
-    k_em_put_bytes(e, t.ptr, t.len);
+    k_em_put_range(e, tok, tok + 1);
 }
 
 /* `static inline <T> *<symbol>_<col>_ptr(struct <tag> *p, size_t i0, ...)` */

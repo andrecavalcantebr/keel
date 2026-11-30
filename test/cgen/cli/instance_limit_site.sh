@@ -1,8 +1,9 @@
 #!/bin/sh
 # An instance the emitter does not cover now says where the program asked for it (keel_libs finding A8, cgen
 # 0.4.2): the message was `cgen: error: rows_shape_f64: the emitter does not cover this instance yet`, with no
-# position. Expected by hand: `<file>.k:<line>:<col>: error: ... the instance `rows_shape_f64` ... (at `mx`)
-# [implementation-limit]`, the position being that of `mx.from(...)` on line 5 of the user's file; exit 2.
+# position. A multiline generic constant still exercises the refusal now that an
+# array parameter no longer selects the wrong instance. The position is the
+# modifier use on line 5 of the input, and the exit status is 2.
 cd "$(dirname "$0")/../.." && cd .. || exit 2
 BIN=${CGEN_BIN:-$PWD/tools/cgen/cgen}
 K=$PWD/base
@@ -12,6 +13,8 @@ bad() { echo "FAIL: $1"; fail=1; }
 cat > "$tmp/rows_shape.k" <<'EOF'
 module rows_shape dim ROWS, COLS;
 pub modifier matrix { f64 data[ROWS * COLS]; }
+priv constexpr size_t cells =
+    ROWS * COLS;
 pub inline matrix from(array const f64 values[size_t n][COLS]) {
     matrix r = {0};
     if (n != ROWS) return r;
@@ -32,7 +35,7 @@ pub int main(void) {
 EOF
 out=$("$BIN" --base-dir "$K" -I "$tmp" --stop-after=gen --dest-dir "$tmp/g" "$tmp/rows_shape_use.k" 2>&1); rc=$?
 [ $rc -eq 2 ] || bad "exit $rc"
-printf '%s\n' "$out" | grep -q '^rows_shape_use.k:5:[0-9]*: error: the emitter does not cover the instance `rows_shape_f64` yet (at `mx`) \[implementation-limit\]$' ||
+printf '%s\n' "$out" | grep -q '^rows_shape_use.k:5:[0-9]*: error: the emitter does not cover the instance `rows_shape_matrix_2_3` yet (at `matrix`) \[implementation-limit\]$' ||
     bad "no position in [$out]"
 [ $fail -eq 0 ] && echo ok
 exit $fail

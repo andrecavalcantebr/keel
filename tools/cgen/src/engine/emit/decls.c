@@ -23,6 +23,13 @@ static bool first_of_span(const KAst *ast, const KAstNode *n) {
     return true;
 }
 
+/* whether the words before the declared name include `static` */
+static bool k_em_has_static(const KAst *ast, const KAstNode *n) {
+    for (size_t j = n->first; j < n->name_first && j < n->end; j++)
+        if (k_em_text_is(k_em_tok(ast, j), "static")) return true;
+    return false;
+}
+
 /* the edits of a declaration that node_edits applies first: visibility, tags, typedef,
  * extent, and the renames of its names. False when a limit was hit (node_edits returns). */
 bool k_em_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt) {
@@ -31,7 +38,13 @@ bool k_em_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
     if (n->kind == K_AST_TYPE || n->kind == K_AST_TAGS || value) {
         size_t at = k_em_tok_off(ast, n->first);
         if (k_em_is_visibility(k_em_tok(ast, n->first)) && at >= a && at < b) {
-            if (value && k_em_text_is(k_em_tok(ast, n->first), "priv")) {
+            if (value && k_em_text_is(k_em_tok(ast, n->first), "priv") && k_em_has_static(ast, n)) {
+                /* `priv static`: the author's `static` already says it, and a second one is invalid C */
+                size_t skip = k_em_tok(ast, n->first).len;
+                while (at + skip < b && (ast->source.ptr[at + skip] == ' ' || ast->source.ptr[at + skip] == '\t'))
+                    skip++;
+                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = skip, .name_tok = 0, .is_type = false });
+            } else if (value && k_em_text_is(k_em_tok(ast, n->first), "priv")) {
                 /* a priv function or variable is internal linkage in the .c */
                 k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_STATIC, .at = at, .skip = k_em_tok(ast, n->first).len, .name_tok = 0, .is_type = false });
             } else if (k_em_is_pub_inline(ast, n) || (e->inst && e->inst->proto_fn.len && k_em_over_protocol(ast, n))) {
@@ -93,6 +106,13 @@ bool k_em_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
                 size_t at = k_em_tok_off(ast, i);
                 if (at < a) continue;
                 if (at >= b) break;
+                KToken token = k_em_tok(ast, i);
+                keel_slice_char arg;
+                if (e->inst && k_token_is_ident(token) && k_em_binder_arg(e, token, &arg)) {
+                    k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
+                        .skip = token.len, .text = arg.ptr, .text_len = arg.len });
+                    continue;
+                }
                 const KAstNode *d = k_em_declared_at(e, i);
                 if (d && (i == n->name_first || d->kind == K_AST_TYPE || d->kind == K_AST_TAGS))
                     k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_RENAME, .at = at, .skip = k_em_tok(ast, i).len, .name_tok = d->name_first, .is_type = true });

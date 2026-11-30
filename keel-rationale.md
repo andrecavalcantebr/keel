@@ -7,7 +7,7 @@
 > licença própria, ver [`LICENSE.md`](LICENSE.md). Escrita e revisão tiveram
 > auxílio de Claude Opus e Claude Sonnet (Anthropic), sob direção humana.
 
-**Versão descrita: keel 0.4.3.** Justifica as decisões dos três documentos normativos na versão em que estão; o que entrou na 0.4.2 leva a marca *(desde 0.4.2)*, o que entrou na 0.4.0, *(desde 0.4.0)*, e o que entrou na 0.3.0, *(desde 0.3.0)*; o registro das mudanças por versão está em [`CHANGELOG.md`](CHANGELOG.md).
+**Versão descrita: keel 0.5.0.** Justifica as decisões dos três documentos normativos na versão em que estão; o que entrou na 0.4.2 leva a marca *(desde 0.4.2)*, o que entrou na 0.4.0, *(desde 0.4.0)*, e o que entrou na 0.3.0, *(desde 0.3.0)*; o registro das mudanças por versão está em [`CHANGELOG.md`](CHANGELOG.md).
 
 Este documento reúne as motivações e as decisões de projeto de keel. Os
 contratos pertencem à [especificação](keel-spec.md); a representação e a emissão
@@ -1433,6 +1433,20 @@ O ponto de entrada também segue a identidade do módulo. Prefixar sua função
 teste ou aplicações alternativas no mesmo conjunto de fontes, sem reservar um
 único nome C entre todas as implementações.
 
+### `static` sem visibilidade é `priv`
+
+Sem `pub` nem `priv`, uma declaração é `pub`, e uma função `static` pública
+seria um protótipo na interface que nenhuma outra unidade de tradução pode
+definir: o compilador C avisa (`-Wunused-function`) em toda unidade que inclui
+o `.h`, sem que o código tenha defeito. Quem escreve `static` já disse que o
+símbolo é interno. O aviso `static-without-visibility` *(desde 0.5.0)*
+pede que a função declare sua visibilidade, pois `static` expressa ligação
+em C e `pub`/`priv` expressa presença na interface keel.
+`pub static` sem `inline` continua erro: ali o
+autor pede duas coisas incompatíveis. `static inline` sem visibilidade também
+continua erro: o corpo de `inline` mora no `.h`, e o `static` pediria o
+contrário.
+
 `import_c` e `extern_c` atendem necessidades distintas: o primeiro disponibiliza
 um header ao compilador C; o segundo permite escrever declarações externas no
 próprio fonte. Conhecer seus nomes explícitos ajuda a evitar conflitos, mas não
@@ -1538,6 +1552,15 @@ O reflexo contrário é legítimo, e por isso o diagnóstico paga: `byref` obrig
 `&` na chamada comum, então `f(&b)` e `buffer.length(b)` convivem em linhas
 vizinhas. O `.` é o que as separa — à esquerda dele há um módulo, e o primeiro
 argumento é o objeto, não um argumento C.
+
+A declaração do argumento fornece sua identidade conhecida, e `strview` e
+`slice const char` se distinguem por ela, embora sejam o mesmo tipo em C. Isso
+deixa o módulo de um `typedef` especializar um protocolo, como um percurso por
+caracteres UTF-8 ou por grupos de bits, sem que o valor deixe de ser aceito onde
+o tipo base é esperado. Um protocolo parcial não atende porque o `begin` de um
+módulo e o `next` de outro só concordam no cursor por acaso. Quem declara parte
+decide o resto, e herdar o tipo base é escrever o verbo que o chama, código
+visível. É a conformidade estrutural de sempre, não herança de métodos.
 
 Operações como `buffer.from`, que não carregam a instância nos argumentos,
 usam um alvo declarado. Os verbos de `outcome` recebem o objeto explicitamente

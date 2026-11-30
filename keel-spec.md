@@ -970,7 +970,7 @@ Resolver chamadas keel a partir de módulos, assinaturas e identidades declarada
 
 1. Verbos produtores, como `of`, `from` e `clone`, são qualificados pelo módulo do produto; os demais, pelo módulo do contêiner receptor. O envelope `outcome` não muda o qualificador: `buffer.clone` produz `outcome buffer T`.
 2. Operações do núcleo sobre `array` são qualificadas por `keel`.
-3. A aridade é contada sintaticamente, sem sobrecarga por tipos C. Um módulo pode declarar o mesmo verbo em aridades diferentes. Um argumento de tipo conta como um argumento.
+3. A aridade é contada sintaticamente, sem sobrecarga por tipos C. Um módulo pode declarar o mesmo verbo em aridades diferentes. Um argumento de tipo conta como um argumento. *(desde 0.6.0)* Duas declarações do mesmo verbo na mesma aridade, ambas com corpo, são `duplicate-verb-arity`: como a aridade é o único critério de sobrecarga, a segunda nunca é alcançável, e um rascunho (§2.2) seguido da definição não conta como a segunda.
 4. A origem da instância é determinada pela tabela abaixo. O tipo de expressões C não é deduzido para completar argumentos ausentes.
 
    | Origem da instância | Operações da base |
@@ -1029,7 +1029,7 @@ keel_buffer_i32_length(p);
 
 #### 4. Erros
 
-De keel, na tradução; condições no [catálogo](#62-catálogo): `not-a-container-expression`, `instance-field-access`, `address-in-object-position`, `wrong-qualifier`, `verb-not-in-instance`, `from-without-target`, `partial-instance-selection`, `type-param-outside-size`, `type-param-shadows-type`, `type-arg-foreign`. Tipos ou argumentos C incompatíveis depois da resolução são diagnosticados pelo compilador C.
+De keel, na tradução; condições no [catálogo](#62-catálogo): `not-a-container-expression`, `instance-field-access`, `address-in-object-position`, `wrong-qualifier`, `verb-not-in-instance`, `from-without-target`, `duplicate-verb-arity`, `partial-instance-selection`, `type-param-outside-size`, `type-param-shadows-type`, `type-arg-foreign`. Tipos ou argumentos C incompatíveis depois da resolução são diagnosticados pelo compilador C.
 
 #### 5. Casos especiais
 
@@ -3224,6 +3224,7 @@ esse vínculo no C emitido, conforme seu contrato de mapeamento de linhas.
 | `wrong-qualifier` | Qualificador incompatível com o receptor ou produto do verbo | `error` | keel | §4.4 |
 | `verb-not-in-instance` | Chamada reconhecida a verbo indisponível na instância; aponta a chamada e informa o argumento, a operação proibida e, quando houver, a cadeia de chamadas que propagou a indisponibilidade | `error` | keel | §4.4 |
 | `from-without-target` | Verbo que depende do tipo do alvo fora de inicialização, atribuição a símbolo conhecido ou retorno | `error` | keel | §4.4 |
+| `duplicate-verb-arity` | Duas declarações do mesmo verbo na mesma aridade, ambas com corpo *(desde 0.6.0)* | `error` | keel | §4.4 |
 | `captured-write` | Atribuição a escalar capturado, no corpo de um `parallel` | `error` | keel | §4.8 |
 | `else-without-initializer` | Cláusula `else` em declaração sem inicializador | `error` | keel | §4.10 |
 | `else-on-complex-target` | Cláusula `else` sobre alvo que não é identificador declarado em keel — campo, índice, deref, cast ou símbolo C | `error` | keel | §4.10 |

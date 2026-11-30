@@ -9,6 +9,26 @@ leva marca.
 
 Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
+## 0.6.0 (em desenvolvimento)
+
+**Linguagem** (`keel-spec.md`)
+
+- §4.4, regra 3: duas declarações do mesmo verbo na mesma aridade, ambas com
+  corpo, são `duplicate-verb-arity` — a aridade é o único critério de
+  sobrecarga, e a segunda nunca era alcançável; antes o cgen aceitava a fonte
+  e as duas emitiam o mesmo nome C, que o compilador C recusava com
+  `conflicting types` (achado `matrix/overload_c_name` da keel_libs).
+
+**Ferramenta** (`cgen`)
+
+- A chamada a um verbo cujo parâmetro `parent` escreve os `dim` do próprio
+  módulo em parênteses, em alguma ordem (`parent mat(C,R) T fonte`), seleciona
+  a instância cuja permutação desses binders coincide com os do argumento, e
+  não mais a instância do argumento em si — a seleção ignorava a permutação
+  escrita e despachava para a instância errada, que o compilador C recusava
+  com `incompatible type for argument` (achado `matrix/swapped_source` da
+  keel_libs).
+
 ## 0.5.0 (2026-11-29)
 
 **Linguagem** (`keel-spec.md`)

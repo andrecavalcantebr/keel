@@ -245,6 +245,91 @@ static bool kt_apply_dims(Ctx *c, const KAst *home, int inst, int t, const KSymb
     return true;
 }
 
+/* The instance of `module` for a `parent` receiver whose declared type writes
+   the module's own `dim` binders in parens, in some order (`parent mat(C,R) T
+   source`, same module or another's): the argument `arg` is a concrete
+   instance of `module`, and its dimensions, read in the order the parameter
+   writes them, are the binders they stand for. Inverting that correspondence
+   gives the self instance's own dimensions, in the module's declared order —
+   the one `call_core`'s `recv` must bind to, not `arg` itself (achados 2026-
+   11-30, matrix/swapped_source). False when a written dimension is not one
+   of the module's own binders, their count does not match its arity, or
+   `arg` names no concrete instance. */
+static int kt_invert_dims(Ctx *c, const KAst *home, const KModule *module, const KSymbol *modifier,
+                           const KType *arg, size_t open, size_t close) {
+    const KAstNode *mod = isl_module_node(home);
+    keel_slice_char val[K_SPEC_MAX_DIMS];
+    size_t nd = 0;
+    for (size_t j = mod->dim_first; j < mod->dim_end; j++) if (isl_ident(home, j)) nd++;
+    if (!nd || nd > K_SPEC_MAX_DIMS || arg->argc > K_SPEC_MAX_ARGS || !*arg->symbol) return -1;
+    size_t end = strlen(arg->symbol);
+    for (int g = arg->argc; g-- > 0; ) {
+        size_t al = strlen(isl_kt_symbol(c, arg->arg[g]));
+        if (end < al + 1) return -1;
+        end -= al + 1;
+    }
+    keel_slice_char aval[K_SPEC_MAX_DIMS];
+    for (size_t d = nd; d-- > 0; ) {
+        size_t q = end;
+        while (q > 0 && arg->symbol[q - 1] >= '0' && arg->symbol[q - 1] <= '9') q--;
+        if (q == end || q == 0 || arg->symbol[q - 1] != '_') return -1;
+        aval[d] = (keel_slice_char){ end - q, (char *)arg->symbol + q };
+        end = q - 1;
+    }
+    size_t pos = 0;
+    for (size_t j = open + 1; j < close; j++) {
+        if (isl_punct(home, j, ",")) continue;
+        if (pos >= nd || !isl_ident(home, j)) return -1;
+        size_t p = 0, found = SIZE_MAX;
+        for (size_t k = mod->dim_first; k < mod->dim_end; k++) {
+            if (!isl_ident(home, k)) continue;
+            if (k_symtab_same_name(isl_tok(home, k), isl_tok(home, j))) { found = p; break; }
+            p++;
+        }
+        if (found == SIZE_MAX) return -1;    /* a fixed number, not a binder: not invertible here */
+        val[found] = aval[pos++];
+    }
+    if (pos != nd) return -1;
+    int t = isl_kt_new(c);
+    if (t < 0) return -1;
+    KType *k = isl_kt(c, t);
+    k->kind = KT_MODIFIER;
+    k->module = module;
+    k->name = modifier->name;
+    for (int i = 0; i < arg->argc; i++) k->arg[k->argc++] = kt_copy(c, arg->arg[i]);
+    char buf[K_SYMBOL_MAX];
+    size_t n = k_mangle_symbol(modifier, (keel_slice_char){ sizeof buf, buf });
+    if (n >= sizeof buf) return -1;
+    for (size_t d = 0; d < nd; d++) {
+        if (n + 1 + val[d].len >= sizeof buf) return -1;
+        buf[n++] = '_';
+        memcpy(buf + n, val[d].ptr, val[d].len);
+        n += val[d].len;
+    }
+    for (int i = 0; i < k->argc; i++) {
+        const char *s = isl_kt_symbol(c, k->arg[i]);
+        size_t len = strlen(s);
+        if (!len || n + 1 + len >= sizeof buf) return -1;
+        buf[n++] = '_';
+        memcpy(buf + n, s, len);
+        n += len;
+    }
+    isl_kt_set_symbol(k, buf, n);
+    return t;
+}
+
+/* Whether `p`'s written type is its base identifier immediately followed by
+   `(`: the parens of an explicit, possibly permuted, dimension list (as
+   opposed to the bare modifier name). `*open` is the `(` token's index. */
+static bool kt_param_dims_paren(const KAst *home, const Param *p, size_t *open) {
+    for (size_t j = p->first; j < p->end; j++) {
+        if (!isl_ident(home, j) || !k_symtab_same_name(isl_tok(home, j), p->base)) continue;
+        if (j + 1 < p->end && isl_punct(home, j + 1, "(")) { *open = j + 1; return true; }
+        return false;
+    }
+    return false;
+}
+
 /* A local typedef keeps its C name when emitted directly. As a type
  * argument it contributes the identity of the type it aliases. */
 static int kt_argument_from_home(Ctx *c, const KAst *home, keel_slice_char text, int inst) {
@@ -1127,6 +1212,17 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
                 }
                 inst = tk;
                 direct = true;
+                /* the receiver's declared type may write the module's own binders
+                   explicitly, in a permuted order (spec §4.3): the self instance is
+                   not `ok` itself then, but the one these binders solve to */
+                size_t dims_open;
+                if (kt_param_dims_paren(home, &sig.p[recv], &dims_open)) {
+                    size_t dims_close = isl_close_paren(home, dims_open, home->tokens.len);
+                    const KSymbol *rm = dims_close == SIZE_MAX ? NULL
+                        : k_symbol_resolve(home->symbols, isl_tok(home, dims_open - 1));
+                    int solved = rm ? kt_invert_dims(c, home, module, rm, ok, dims_open, dims_close) : -1;
+                    if (solved >= 0) inst = solved;
+                }
                 /* get and set copy an element: an instance of a modifier is not copied by value */
                 if ((k_token_spelled(name, "get") || k_token_spelled(name, "set")) && ok->argc &&
                     ok->arg[0] >= 0 && isl_kt(c, ok->arg[0])->kind == KT_MODIFIER)

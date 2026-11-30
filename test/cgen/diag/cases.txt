@@ -61,3 +61,4 @@ modifier-argument-count use.k
 index-rank use.k
 typedef-aggregate-of-binder gen.k
 typedef-chain use.k
+duplicate-verb-arity dup.k

@@ -113,6 +113,7 @@
     X(WRONG_QUALIFIER, "wrong-qualifier", K_ERROR) \
     X(VERB_NOT_IN_INSTANCE, "verb-not-in-instance", K_ERROR) \
     X(FROM_WITHOUT_TARGET, "from-without-target", K_ERROR) \
+    X(DUPLICATE_VERB_ARITY, "duplicate-verb-arity", K_ERROR) \
     X(CAPTURED_WRITE, "captured-write", K_ERROR) \
     X(ELSE_WITHOUT_INITIALIZER, "else-without-initializer", K_ERROR) \
     X(ELSE_ON_COMPLEX_TARGET, "else-on-complex-target", K_ERROR) \

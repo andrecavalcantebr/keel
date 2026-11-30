@@ -111,6 +111,7 @@
     X(WRONG_QUALIFIER, "the object of `%s` is a type of module `%s`, not of the module the qualifier names: write `%s.<verb>` with the module of the object") \
     X(VERB_NOT_IN_INSTANCE, "`%s` is not in the instance `%s`: its argument removes it (%s)") \
     X(FROM_WITHOUT_TARGET, "`%s` takes its type from the target, and here there is none: use it to initialize, to assign a known symbol, or in a `return`") \
+    X(DUPLICATE_VERB_ARITY, "a second definition of `%s` at this arity: arity is the only thing that overloads a verb (spec §4.4, rule 3), so one of the two is unreachable") \
     X(CAPTURED_WRITE, "`%s` is captured by `parallel %s`, and each worker writes its own copy: pass a pointer to give a result back") \
     X(ELSE_WITHOUT_INITIALIZER, "the `else` of a result tests the value just stored, and this declaration stores none: write `T x = e else ...`") \
     X(ELSE_ON_COMPLEX_TARGET, "the `else` of a result needs a name declared with a keel type as its target, and `%s` is not one: store the result in a local first") \

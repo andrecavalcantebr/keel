@@ -52,7 +52,7 @@ SOURCE = [
     '    return gbuf[0] + outcome.OK + (i32)buffer.length(c);',   # 37
     '}',                                                          # 38
     'pub typedef struct { buffer i32 items; array i32 tab[2,2]; } Box;',   # 39
-    'pub i32 pick(Box *w, Box v) { buffer buffer i32 grid = {0};',  # 40
+    'pub i32 pickbox(Box *w, Box v) { buffer buffer i32 grid = {0};',  # 40
     '    i32 a = w->items[1];',                                   # 41
     '    i32 b = v.tab[1,1];',                                    # 42
     '    i32 d = grid[3][7];',                                    # 43

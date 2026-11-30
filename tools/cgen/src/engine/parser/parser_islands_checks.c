@@ -357,6 +357,23 @@ void isl_check_declarations(Ctx *c) {
         check_protocol_body(c, n);
         Param p[K_PARAMS_MAX];
         size_t np = isl_params_of(a, n, p, K_PARAMS_MAX);
+        /* two bodies of the same verb at the same arity (spec §4.4, rule 3):
+           arity is the only thing that overloads a call, so the second body
+           is never reachable; a draft (§2.2) paired with its one definition
+           is not a second (achados 2026-11-30, matrix/overload_c_name) */
+        if (n->body_first != SIZE_MAX && np != SIZE_MAX)
+            for (size_t k = 0; k < i; k++) {
+                const KAstNode *o = isl_node_at(a, k);
+                if (o->kind != K_AST_FUNCTION || o->body_first == SIZE_MAX || o->name_first >= o->name_end ||
+                    !k_symtab_same_name(isl_tok(a, o->name_first), name))
+                    continue;
+                Param op[K_PARAMS_MAX];
+                size_t onp = isl_params_of(a, o, op, K_PARAMS_MAX);
+                if (onp == np) {
+                    isl_diag3(c, K_DIAG_DUPLICATE_VERB_ARITY, name, name, none, none);
+                    break;
+                }
+            }
         for (size_t k = 0; np != SIZE_MAX && k < np; k++) {
             if (p[k].end <= p[k].first) continue;
             KToken pn = isl_tok(a, p[k].end - 1);

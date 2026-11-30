@@ -356,7 +356,7 @@ void isl_check_declarations(Ctx *c) {
                 isl_diag3(c, K_DIAG_BINDER_AS_DIMENSION, isl_tok(a, j), isl_tok(a, j), none, none);
         check_protocol_body(c, n);
         Param p[K_PARAMS_MAX];
-        size_t np = isl_params_of(a, n, p, K_PARAMS_MAX);
+        size_t np = isl_params_of(a, n, p, K_PARAMS_MAX, NULL);
         /* two bodies of the same verb at the same arity (spec §4.4, rule 3):
            arity is the only thing that overloads a call, so the second body
            is never reachable; a draft (§2.2) paired with its one definition
@@ -368,7 +368,7 @@ void isl_check_declarations(Ctx *c) {
                     !k_symtab_same_name(isl_tok(a, o->name_first), name))
                     continue;
                 Param op[K_PARAMS_MAX];
-                size_t onp = isl_params_of(a, o, op, K_PARAMS_MAX);
+                size_t onp = isl_params_of(a, o, op, K_PARAMS_MAX, NULL);
                 if (onp == np) {
                     isl_diag3(c, K_DIAG_DUPLICATE_VERB_ARITY, name, name, none, none);
                     break;
@@ -556,7 +556,7 @@ static void check_type_params(Ctx *c, const KAstNode *fn) {
     keel_slice_char none = {0};
     const KAstNode *mod = isl_module_node(a);
     Param p[K_PARAMS_MAX];
-    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX);
+    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX, NULL);
     if (np == SIZE_MAX) return;
     bool selects = false, covered[8] = {0};
     for (size_t k = 0; k < np; k++) {
@@ -606,7 +606,7 @@ static void check_type_params(Ctx *c, const KAstNode *fn) {
 static void check_protocol_body(Ctx *c, const KAstNode *fn) {
     KAst *a = c->ast;
     Param p[K_PARAMS_MAX];
-    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX);
+    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX, NULL);
     if (np == SIZE_MAX || fn->body_first == SIZE_MAX) return;
     for (size_t k = 0; k < np; k++) {
         if (!p[k].is_protocol) continue;

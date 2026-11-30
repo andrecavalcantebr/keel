@@ -23,7 +23,7 @@ Range isl_param_type(const KAst *home, const Param *p) {
    declaration in the body before token `before` */
 static bool declared_type(const KAst *home, const KAstNode *fn, KToken name, size_t before, keel_slice_char *out) {
     Param p[K_PARAMS_MAX];
-    size_t n = isl_params_of(home, fn, p, K_PARAMS_MAX);
+    size_t n = isl_params_of(home, fn, p, K_PARAMS_MAX, NULL);
     for (size_t k = 0; n != SIZE_MAX && k < n; k++)
         if (p[k].end > p[k].first && k_symtab_same_name(isl_tok(home, p[k].end - 1), name)) {
             Range r = isl_param_type(home, &p[k]);
@@ -97,7 +97,7 @@ static bool compute_surface(Ctx *c, const KAst *home, const KAstNode *fn, int t,
         is_const[b] = qualified_const(sym);
     }
     Param p[K_PARAMS_MAX];
-    size_t np = isl_params_of(home, fn, p, K_PARAMS_MAX);
+    size_t np = isl_params_of(home, fn, p, K_PARAMS_MAX, NULL);
     for (size_t q = 0; np != SIZE_MAX && q < np; q++) {
         Range r = isl_param_type(home, &p[q]);
         if (r.end != r.first + 1 || p[q].pointer) continue;
@@ -390,7 +390,7 @@ static size_t verb_role_union(Ctx *c, const KAst *home, keel_slice_char name, si
 static void roles_of(Ctx *c, const KAst *home, const KAstNode *fn, Roles *out) {
     *out = (Roles){0};
     Param p[K_PARAMS_MAX];
-    size_t np = isl_params_of(home, fn, p, K_PARAMS_MAX);
+    size_t np = isl_params_of(home, fn, p, K_PARAMS_MAX, NULL);
     if (np == SIZE_MAX) return;
     bool over_protocol = false;
     size_t arity = 0;
@@ -433,7 +433,7 @@ static void roles_of(Ctx *c, const KAst *home, const KAstNode *fn, Roles *out) {
 void isl_check_protocol_roles(Ctx *c, const KAstNode *fn) {
     KAst *a = c->ast;
     Param p[K_PARAMS_MAX];
-    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX);
+    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX, NULL);
     if (np == SIZE_MAX) return;
     size_t arity = 0;
     for (size_t k = 0; k < np; k++) if (!p[k].is_type) arity++;
@@ -479,7 +479,7 @@ static size_t own_params(Ctx *c, Own *out, KRole *result) {
     const KAstNode *fn = c->fn;
     if (!fn || fn->kind != K_AST_FUNCTION) return 0;
     Param p[K_PARAMS_MAX];
-    size_t np = isl_params_of(c->ast, fn, p, K_PARAMS_MAX), n = 0;
+    size_t np = isl_params_of(c->ast, fn, p, K_PARAMS_MAX, NULL), n = 0;
     if (np == SIZE_MAX) return 0;
     Roles r;
     roles_of(c, c->ast, fn, &r);
@@ -696,7 +696,7 @@ static void check_opaque(Ctx *c, const KAstNode *fn) {
     keel_slice_char names[32];
     size_t nn = 0;
     Param p[K_PARAMS_MAX];
-    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX);
+    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX, NULL);
     for (size_t k = 0; np != SIZE_MAX && k < np && nn < 32; k++) {
         Range r = isl_param_type(a, &p[k]);
         if (!p[k].is_type && r.end == r.first + 1 && type_binder(a, isl_tok(a, r.first)) && isl_ident(a, p[k].end - 1))

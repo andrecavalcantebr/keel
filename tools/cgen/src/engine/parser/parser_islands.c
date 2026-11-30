@@ -312,9 +312,14 @@ bool isl_is_modifier(const KAst *a, KToken t) {
     return false;
 }
 
-/* The parameters of the function node `fn`, in `a`. SIZE_MAX if they do not fit. */
-size_t isl_params_of(const KAst *a, const KAstNode *fn, Param *out, size_t cap) {
+/* The parameters of the function node `fn`, in `a`. SIZE_MAX if they do not fit.
+   A trailing `, ...` (spec grammar, `params`) is not a parameter: it contributes
+   no `Param` and no slot in `n`, and sets `*variadic` when the caller wants it
+   (a call may then carry more arguments than `n`, which are not adapted — rule
+   5 applies only to a declared parameter). */
+size_t isl_params_of(const KAst *a, const KAstNode *fn, Param *out, size_t cap, bool *variadic) {
     size_t open = fn->name_end, n = 0, depth = 0, start = open + 1;
+    if (variadic) *variadic = false;
     if (!isl_punct(a, open, "(")) return 0;
     for (size_t j = open + 1; j < a->tokens.len; j++) {
         bool closing = false;
@@ -324,7 +329,9 @@ size_t isl_params_of(const KAst *a, const KAstNode *fn, Param *out, size_t cap) 
             else if (isl_punct(a, j, ")")) closing = true;
         }
         if (!closing && !(depth == 0 && isl_punct(a, j, ","))) continue;
-        if (j > start && !(j == start + 1 && isl_word(a, start, "void"))) {
+        bool is_ellipsis = j == start + 1 && isl_punct(a, start, "...");
+        if (is_ellipsis && variadic) *variadic = true;
+        if (j > start && !is_ellipsis && !(j == start + 1 && isl_word(a, start, "void"))) {
             if (n == cap) return SIZE_MAX;
             /* a role leads the parameter, and is not its type (spec §4.12) */
             KRole role = k_token_role(isl_tok(a, start));
@@ -358,13 +365,15 @@ Sig isl_find_verb(const KAst *a, keel_slice_char verb, size_t arity) {
         const KAstNode *fn = isl_node_at(a, i);
         if (fn->kind != K_AST_FUNCTION || !k_symtab_same_name(isl_tok(a, fn->name_first), verb)) continue;
         Param p[K_PARAMS_MAX];
-        size_t n = isl_params_of(a, fn, p, K_PARAMS_MAX);
+        bool fn_variadic = false;
+        size_t n = isl_params_of(a, fn, p, K_PARAMS_MAX, &fn_variadic);
         if (n == SIZE_MAX) continue;
         if (!fn->is_draft) seen |= (uint64_t)1 << n;
-        if (!sig.found && (arity == SIZE_MAX || n == arity)) {
+        if (!sig.found && (arity == SIZE_MAX || n == arity || (fn_variadic && arity >= n))) {
             memcpy(sig.p, p, n * sizeof *p);
             sig.n = n;
             sig.found = true;
+            sig.variadic = fn_variadic;
             sig.fn = fn;
             for (size_t j = fn->first; j < fn->name_first; j++)
                 if (isl_ident(a, j) && isl_is_modifier(a, isl_tok(a, j))) sig.producer = true;
@@ -845,7 +854,7 @@ static void close_instances(Ctx *c) {
             const KAstNode *fn = isl_node_at(home, i);
             if (fn->kind != K_AST_FUNCTION) continue;
             Param p[K_PARAMS_MAX];
-            size_t np = isl_params_of(home, fn, p, K_PARAMS_MAX);
+            size_t np = isl_params_of(home, fn, p, K_PARAMS_MAX, NULL);
             if (np == SIZE_MAX || (np && p[0].is_protocol)) continue;     /* of the module, not of an instance */
             const char *cause = NULL;
             if (!isl_verb_available(c, home, fn, inst[q], &cause)) continue;
@@ -964,7 +973,7 @@ static void close_instances(Ctx *c) {
             const KAstNode *fn = isl_node_at(home, i);
             if (fn->kind != K_AST_FUNCTION) continue;
             Param p[K_PARAMS_MAX];
-            size_t np = isl_params_of(home, fn, p, K_PARAMS_MAX);
+            size_t np = isl_params_of(home, fn, p, K_PARAMS_MAX, NULL);
             if (np == SIZE_MAX || (np && p[0].is_protocol)) continue;
             const char *cause = NULL;
             if (isl_verb_available(c, home, fn, inst[q], &cause)) continue;
@@ -1060,7 +1069,7 @@ static void check_signature(Ctx *c, const KAstNode *fn) {
         if (r != K_ROLE_NONE && r != K_ROLE_CHILD) isl_diag3(c, K_DIAG_ROLE_POSITION, isl_tok(a, j), isl_tok(a, j), none, none);
     }
     Param p[K_PARAMS_MAX];
-    size_t n = isl_params_of(a, fn, p, K_PARAMS_MAX);
+    size_t n = isl_params_of(a, fn, p, K_PARAMS_MAX, NULL);
     for (size_t k = 0; n != SIZE_MAX && k < n; k++) {
         size_t lead = p[k].role != K_ROLE_NONE ? p[k].first + 1 : p[k].first;
         if (isl_word(a, lead, "keel_code") || (isl_word(a, lead, "dim") && lead + 2 == p[k].end && isl_ident(a, lead + 1)))
@@ -1105,13 +1114,13 @@ static void mark_drafts(KAst *a, KDiagnosticSink *diag) {
         if (isl_word(a, first, "defer")) continue;
         KToken name = isl_tok(a, n->name_first);
         Param params[K_PARAMS_MAX];
-        size_t arity = isl_params_of(a, n, params, K_PARAMS_MAX);
+        size_t arity = isl_params_of(a, n, params, K_PARAMS_MAX, NULL);
         n->is_draft = true;
         for (size_t j = 0; arity != SIZE_MAX && j < a->nodes.len; j++) {
             const KAstNode *other = isl_node_at(a, j);
             if (other->kind != K_AST_FUNCTION || other->body_first == SIZE_MAX ||
                 !k_symtab_same_name(name, isl_tok(a, other->name_first))) continue;
-            if (isl_params_of(a, other, params, K_PARAMS_MAX) == arity) {
+            if (isl_params_of(a, other, params, K_PARAMS_MAX, NULL) == arity) {
                 n->is_draft = false;
                 break;
             }
@@ -1295,7 +1304,7 @@ bool k_collect_instance_islands(KAst *a, const KIslandInstance *inst, KDiagnosti
         if (n->kind != K_AST_FUNCTION || n->first < covered || (for_generation && n->is_draft)) continue;
         if (inst->proto_fn.len) {
             Param p[K_PARAMS_MAX];
-            size_t np = isl_params_of(a, n, p, K_PARAMS_MAX);
+            size_t np = isl_params_of(a, n, p, K_PARAMS_MAX, NULL);
             if (np == SIZE_MAX || !np || !p[0].is_protocol || !k_symtab_same_name(isl_tok(a, n->name_first), inst->proto_fn)) continue;
         } else if (!isl_names_instance(a, n)) continue;
         covered = n->end;

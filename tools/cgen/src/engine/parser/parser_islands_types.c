@@ -1861,7 +1861,7 @@ bool isl_proto_param(Ctx *c, size_t i, size_t *next) {
     const KAstNode *fn = c->fn;
     if (!fn || fn->kind != K_AST_FUNCTION) return false;
     Param p[K_PARAMS_MAX];
-    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX);
+    size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX, NULL);
     if (np == SIZE_MAX || !np || !p[0].is_protocol) return false;
     size_t base = p[0].role != K_ROLE_NONE ? p[0].first + 1 : p[0].first;
     /* the alias is optional (spec §4.14): `Proto C x`, or `Proto x`, whose type is the

@@ -162,6 +162,9 @@ typedef struct {
     int rank_binder;            /* the vector accessor `size_t idx[static N]`: N's place among the
                                    `dim` binders, which names the rank suffix `_<N>` (§2.1.1, rule 6); -1 */
     bool producer;              /* returns the module's own type: `of`, `from`, `clone` (spec §4.4, item 1) */
+    bool variadic;              /* the declaration ends in `, ...` (spec grammar, `params`): a call may
+                                    carry more arguments than `n`, and rule 5 does not adapt them (they are
+                                    not a declared parameter at all) */
     const KAstNode *fn;         /* the declaration found */
 } Sig;
 typedef enum { SHAPE_NAME, SHAPE_CONTAINER, SHAPE_C } Shape;
@@ -202,7 +205,7 @@ bool isl_binder(const KAst *a, keel_slice_char name);
 keel_slice_char isl_modifier_of(const KAst *a);
 bool isl_is_modifier(const KAst *a, KToken t);
 bool isl_names_instance(const KAst *a, const KAstNode *fn);
-size_t isl_params_of(const KAst *a, const KAstNode *fn, Param *out, size_t cap);
+size_t isl_params_of(const KAst *a, const KAstNode *fn, Param *out, size_t cap, bool *variadic);
 Sig isl_find_verb(const KAst *a, keel_slice_char verb, size_t arity);
 /* The suffix of verb `sig` on the container type k (backend §2.1.1): `_<N>` for
    the vector accessor, with N the value of the instance's `dim`; the arity for an

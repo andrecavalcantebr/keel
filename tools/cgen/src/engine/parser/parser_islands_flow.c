@@ -821,12 +821,13 @@ static bool extent_field(const Extent *e, keel_slice_char name) {
 }
 
 /* the extent declared as `name` in `home`, if it is one */
-static bool extent_named(const KAst *home, keel_slice_char name, Extent *e) {
+static const KAstNode *extent_named(const KAst *home, keel_slice_char name, Extent *e) {
     for (size_t i = 0; i < home->nodes.len; i++) {
         const KAstNode *n = isl_node_at(home, i);
-        if (n->kind == K_AST_TYPE && k_symtab_same_name(isl_tok(home, n->name_first), name)) return extent_scan(home, n, e);
+        if (n->kind == K_AST_TYPE && k_symtab_same_name(isl_tok(home, n->name_first), name))
+            return extent_scan(home, n, e) ? n : NULL;
     }
-    return false;
+    return NULL;
 }
 
 /* the declaration: its groups, its columns and their checks */
@@ -917,7 +918,8 @@ size_t isl_column_access(Ctx *c, size_t i, size_t open, bool *any) {
     if (k->kind != KT_NAMED || !*k->symbol) return 0;
     const KAst *home = isl_ast_of(c, k->module);
     Extent e;
-    if (!home || !extent_named(home, k->name, &e)) return 0;
+    const KAstNode *extent = home ? extent_named(home, k->name, &e) : NULL;
+    if (!extent) return 0;
     size_t which = SIZE_MAX;
     for (size_t m = 0; m < e.columns; m++) if (k_symtab_same_name(isl_tok(home, e.col[m]), isl_tok(a, open - 1))) which = m;
     if (which == SIZE_MAX) return 0;
@@ -940,7 +942,13 @@ size_t isl_column_access(Ctx *c, size_t i, size_t open, bool *any) {
     isl_put_str(&d, " rank ");
     isl_put_uint(&d, indices);
     isl_put_str(&d, " \xe2\x86\x92 ");
-    isl_put_str(&d, k->symbol);
+    if (c->inst_mode && !c->proto_mode && home == a && isl_names_instance(home, extent)) {
+        isl_put_str(&d, c->inst_types[0].symbol);
+        isl_put_str(&d, "_");
+        isl_put(&d, e.name.ptr, e.name.len);
+    } else {
+        isl_put_str(&d, k->symbol);
+    }
     isl_put_str(&d, "_");
     isl_put(&d, isl_tok(a, open - 1).ptr, isl_tok(a, open - 1).len);
     isl_put_str(&d, "_ptr");

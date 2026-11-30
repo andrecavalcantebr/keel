@@ -1,0 +1,71 @@
+#!/bin/sh
+# keel_libs regressions: a selected scalar, a typedef argument, and shaped declarations.
+set -eu
+cd "$(dirname "$0")/../../.." || exit 2
+bin=${CGEN_BIN:-$PWD/tools/cgen/cgen}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/sorter.k" <<'KEEL'
+module sorter type T;
+import keel.slice as slice;
+pub modifier sort { u8 reserved; }
+pub inline void swap(type T, slice.slice T values) {
+    T *p = slice.ptr(values);
+    T saved = p[0];
+    p[0] = p[1];
+    p[1] = saved;
+}
+KEEL
+cat > "$tmp/view.k" <<'KEEL'
+module view;
+import keel.slice as slice;
+pub typedef slice.slice const char view;
+KEEL
+cat > "$tmp/generic.k" <<'KEEL'
+module generic type T;
+pub modifier box { T *ptr; }
+priv extent struct rows [len, cap] {
+    array T *values;
+    size_t len, cap;
+};
+pub inline box make(T *p) { return (box){p}; }
+pub inline bool ok(box b) {
+    struct rows r = {b.ptr, 1, 1};
+    return &r.values[0] == b.ptr;
+}
+KEEL
+cat > "$tmp/shaped.k" <<'KEEL'
+module shaped dim C;
+pub modifier measure { f64 sum; }
+pub inline measure from(array const f64 values[size_t n]) {
+    measure result = {0};
+    for (size_t i = 0; i < n; i++) result.sum += values[i];
+    return result;
+}
+pub inline f64 total(measure m) { return m.sum; }
+KEEL
+cat > "$tmp/use.k" <<'KEEL'
+module use;
+import sorter;
+import view types;
+import generic types;
+import shaped types;
+import keel.slice as slice;
+pub int main(void) {
+    i32 a[2] = {2, 1};
+    slice.slice i32 v = {2, a};
+    sorter.swap(i32, v);
+    view text = {0};
+    box view b = generic.make(&text);
+    array f64 values[2] = {1, 2};
+    measure(3) result = shaped.from(values);
+    return a[0] == 1 && generic.ok(b) && shaped.total(result) == 3 ? 0 : 1;
+}
+KEEL
+for std in c11 c2x; do
+    "$bin" --base-dir "$PWD/base" -I "$tmp" --dest-dir "$tmp/gen-$std" -std="$std" \
+        -Wall -Wextra -Werror "$tmp/use.k" -o "$tmp/run-$std"
+    grep -Fq "generic_box_view_rows_values_ptr(&r, 0)" "$tmp/gen-$std/generic_box_view.h"
+    "$tmp/run-$std"
+done
+echo ok

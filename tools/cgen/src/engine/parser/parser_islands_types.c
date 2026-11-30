@@ -26,6 +26,14 @@ void isl_kt_set_symbol(KType *k, const char *s, size_t n) {
     if (n < K_SYMBOL_MAX) { memcpy(k->symbol, s, n); k->symbol[n] = 0; }
 }
 
+/* A primitive argument may come from a synthetic specifier. Keep its spelling
+ * inside the type so ordinary copies into closure seeds retain it. */
+static void kt_own_spell(KType *type) {
+    if (!type->spell.len || type->spell.len > sizeof type->qspell) return;
+    memcpy(type->qspell, type->spell.ptr, type->spell.len);
+    type->spell.ptr = NULL;
+}
+
 /* the module's own AST; the file being read has no KModule yet */
 const KAst *isl_ast_of(const Ctx *c, const KModule *m) { return m && m->ast ? m->ast : c->ast; }
 
@@ -55,7 +63,7 @@ static void kt_compose(Ctx *c, int t, const KSymbol *modifier) {
     isl_kt_set_symbol(k, buf, n);
 }
 
-static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slice_char text, int depth);
+static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slice_char text, int depth, bool follow_alias);
 
 /* A type written in `symbols`' scope. */
 /* A target written as a `typedef` of an instance (`typedef buffer u8 text;`, then `text t = buffer.of(...)`)
@@ -69,10 +77,10 @@ static bool target_is_instance(const KAst *a, const KSpecifier *spec) {
 }
 
 int isl_kt_from_text(Ctx *c, const KSymbolTable *symbols, keel_slice_char text) {
-    return isl_kt_from_text_depth(c, symbols, text, 0);
+    return isl_kt_from_text_depth(c, symbols, text, 0, true);
 }
 
-static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slice_char text, int depth) {
+static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slice_char text, int depth, bool follow_alias) {
     int t = isl_kt_new(c);
     if (t < 0) return -1;
     char sym[K_SYMBOL_MAX];
@@ -102,6 +110,7 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
     if (!first.len || !k_token_is_ident(first) ||
         !k_scan_known_type(&lexer, first, symbols, &spec, &next, &pp) || spec.kind == K_SPEC_NONE) {
         isl_kt(c, t)->kind = n != SIZE_MAX ? KT_PRIM : KT_NONE;       /* `char`, `struct S`, ... */
+        if (n != SIZE_MAX) kt_own_spell(isl_kt(c, t));
         return t;
     }
     if (spec.kind == K_SPEC_NAMED_TYPE) {
@@ -110,12 +119,13 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
          * A typedef is transparent all the way down (`typedef slice.cursor cursor;` over `pub typedef struct
          * {...} cursor;`, neither a modifier): any recognized kind the chase reaches is the real type, not just
          * a modifier instance — only an unresolved link (KT_NONE) falls back to this alias's own named identity. */
-        if (s && s->kind == K_SYM_TYPE && s->alias.len && depth < 4) {
+        if (follow_alias && s && s->kind == K_SYM_TYPE && s->alias.len && depth < 4) {
             const KSymbolTable *home = s->origin && s->origin->ast ? s->origin->ast->symbols : symbols;
-            int al = isl_kt_from_text_depth(c, home, s->alias, depth + 1);
+            int al = isl_kt_from_text_depth(c, home, s->alias, depth + 1, true);
             if (al >= 0 && isl_kt(c, al)->kind != KT_NONE) { isl_kt(c, al)->via = s; return al; }
         }
         isl_kt(c, t)->kind = k_primitive_name(spec.type_name) ? KT_PRIM : KT_NAMED;
+        if (isl_kt(c, t)->kind == KT_PRIM) kt_own_spell(isl_kt(c, t));
         if (s) { isl_kt(c, t)->module = s->origin; isl_kt(c, t)->name = s->name; }
         return t;
     }
@@ -123,7 +133,8 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
     isl_kt(c, t)->kind = KT_MODIFIER;
     if (m) { isl_kt(c, t)->module = m->origin; isl_kt(c, t)->name = m->name; }
     for (size_t i = 0; i < spec.arg_count; i++) {
-        int arg = isl_kt_from_text(c, symbols, spec.args[i]);
+        /* The instance name uses the argument as written, including typedefs. */
+        int arg = isl_kt_from_text_depth(c, symbols, spec.args[i], 0, false);
         if (isl_kt(c, t)->argc < K_SPEC_MAX_ARGS) isl_kt(c, t)->arg[isl_kt(c, t)->argc++] = arg;
     }
     return t;
@@ -436,7 +447,7 @@ int isl_kt_from_home(Ctx *c, const KAst *home, keel_slice_char text, int inst) {
        `const i32`. Rebuild it into `qspell`, which — unlike a slice into
        source text — this KType owns for as long as it lives. */
     if (k->kind == KT_PRIM) {
-        keel_slice_char base = k->spell.len ? k->spell : (keel_slice_char){ strlen(k->symbol), k->symbol };
+        keel_slice_char base = k->spell.len ? isl_kt_spell(k) : (keel_slice_char){ strlen(k->symbol), k->symbol };
         char qb[K_SYMBOL_MAX];
         size_t qn = 0;
         if (quals & 1) { memcpy(qb + qn, "const ", 6); qn += 6; }
@@ -447,7 +458,7 @@ int isl_kt_from_home(Ctx *c, const KAst *home, keel_slice_char text, int inst) {
             memcpy(qb + qn, base.ptr, base.len);
             qn += base.len;
             memcpy(k->qspell, qb, qn);
-            k->spell = (keel_slice_char){ qn, k->qspell };
+            k->spell = (keel_slice_char){ qn, NULL };
         }
     }
     return t;
@@ -988,7 +999,9 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
     bool selection = false;
     for (size_t k = 0; sig.found && k < sig.n; k++) {
         if (sig.p[k].is_type) selection = selection || isl_binder(home, sig.p[k].base);
-        else if (sig.p[k].is_array) { if (arr == SIZE_MAX) arr = k; }
+        else if (sig.p[k].is_array) {
+            if (arr == SIZE_MAX && isl_binder(home, sig.p[k].base)) arr = k;
+        }
         else if (gen && recv == SIZE_MAX && isl_is_modifier(home, sig.p[k].base)) recv = k;
         else if (gen && nested == SIZE_MAX && mentions_own(home, &sig.p[k])) nested = k;
     }

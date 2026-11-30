@@ -65,11 +65,15 @@ typedef struct {
     int elem;                   /* KT_ARRAY: the element */
     char symbol[K_SYMBOL_MAX];  /* the C symbol of the type; empty when it cannot be named */
     const char *tag;            /* KT_PRIM: `struct`, `union` or `enum` when the argument is a tag the module declares (its C tag is the symbol) */
-    keel_slice_char spell;      /* KT_PRIM: the type as C writes it (`const char`); the symbol is `const_char` */
+    keel_slice_char spell;      /* KT_PRIM: C spelling; a null pointer with nonzero length means qspell */
     const KSymbol *via;         /* the `typedef` this type was reached through, the outermost one: the chain of names (spec §5.1, rule 3) starts there */
-    char qspell[K_SYMBOL_MAX];  /* backs `spell` when isl_kt_from_home prefixes a qualifier
-                                    it can't point at source text for (keel-spec §4.4 regra 3) */
+    char qspell[K_SYMBOL_MAX];  /* owned C spelling, copied with the type */
 } KType;
+
+static inline keel_slice_char isl_kt_spell(const KType *type) {
+    return type->spell.ptr ? type->spell : (keel_slice_char){ type->spell.len, (char *)type->qspell };
+}
+
 
 typedef struct {
     KAst *ast;

@@ -538,7 +538,8 @@ int k_em_binder_use(const Emit *e, size_t k) {
     int use = 0;
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        if (n->kind != K_AST_MODIFIER || k_em_other_modifier(e, n)) continue;
+        bool fields = n->kind == K_AST_MODIFIER || (k_em_is_extent(ast, n) && k_em_generic_out(ast, n));
+        if (!fields || k_em_other_modifier(e, n)) continue;
         for (size_t j = n->name_first + 1; j < n->end; j++)
             if (same_text(k_em_tok(ast, j), name)) {
                 if (j + 1 < n->end && k_em_text_is(k_em_tok(ast, j + 1), "*")) { if (use < 1) use = 1; }
@@ -625,6 +626,9 @@ static void emit_file(Emit *e, KEmitFile which) {
             if (n->kind == K_AST_MODIFIER && !e->inst->proto_fn.len && !k_em_other_modifier(e, n)) emit_modifier(e, n);
             else if (type_h_node(e->ast, n) && !shares_earlier_span(e->ast, n)) {
                 if (n->kind == K_AST_CONSTEXPR) emit_constexpr(e, n);
+                else if (k_em_is_extent(e->ast, n))
+                    k_em_emit_range(e, k_em_line_start(e, k_em_first_off(e, n)),
+                                    k_em_line_end(e, k_em_last_end(e, n) - 1), K_EMIT_TYPE_H);
                 else emit_typedef(e, n);
             }
         }

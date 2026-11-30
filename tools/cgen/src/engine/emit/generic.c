@@ -102,6 +102,7 @@ bool k_em_skip(const Emit *e, const KAstNode *n) {
         KToken t = k_em_tok(e->ast, n->name_first);
         return t.len != e->inst->proto_fn.len || memcmp(t.ptr, e->inst->proto_fn.ptr, t.len) != 0;
     }
+    if (out && n->kind == K_AST_TYPE && k_em_is_extent(e->ast, n)) return false;
     if (!(out && n->kind == K_AST_FUNCTION && !over_protocol(e->ast, n))) return true;
     if (k_em_other_modifier(e, n)) return true;
     /* a verb the instance loses (spec §4.3, rules 11 to 13): the parser's list */

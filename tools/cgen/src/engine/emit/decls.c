@@ -106,6 +106,13 @@ bool k_em_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
                 size_t at = k_em_tok_off(ast, i);
                 if (at < a) continue;
                 if (at >= b) break;
+                KToken token = k_em_tok(ast, i);
+                keel_slice_char arg;
+                if (e->inst && k_token_is_ident(token) && k_em_binder_arg(e, token, &arg)) {
+                    k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
+                        .skip = token.len, .text = arg.ptr, .text_len = arg.len });
+                    continue;
+                }
                 const KAstNode *d = k_em_declared_at(e, i);
                 if (d && (i == n->name_first || d->kind == K_AST_TYPE || d->kind == K_AST_TAGS))
                     k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_RENAME, .at = at, .skip = k_em_tok(ast, i).len, .name_tok = d->name_first, .is_type = true });

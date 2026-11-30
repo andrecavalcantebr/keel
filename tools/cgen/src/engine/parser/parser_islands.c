@@ -932,7 +932,7 @@ static void close_instances(Ctx *c) {
             if (!pool(c, sym, strlen(sym), &e.arg_text[e.argc])) break;
             /* the C spelling of a type that is no module's (`const char`); else the symbol */
             const KType *ka = isl_kt(c, k->arg[g]);
-            keel_slice_char sp = ka->kind == KT_PRIM && ka->spell.len ? ka->spell : (keel_slice_char){ strlen(sym), (char *)sym };
+            keel_slice_char sp = ka->kind == KT_PRIM && ka->spell.len ? isl_kt_spell(ka) : (keel_slice_char){ strlen(sym), (char *)sym };
             /* a qualified named type or instance (`const t_use_record`): its symbol carries the qualifiers as the
                prefixes `const_`, `volatile_`, `atomic_` (instances.c, type_name), which C does not know */
             char qspell[K_SYMBOL_MAX];

@@ -726,23 +726,25 @@ void k_em_h_type_includes(Emit *e) {
         if (!k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
         if (s.n > before) rank[s.n - 1] = k_em_import_rank(ast, d.sym, d.sym_len);
     }
-    /* a binder bound to a type of the program (`E` = `ag_Cycle`) that a public signature takes by
-     * value: no island, the argument's own header; after the islands' (first use is by token) */
+    /* A binder may need a complete type in a public signature or in an extent
+     * column accessor. These references have no type island. */
     for (size_t k = 0; e->inst && e->inst->user && !e->inst->proto_fn.len && k < ast->nodes.len && e->ok; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (n->kind != K_AST_FUNCTION || !n->is_public || n->body_first == NO_TOKEN || n->body_first < 1 || k_em_skip(e, n)) continue;
-        for (size_t j = n->first; j < n->body_first - 1 && e->ok; j++) {
+        if (k_em_skip(e, n)) continue;
+        bool extent = n->kind == K_AST_TYPE && k_em_is_extent(ast, n);
+        bool signature = n->kind == K_AST_FUNCTION && n->is_public && n->body_first != NO_TOKEN && n->body_first > 0;
+        if (!extent && !signature) continue;
+        size_t end = extent ? n->end : n->body_first - 1;
+        for (size_t j = n->first; j < end && e->ok; j++) {
             keel_slice_char arg;
             KToken t = k_em_tok(ast, j);
             bool member = j > 0 && (k_em_text_is(k_em_tok(ast, j - 1), ".") || k_em_text_is(k_em_tok(ast, j - 1), "->"));
-            if (member || !k_token_is_ident(t) || !k_em_binder_arg(e, t, &arg) || (j + 1 < n->body_first && k_em_text_is(k_em_tok(ast, j + 1), "*"))) continue;
-            /* an argument that is an instance is reached through the instance's own .type.h */
-            bool inst_arg = false;
-            for (size_t q = 0; q < e->inst->argc; q++)
-                inst_arg = inst_arg || (e->inst->arg_module[q].len && e->inst->arg[q].len == arg.len && memcmp(e->inst->arg[q].ptr, arg.ptr, arg.len) == 0);
-            if (inst_arg) continue;
+            if (member || !k_token_is_ident(t) || !k_em_binder_arg(e, t, &arg)) continue;
+            if (extent ? !k_em_extent_column_uses(ast, n, t) : k_em_text_is(k_em_tok(ast, j + 1), "*")) continue;
             char path[NAME_CAP];
-            size_t pl = k_em_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
+            /* A pointer field may have left only a forward declaration. */
+            size_t pl = k_em_arg_header(e, arg.ptr, arg.len, ".type.h", path, sizeof path);
+            if (!pl) pl = k_em_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
             if (!pl || pl == SIZE_MAX) continue;
             size_t before = s.n;
             if (!k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }

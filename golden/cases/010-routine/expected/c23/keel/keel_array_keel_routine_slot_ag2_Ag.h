@@ -6,6 +6,7 @@
 #include "keel/keel_outcome_keel_routine_slot_ag2_Ag.type.h"
 #include "keel/keel_slice_keel_routine_slot_ag2_Ag.type.h"
 #include "keel/keel_range.type.h"
+#include "keel/keel_routine_ag2_Ag.type.h"
 
 #line 21 "keel/array.k"
 static inline keel_routine_slot_ag2_Ag    keel_array_keel_routine_slot_ag2_Ag_get(keel_routine_slot_ag2_Ag v[], size_t keel__N, size_t i);

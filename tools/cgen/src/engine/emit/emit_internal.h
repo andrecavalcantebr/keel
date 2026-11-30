@@ -351,6 +351,7 @@ bool k_em_handles_core(const KAst *ast, const KIsland *is);
  * `pub inline` ones. */
 void k_em_edits_extent(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
 bool k_em_is_extent(const KAst *ast, const KAstNode *n);
+bool k_em_extent_column_uses(const KAst *ast, const KAstNode *n, KToken type);
 void k_em_extent_protos(Emit *e, const KAstNode *n);
 void k_em_extent_bodies(Emit *e, const KAstNode *n);
 /* the use point: `P.col[…]` -> `*f(&P, …)`, `P->col[…]` -> `*f(P, …)` (rule 5) */

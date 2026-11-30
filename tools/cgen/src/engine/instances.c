@@ -14,7 +14,6 @@ static int qualifier(KToken t) {
     if(k_token_spelled(t,"_Atomic"))return 4;
     return 0;
 }
-static bool type_name(keel_slice_char source,const KSymbolTable *symbols,Name *name,int depth);
 static bool dimension(keel_slice_char s,const KSymbolTable *symbols,Name *name) {
     const KSymbol *sym=k_symbol_resolve(symbols,s);
     if(sym&&sym->kind==K_SYM_CONSTANT)s=sym->value;
@@ -25,10 +24,10 @@ static bool dimension(keel_slice_char s,const KSymbolTable *symbols,Name *name) 
     while(s.len>1&&s.ptr[0]=='0'){s.ptr++;s.len--;}
     append(name,s);return name->ok;
 }
-static bool type_name(keel_slice_char source,const KSymbolTable *symbols,Name *name,int depth) {
+static bool type_name(keel_slice_char source,const KSymbolTable *symbols,Name *name,int depth,int quals) {
     if(depth>K_SPEC_MAX_DEPTH)return false;
     KLexer lexer;k_lexer_init(&lexer,source,NULL);TKPpKind pp;
-    KToken first=k_lexer_next(&lexer,&pp);int quals=0;
+    KToken first=k_lexer_next(&lexer,&pp);
     while(qualifier(first)){quals|=qualifier(first);first=k_lexer_next(&lexer,&pp);}
     bool tag=k_token_spelled(first,"struct")||k_token_spelled(first,"union")||k_token_spelled(first,"enum");
     if(tag)first=k_lexer_next(&lexer,&pp);
@@ -54,6 +53,11 @@ static bool type_name(keel_slice_char source,const KSymbolTable *symbols,Name *n
     }
     while(qualifier(next)){quals|=qualifier(next);next=k_lexer_next(&lexer,&pp);}
     if(next.len)return false;
+    /* The alias and its underlying instance name the same type. */
+    if (!tag && sym && sym->kind == K_SYM_TYPE && sym->alias.len) {
+        const KSymbolTable *home = sym->origin && sym->origin->ast ? sym->origin->ast->symbols : symbols;
+        return type_name(sym->alias, home, name, depth + 1, quals);
+    }
     if(quals&1)text(name,"const_");
     if(quals&2)text(name,"volatile_");
     if(quals&4)text(name,"atomic_");
@@ -70,7 +74,7 @@ static bool type_name(keel_slice_char source,const KSymbolTable *symbols,Name *n
                 text(name,"_");if(!dimension(spec.dims[i],symbols,name))return false;
             }
             for(size_t i=0;i<spec.arg_count;i++){
-                text(name,"_");if(!type_name(spec.args[i],symbols,name,depth+1))return false;
+                text(name,"_");if(!type_name(spec.args[i],symbols,name,depth+1,0))return false;
             }
         }
     }
@@ -78,7 +82,7 @@ static bool type_name(keel_slice_char source,const KSymbolTable *symbols,Name *n
 }
 size_t k_spec_symbol(keel_slice_char text,const KSymbolTable *symbols,char *out,size_t cap) {
     Name name={out,0,cap,true};
-    return type_name(text,symbols,&name,0)?name.len:SIZE_MAX;
+    return type_name(text,symbols,&name,0,0)?name.len:SIZE_MAX;
 }
 bool k_collect_instances(KAst *a,KDiagnosticSink *diag) {
     a->instances.len=0;
@@ -106,7 +110,7 @@ bool k_collect_instances(KAst *a,KDiagnosticSink *diag) {
         }
         KInstanceUse use={.first=i};
         Name name={use.symbol,0,K_GENERATED_NAME_MAX,true};
-        if(!type_name(spec.text,a->symbols,&name,0)) {
+        if(!type_name(spec.text,a->symbols,&name,0,0)) {
             if(!name.ok){k_diag_emit(diag,K_DIAG_NAME_TOO_LONG,first,(KDiagArgs){{first}});return false;}
             continue;
         }

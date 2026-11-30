@@ -114,6 +114,8 @@ do golden ou o commit, e a versão em que saiu.
 | 2026-11-29 | `keel_libs` (`Achados/coll/array_param_instance/`) | um parâmetro `array` de elemento concreto selecionava a instância no lugar do alvo em módulo com `dim` | bug | corrigido na branch `0.5.0`; a seleção pelo elemento exige um parâmetro de tipo do módulo |
 | 2026-11-29 | `keel_libs` (`Achados/coll/extent_generic/`) | `extent` com coluna de tipo genérico bloqueava a emissão da instância | bug | corrigido na branch `0.5.0`; emite a declaração e os acessores com o tipo e o nome da instância |
 | 2026-11-29 | `keel_libs` (`Achados/coll/sort_builtin_type/`) | grafia de tipo escalar selecionado por chamada podia aparecer como bytes nulos no C | bug | corrigido na branch `0.5.0`; a grafia acompanha o tipo ao copiar a dependência |
+| 2026-11-30 | [`keel_libs`, matrix](../../keel_libs/Achados/keel_achados.md#o-que-o-cgen-050-emite-no-caso-bidimensional) | o binder da dimensão zero era emitido antes dos colchetes seguintes | bug | `test/cgen/cli/generic_library_repros.sh`, branch `0.6.0` |
+| 2026-11-30 | [`keel_libs`, str](../../keel_libs/Achados/keel_achados.md) | instâncias de `outcome` divergiam para um typedef e seu tipo subjacente, e a seleção a partir de um retorno aninhado perdia `const` | bug | `test/cgen/cli/generic_library_repros.sh`, branch `0.6.0` |
 
 Os dois probes de `keel_maths` que esperavam falha (`symbolic_shape_use`,
 `matrix_partition_protocol_call_gap`) compilam na 0.2.0: são os achados dos

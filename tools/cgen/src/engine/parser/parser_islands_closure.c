@@ -207,9 +207,36 @@ bool isl_verb_available(Ctx *c, const KAst *home, const KAstNode *fn, int t, con
 size_t isl_instances_in(Ctx *c, int t, int *out, size_t n, size_t cap, int depth) {
     if (t < 0 || depth > 8) return n;
     const KType *k = isl_kt(c, t);
-    if (k->kind == KT_MODIFIER && *k->symbol && n < cap) out[n++] = t;
-    if (k->kind == KT_MODIFIER)
-        for (int i = 0; i < k->argc; i++) n = isl_instances_in(c, k->arg[i], out, n, cap, depth + 1);
+    if (k->kind != KT_MODIFIER) return n;
+    /* A qualifier on the descriptor does not define a new instance. */
+    const char *symbol = k->symbol;
+    if (k->module && k->name.len) {
+        char prefix[K_SYMBOL_MAX];
+        KSymbol modifier = { .kind = K_SYM_MODIFIER, .name = k->name, .origin = k->module };
+        size_t len = k_mangle_symbol(&modifier, (keel_slice_char){ sizeof prefix, prefix });
+        if (len < sizeof prefix) {
+            const char *base = symbol;
+            while (strncmp(base, prefix, len) || (base[len] && base[len] != '_')) {
+                if (!strncmp(base, "const_", 6)) base += 6;
+                else if (!strncmp(base, "volatile_", 9)) base += 9;
+                else if (!strncmp(base, "atomic_", 7)) base += 7;
+                else break;
+            }
+            if (!strncmp(base, prefix, len) && (!base[len] || base[len] == '_')) symbol = base;
+        }
+    }
+    if (*symbol && n < cap) {
+        if (symbol == k->symbol) out[n++] = t;
+        else {
+            int base = isl_kt_new(c);
+            if (base >= 0) {
+                *isl_kt(c, base) = *k;
+                isl_kt_set_symbol(isl_kt(c, base), symbol, strlen(symbol));
+                out[n++] = base;
+            }
+        }
+    }
+    for (int i = 0; i < k->argc; i++) n = isl_instances_in(c, k->arg[i], out, n, cap, depth + 1);
     return n;
 }
 

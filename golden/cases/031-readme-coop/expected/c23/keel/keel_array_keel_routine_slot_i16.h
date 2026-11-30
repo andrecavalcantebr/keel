@@ -6,6 +6,7 @@
 #include "keel/keel_outcome_keel_routine_slot_i16.type.h"
 #include "keel/keel_slice_keel_routine_slot_i16.type.h"
 #include "keel/keel_range.type.h"
+#include "keel/keel_routine_i16.type.h"
 
 #line 21 "keel/array.k"
 static inline keel_routine_slot_i16    keel_array_keel_routine_slot_i16_get(keel_routine_slot_i16 v[], size_t keel__N, size_t i);

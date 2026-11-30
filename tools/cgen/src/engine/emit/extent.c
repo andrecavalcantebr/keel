@@ -155,6 +155,17 @@ bool k_em_is_extent(const KAst *ast, const KAstNode *n) {
     return k_em_extent_at(ast, n, &x);
 }
 
+bool k_em_extent_column_uses(const KAst *ast, const KAstNode *n, KToken type) {
+    Extent x;
+    if (!k_em_extent_at(ast, n, &x)) return false;
+    for (size_t k = 0; k < x.columns; k++)
+        for (size_t i = x.type_a[k]; i < x.type_b[k]; i++) {
+            KToken token = k_em_tok(ast, i);
+            if (token.len == type.len && memcmp(token.ptr, type.ptr, type.len) == 0) return true;
+        }
+    return false;
+}
+
 /* whether the extent holds a field named like token `tok` */
 static bool is_field(const KAst *ast, const Extent *x, size_t tok) {
     KToken t = k_em_tok(ast, tok);

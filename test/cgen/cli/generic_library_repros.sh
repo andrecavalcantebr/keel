@@ -19,7 +19,21 @@ KEEL
 cat > "$tmp/view.k" <<'KEEL'
 module view;
 import keel.slice as slice;
+import keel.buffer as buffer;
+import keel.outcome as outcome types;
 pub typedef slice.slice const char view;
+pub typedef buffer.buffer char textbuf;
+pub inline outcome slice.slice const char read(const char *p, size_t n) {
+    outcome slice.slice const char r = {0};
+    return outcome.win(r, (view){n, p});
+}
+pub inline outcome buffer.buffer char create(char *p, size_t n) {
+    outcome buffer.buffer char r = {0};
+    return outcome.win(r, (textbuf){n, 0, p});
+}
+pub inline outcome view read_alias(const char *p, size_t n) {
+    return read(p, n);
+}
 KEEL
 cat > "$tmp/generic.k" <<'KEEL'
 module generic type T;
@@ -33,6 +47,12 @@ pub inline bool ok(box b) {
     struct rows r = {b.ptr, 1, 1};
     return &r.values[0] == b.ptr;
 }
+KEEL
+cat > "$tmp/borrowed.k" <<'KEEL'
+module borrowed type T;
+pub modifier borrowed { const T *ptr; }
+pub inline borrowed make(const T *ptr) { return (borrowed){ptr}; }
+pub inline T read(borrowed r) { return *r.ptr; }
 KEEL
 cat > "$tmp/shaped.k" <<'KEEL'
 module shaped dim C;
@@ -55,8 +75,10 @@ module use;
 import sorter;
 import view types;
 import generic types;
+import borrowed types;
 import shaped types;
 import keel.slice as slice;
+import keel.outcome as outcome types;
 pub int main(void) {
     i32 a[2] = {2, 1};
     slice.slice i32 v = {2, a};
@@ -67,14 +89,23 @@ pub int main(void) {
     measure(3) result = shaped.from(values);
     array f64 rows[2][3] = {{1, 2, 3}, {4, 5, 6}};
     measure(3) matrix = shaped.from_rows(rows);
+    outcome view read = view.read("abc", 3);
+    view nested = outcome.value(view.read("abc", 3));
+    view alias = outcome.value(view.read_alias("abc", 3));
+    borrowed view ref_view = borrowed.make(&alias);
+    view copied = borrowed.read(ref_view);
+    char storage[8] = {0};
+    outcome textbuf made = view.create(storage, 8);
     return a[0] == 1 && generic.ok(b) && shaped.total(result) == 3 &&
-           shaped.total(matrix) == 21 ? 0 : 1;
+           shaped.total(matrix) == 21 && outcome.ok(read) && outcome.ok(made) &&
+           nested.len == 3 && copied.len == 3 ? 0 : 1;
 }
 KEEL
 for std in c11 c2x; do
     "$bin" --base-dir "$PWD/base" -I "$tmp" --dest-dir "$tmp/gen-$std" -std="$std" \
         -Wall -Wextra -Werror "$tmp/use.k" -o "$tmp/run-$std"
-    grep -Fq "generic_box_view_rows_values_ptr(&r, 0)" "$tmp/gen-$std/generic_box_view.h"
+    grep -Fq "generic_box_keel_slice_const_char_rows_values_ptr(&r, 0)" \
+        "$tmp/gen-$std/generic_box_keel_slice_const_char.h"
     grep -Fq 'const f64 values[][3], size_t keel__n' "$tmp/gen-$std/shaped_measure_3.h"
     "$tmp/run-$std"
 done

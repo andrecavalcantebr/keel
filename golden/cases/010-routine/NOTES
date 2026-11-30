@@ -22,13 +22,11 @@ de participante é transportado — elas devolvem `corot`, que não tem valor.
 O que este caso encontrou
 =========================
 
-O header da instância de `slice slot` não pode incluir o da instância de
-`keel.routine`. O backend §4.3 manda um header de instância incluir o do seu
-argumento, e aqui isso fecharia um ciclo: `keel.routine` precisa do tipo do
-recorte para as assinaturas de `seq` e `par`, e o recorte precisa do tipo do
-slot. A saída usada é a ordem — o header de `keel.routine` define o slot e só
-então inclui o do recorte —, e a consequência é que o header do recorte não é
-autocontido. Fechar isso pede um header por declaração, e é decisão do backend.
+Os verbos de `slice slot` e de `keel.array` usam `slot` por valor. Seus
+headers de uso incluem diretamente o `.type.h` da instância de
+`keel.routine`, onde o tipo é definido. As assinaturas de `seq` e `par`
+ficam no header de uso de `keel.routine`, o que permite resolver essa
+dependência pela separação entre as duas camadas descrita no backend §4.3.2.
 
 Comentários dos esperados
 =========================

@@ -63,8 +63,6 @@ static void kt_compose(Ctx *c, int t, const KSymbol *modifier) {
     isl_kt_set_symbol(k, buf, n);
 }
 
-static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slice_char text, int depth, bool follow_alias);
-
 /* A type written in `symbols`' scope. */
 /* A target written as a `typedef` of an instance (`typedef buffer u8 text;`, then `text t = buffer.of(...)`)
  * is that instance: the table keeps the aliased specifier (spec §4.2, `known-type`). The instance stays the
@@ -76,11 +74,7 @@ static bool target_is_instance(const KAst *a, const KSpecifier *spec) {
     return s && s->kind == K_SYM_TYPE && s->alias.len;
 }
 
-int isl_kt_from_text(Ctx *c, const KSymbolTable *symbols, keel_slice_char text) {
-    return isl_kt_from_text_depth(c, symbols, text, 0, true);
-}
-
-static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slice_char text, int depth, bool follow_alias) {
+static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slice_char text, int depth) {
     int t = isl_kt_new(c);
     if (t < 0) return -1;
     char sym[K_SYMBOL_MAX];
@@ -119,10 +113,14 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
          * A typedef is transparent all the way down (`typedef slice.cursor cursor;` over `pub typedef struct
          * {...} cursor;`, neither a modifier): any recognized kind the chase reaches is the real type, not just
          * a modifier instance — only an unresolved link (KT_NONE) falls back to this alias's own named identity. */
-        if (follow_alias && s && s->kind == K_SYM_TYPE && s->alias.len && depth < 4) {
+        if (s && s->kind == K_SYM_TYPE && s->alias.len && depth < K_SPEC_MAX_DEPTH) {
             const KSymbolTable *home = s->origin && s->origin->ast ? s->origin->ast->symbols : symbols;
-            int al = isl_kt_from_text_depth(c, home, s->alias, depth + 1, true);
-            if (al >= 0 && isl_kt(c, al)->kind != KT_NONE) { isl_kt(c, al)->via = s; return al; }
+            int al = isl_kt_from_text_depth(c, home, s->alias, depth + 1);
+            if (al >= 0 && isl_kt(c, al)->kind != KT_NONE) {
+                isl_kt(c, al)->via = s;
+                if (n != SIZE_MAX) isl_kt_set_symbol(isl_kt(c, al), sym, n);
+                return al;
+            }
         }
         isl_kt(c, t)->kind = k_primitive_name(spec.type_name) ? KT_PRIM : KT_NAMED;
         if (isl_kt(c, t)->kind == KT_PRIM) kt_own_spell(isl_kt(c, t));
@@ -133,11 +131,14 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
     isl_kt(c, t)->kind = KT_MODIFIER;
     if (m) { isl_kt(c, t)->module = m->origin; isl_kt(c, t)->name = m->name; }
     for (size_t i = 0; i < spec.arg_count; i++) {
-        /* The instance name uses the argument as written, including typedefs. */
-        int arg = isl_kt_from_text_depth(c, symbols, spec.args[i], 0, false);
+        int arg = isl_kt_from_text_depth(c, symbols, spec.args[i], 0);
         if (isl_kt(c, t)->argc < K_SPEC_MAX_ARGS) isl_kt(c, t)->arg[isl_kt(c, t)->argc++] = arg;
     }
     return t;
+}
+
+int isl_kt_from_text(Ctx *c, const KSymbolTable *symbols, keel_slice_char text) {
+    return isl_kt_from_text_depth(c, symbols, text, 0);
 }
 
 static int kt_of_local(Ctx *c, const Local *l) {
@@ -244,6 +245,18 @@ static bool kt_apply_dims(Ctx *c, const KAst *home, int inst, int t, const KSymb
     return true;
 }
 
+/* A local typedef keeps its C name when emitted directly. As a type
+ * argument it contributes the identity of the type it aliases. */
+static int kt_argument_from_home(Ctx *c, const KAst *home, keel_slice_char text, int inst) {
+    int arg = isl_kt_from_home(c, home, text, inst);
+    if (arg >= 0 && isl_kt(c, arg)->kind == KT_NAMED) {
+        const KSymbol *s = k_symbol_resolve(home->symbols, isl_kt(c, arg)->name);
+        if (s && s->kind == K_SYM_TYPE && s->alias.len)
+            return isl_kt_from_text(c, home->symbols, text);
+    }
+    return arg;
+}
+
 /* A type written in a generic module `home`, seen from an instance of it: the
    type parameters are the instance's arguments, and the module's own modifier,
    or an imported one written without arguments, takes them as they stand. */
@@ -328,7 +341,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
             kt_compose(c, t, s);
             return t;
         }
-        return isl_kt_from_text(c, home->symbols, body);
+        return isl_kt_from_text(c, home->symbols, text);
     }
 
     KLexer again;
@@ -342,7 +355,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
         const KSymbol *m = k_token_is_ident(head) ? k_symbol_resolve(home->symbols, head) : NULL;
         if (m && m->kind == K_SYM_MODIFIER && m->origin && m->arity - m->dim_arity == 1) {
             keel_slice_char rest = { (size_t)(body.ptr + body.len - after.ptr), after.ptr };
-            int arg = isl_kt_from_home(c, home, rest, inst);
+            int arg = kt_argument_from_home(c, home, rest, inst);
             int t = arg >= 0 ? isl_kt_new(c) : -1;
             if (t >= 0 && *isl_kt(c, arg)->symbol) {
                 isl_kt(c, t)->kind = KT_MODIFIER;
@@ -353,7 +366,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
                 return t;
             }
         }
-        return isl_kt_from_text(c, home->symbols, body);
+        return isl_kt_from_text(c, home->symbols, text);
     }
     const KSymbol *m = k_symbol_resolve(home->symbols, spec.modifier_name);
     if (!m || !m->origin) return -1;
@@ -363,7 +376,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
     isl_kt(c, t)->module = m->origin;
     isl_kt(c, t)->name = m->name;
     for (size_t i = 0; i < spec.arg_count; i++) {
-        int arg = isl_kt_from_home(c, home, spec.args[i], inst);
+        int arg = kt_argument_from_home(c, home, spec.args[i], inst);
         if (arg < 0 || isl_kt(c, t)->argc == K_SPEC_MAX_ARGS) return -1;
         isl_kt(c, t)->arg[isl_kt(c, t)->argc++] = arg;
     }

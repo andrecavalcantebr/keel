@@ -410,14 +410,6 @@ bool k_em_handles_ref(const KAst *ast, const KIsland *is) {
     return is->kind == K_ISLAND_REF && is->anchor + 1 < ast->tokens.len && k_em_text_is(k_em_tok(ast, is->anchor), "ref");
 }
 
-/* removes the edits whose position is in [lo, hi) (a span copied again) */
-static void drop_edits(Edit *ed, size_t *cnt, size_t lo, size_t hi) {
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < lo || ed[k].at >= hi) ed[j++] = ed[k];
-    *cnt = j;
-}
-
 /* A type or a constant of the generic that the instance declares (backend §4.3, rule 1):
  * the module's name for it is the generic's, but it lives in the instance's .type.h, and
  * the instance's name is written by decls.c. */
@@ -488,7 +480,7 @@ void k_em_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
         }
         if (at >= a && at < b) {
             /* the written name is replaced whole: a rename inside it (`grid(DIM) f32`) goes */
-            drop_edits(ed, cnt, at, k_em_tok_end(ast, end - 1));
+            k_em_drop_edits(ed, cnt, at, k_em_tok_end(ast, end - 1));
             /* the cast of a `X *` result, before the call (backend §5.16, rule 2) */
             for (size_t k = 1; k <= argc; k++) {
                 if (!(type & (1u << k))) continue;
@@ -511,7 +503,7 @@ void k_em_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
                 size_t from = p, to = k < argc ? k_em_tok_off(ast, first[k + 1]) : q;
                 if (k == argc && k > 1) from = k_em_tok_end(ast, last[k - 1] - 1);
                 if (to > b) { e->ok = false; return; }
-                drop_edits(ed, cnt, from, to);
+                k_em_drop_edits(ed, cnt, from, to);
                 k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = from, .skip = to - from });
                 continue;
             }
@@ -535,7 +527,7 @@ void k_em_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
             if (type & (1u << k)) {
                 /* T -> sizeof(T), alignof(T): the type is copied twice, with its renames */
                 if (q > b) { e->ok = false; return; }
-                drop_edits(ed, cnt, p, q);
+                k_em_drop_edits(ed, cnt, p, q);
                 k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "sizeof(", .text_len = 7 });
                 k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = p, .skip = q - p, .tok_a = first[k], .tok_b = last[k] });
                 k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = "), ", .text_len = 3 });

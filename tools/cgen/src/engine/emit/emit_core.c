@@ -105,6 +105,19 @@ void k_em_push_edit(Emit *e, Edit *ed, size_t *cnt, Edit x) {
     ed[(*cnt)++] = x;
 }
 
+/* Append an edit whose start is inside the requested source span. */
+void k_em_push_in_line(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
+    if (x.at >= a && x.at < b) k_em_push_edit(e, ed, cnt, x);
+}
+
+/* Remove edits starting in a span that will be rewritten. */
+void k_em_drop_edits(Edit *ed, size_t *cnt, size_t lo, size_t hi) {
+    size_t j = 0;
+    for (size_t k = 0; k < *cnt; k++)
+        if (ed[k].at < lo || ed[k].at >= hi) ed[j++] = ed[k];
+    *cnt = j;
+}
+
 bool k_em_declares_value(KAstKind k) {
     return k == K_AST_FUNCTION || k == K_AST_VARIABLE || k == K_AST_CONSTEXPR;
 }

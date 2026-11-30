@@ -142,6 +142,8 @@ const char *k_em_take_cap(void);
 void k_em_put_bytes(Emit *e, const char *p, size_t len);
 void k_em_put_mangled(Emit *e, size_t name_tok, bool is_type);
 void k_em_push_edit(Emit *e, Edit *ed, size_t *cnt, Edit x);
+void k_em_push_in_line(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x);
+void k_em_drop_edits(Edit *ed, size_t *cnt, size_t lo, size_t hi);
 /* `n` bytes of scratch for an edit's text (valid until the edits are copied);
  * NULL and e->ok = false when the line needs more than the scratch holds */
 char *k_em_scratch(Emit *e, size_t n);

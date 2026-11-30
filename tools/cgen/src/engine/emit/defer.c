@@ -444,20 +444,6 @@ static char *take_buf(Emit *e, size_t *len) {
     return s;
 }
 
-/* Removes the edits whose position is in [lo, hi): the statement is rebuilt
- * from its tokens, so the renames the emitter pushed for it are replaced. */
-static void drop_edits(Edit *ed, size_t *cnt, size_t lo, size_t hi) {
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < lo || ed[k].at >= hi) ed[j++] = ed[k];
-    *cnt = j;
-}
-
-/* appends x when its position is in the line [a, b) */
-static void push_in_line(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) k_em_push_edit(e, ed, cnt, x);
-}
-
 /* the registration of a defer (its line becomes empty, or a struct copy for
  * [now]); with `temp`, the line also declares keel__rv0 (the ladder's temporary) */
 static void edit_registration(Emit *e, const KAstNode *fn, size_t kw, const Defer *d, bool temp,
@@ -471,17 +457,17 @@ static void edit_registration(Emit *e, const KAstNode *fn, size_t kw, const Defe
     if (!d->now && !temp) {
         /* the statement and its indentation leave the line: the line is empty */
         size_t pa = here ? at - indent_before(ast, kw) : a;
-        drop_edits(ed, cnt, pa, pb);
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = pa, .skip = pb - pa });
+        k_em_drop_edits(ed, cnt, pa, pb);
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = pa, .skip = pb - pa });
         return;
     }
     if (!here) {   /* a continuation line of the statement: it leaves the line */
-        drop_edits(ed, cnt, a, pb);
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = a, .skip = pb - a });
+        k_em_drop_edits(ed, cnt, a, pb);
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = a, .skip = pb - a });
         return;
     }
     /* the statement becomes the registration text, and the indentation stays */
-    drop_edits(ed, cnt, at, pb);
+    k_em_drop_edits(ed, cnt, at, pb);
     e->n = 0;
     if (d->now) {
         /* struct { T1 a; T2 b; } keel__c<N> = { a, b }; */
@@ -508,7 +494,7 @@ static void edit_registration(Emit *e, const KAstNode *fn, size_t kw, const Defe
     size_t len;
     char *text = take_buf(e, &len);
     if (!e->ok || !text) { e->ok = false; return; }
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = pb - at,
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = pb - at,
         .text = text, .text_len = len });
 }
 
@@ -523,7 +509,7 @@ static void ladder_return(Emit *e, const KAstNode *fn, size_t r, size_t k, size_
     bool void_fn = semi == r + 1;       /* `return;` (plan_of: only in a void function) */
     size_t at = k_em_tok_off(ast, r), end = k_em_tok_end(ast, semi);
     if (braces)
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = "{ ", .text_len = 2 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = "{ ", .text_len = 2 });
     e->n = 0;
     if (void_fn) {
         /* `return;` -> `goto keel__e<k>;`: the keyword is replaced, the `;` stays */
@@ -532,13 +518,13 @@ static void ladder_return(Emit *e, const KAstNode *fn, size_t r, size_t k, size_
         size_t len;
         char *text = take_buf(e, &len);
         if (!e->ok || !text) { e->ok = false; return; }
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, r).len,
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, r).len,
             .text = text, .text_len = len });
         if (braces)
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = " }", .text_len = 2 });
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = " }", .text_len = 2 });
         return;
     }
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, r).len,
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, r).len,
         .text = "keel__rv0 =", .text_len = 11 });
     k_em_put_bytes(e, " goto keel__e", 13);
     put_uint(e, k);
@@ -547,7 +533,7 @@ static void ladder_return(Emit *e, const KAstNode *fn, size_t r, size_t k, size_
     size_t len;
     char *text = take_buf(e, &len);
     if (!e->ok || !text) { e->ok = false; return; }
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = text, .text_len = len });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = text, .text_len = len });
 }
 
 /* The inline ordinal of a `return expr;` with pending defers: the number of such
@@ -655,11 +641,11 @@ static void inline_exit(Emit *e, const KAstNode *fn, size_t r, size_t target, si
     if (!e->ok || !text) { e->ok = false; return; }
     if (!value && !to_ladder) {
         /* the statement stays in the second half; the brace closes after its `;` */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = at, .skip = 0, .text = text, .text_len = len });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = " }", .text_len = 2 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = at, .skip = 0, .text = text, .text_len = len });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = " }", .text_len = 2 });
     } else {
-        drop_edits(ed, cnt, at, end);     /* the expression is copied again, with its renames */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = at, .skip = end - at,
+        k_em_drop_edits(ed, cnt, at, end);     /* the expression is copied again, with its renames */
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = at, .skip = end - at,
             .text = text, .text_len = len });
     }
 }
@@ -698,7 +684,7 @@ static void close_ladder(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t
     size_t len;
     char *text = take_buf(e, &len);
     if (!e->ok || !text) { e->ok = false; return; }
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = k_em_tok_off(ast, c), .skip = 0,
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = k_em_tok_off(ast, c), .skip = 0,
         .text = text, .text_len = len });
 }
 
@@ -727,7 +713,7 @@ static void close_block(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t 
     size_t len;
     char *text = take_buf(e, &len);
     if (!e->ok || !text) { e->ok = false; return; }
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = k_em_tok_off(ast, c), .skip = 0,
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = k_em_tok_off(ast, c), .skip = 0,
         .text = text, .text_len = len });
 }
 

@@ -500,11 +500,6 @@ static size_t put_uint(char *w, size_t q, size_t v) {
     return q;
 }
 
-/* appends x when its position is in the line [a, b) */
-static void push_in_line(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) k_em_push_edit(e, ed, cnt, x);
-}
-
 void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     const char *src = ast->source.ptr;
@@ -567,9 +562,9 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             q = put(w, q, "}", sizeof "}" - 1);
             if (m.column) {
                 /* the operand stays where it is, for extent.c to lower: only `match (` and `) {` change */
-                push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = k_em_tok_end(ast, m.kw + 1) - kw_off,
+                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = k_em_tok_end(ast, m.kw + 1) - kw_off,
                     .text = w, .text_len = sizeof "switch (" - 1 });
-                push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, m.rp), .skip = k_em_tok_end(ast, m.open) - k_em_tok_off(ast, m.rp),
+                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, m.rp), .skip = k_em_tok_end(ast, m.open) - k_em_tok_off(ast, m.rp),
                     .text = w + sizeof "switch (" - 1, .text_len = q - (sizeof "switch (" - 1) });
             } else if (m.oneline) {
                 /* the first arm's label starts the arms' line, which follows the dispatch: the match's
@@ -582,10 +577,10 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
                 q = put(w, q, "_", 1);
                 q = put(w, q, tag.ptr, tag.len);
                 q = m.n > 1 && m.label[1] == m.colon[0] + 1 ? put(w, q, ":", 1) : put(w, q, ": {", 3);
-                push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = k_em_tok_end(ast, m.colon[0]) - kw_off,
+                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = k_em_tok_end(ast, m.colon[0]) - kw_off,
                     .text = w, .text_len = q });
             } else {
-                push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = k_em_tok_end(ast, m.open) - kw_off,
+                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = k_em_tok_end(ast, m.open) - kw_off,
                     .text = w, .text_len = q });
             }
         }
@@ -602,7 +597,7 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             while (a + lead < b && src[a + lead] == ' ') lead++;
             if (a == line_start(ast, close_off)) label_line = true;
             if (!label_line && lead >= delta && a + lead < b && src[a + lead] != '\n')
-                push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = a, .skip = delta });
+                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = a, .skip = delta });
         }
 
         /* the labels: an arm's label at the start of its line, or on the line of the previous label */
@@ -633,7 +628,7 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
                 q = put(w, q, "_", sizeof "_" - 1);
                 q = put(w, q, tag.ptr, tag.len);
                 q = stacked_after ? put(w, q, ":", 1) : put(w, q, ": {", 3);
-                push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from, .text = w, .text_len = q });
+                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from, .text = w, .text_len = q });
             } else {
                 size_t from = line_start(ast, first_off);
                 if (starts_group && i > 0 && m.inl[i - 1]) {
@@ -666,16 +661,16 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
                 q = put(w, q, tag.ptr, tag.len);
                 q = stacked_after ? put(w, q, ":", 1) : put(w, q, ": {", 3);
                 if (starts_group && i > 0)
-                    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = from, .skip = to - from, .text = w, .text_len = q });
+                    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = from, .skip = to - from, .text = w, .text_len = q });
                 else
-                    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from, .text = w, .text_len = q });
+                    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from, .text = w, .text_len = q });
             }
             /* a multi-line arm whose instruction shares the group's last label's line closes at the
              * end of that instruction; a comment after it is dropped by comment_edits (one-line: the next
              * label or the match's `}` closes it) */
             if (!m.oneline && m.inl[i]) {
                 size_t lim = i + 1 < m.n ? m.label[i + 1] : m.close;
-                push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, lim - 1), .skip = 0, .text = " }", .text_len = 2 });
+                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, lim - 1), .skip = 0, .text = " }", .text_len = 2 });
             }
         }
 
@@ -690,7 +685,7 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             size_t q = put(w, 0, "goto keel__m", sizeof "goto keel__m" - 1);
             q = put(w, q, id, idn);
             q = put(w, q, "_end", sizeof "_end" - 1);
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = off, .skip = 5, .text = w, .text_len = q });
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = off, .skip = 5, .text = w, .text_len = q });
         }
 
         /* the closing `}`: the last arm's, and the end label */
@@ -709,7 +704,7 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             q = put(w, q, "keel__m", sizeof "keel__m" - 1);
             q = put(w, q, id, idn);
             q = put(w, q, "_end: ;", sizeof "_end: ;" - 1);
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = close_off, .skip = 1, .text = w, .text_len = q });
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = close_off, .skip = 1, .text = w, .text_len = q });
         }
     }
 }

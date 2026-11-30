@@ -416,11 +416,6 @@ static const KIsland *island_at(const KAst *ast, size_t kw) {
     return NULL;
 }
 
-/* appends x when its position is in the line [a, b) */
-static void push_in_line(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) k_em_push_edit(e, ed, cnt, x);
-}
-
 static void put_uint(Emit *e, size_t v) {
     char dig[24];
     size_t n = 0;
@@ -485,8 +480,8 @@ static void body_brace_line(Emit *e, size_t n, const Over *o, size_t a, size_t b
     const char *val = o->array ? array_value(e, o, &vl) : container_value(e, n, o, &vl);
     if (!val) return;
     size_t ob = k_em_tok_end(ast, o->body);
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
 }
 
 /* `foreach (T v, I i : arr) body` over an `array` variable (spec §4.2: C syntax, no verbs):
@@ -516,18 +511,18 @@ static void edits_over_array(Emit *e, size_t n, const Over *o, size_t a, size_t 
     for (size_t k = 0; k < *cnt; k++)
         if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
     *cnt = j;
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
     if (o->braced) {
         size_t ob = k_em_tok_end(ast, o->body);
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
     } else {
         size_t sb = k_em_tok_off(ast, o->body);
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
     }
 }
 
@@ -540,7 +535,7 @@ static void edits_over(Emit *e, const KAstNode *fn, size_t kw, const Over *o, si
     size_t n = k_em_capture_ordinal(ast, fn, kw);
     size_t at = k_em_tok_off(ast, kw), end = k_em_tok_end(ast, o->close);
     if (at < a || at >= b) {            /* not the header's line: the block's `}` may close the outer block here */
-        if (o->braced) push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
+        if (o->braced) k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
         body_brace_line(e, n, o, a, b, ed, cnt);
         return;
     }
@@ -577,19 +572,19 @@ static void edits_over(Emit *e, const KAstNode *fn, size_t kw, const Over *o, si
     for (size_t k = 0; k < *cnt; k++)
         if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
     *cnt = j;
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
     if (o->braced) {
         /* `{` -> `{ T v = ...;`, and the block's `}` closes the outer block too */
         size_t ob = k_em_tok_end(ast, o->body);
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
     } else {
         size_t sb = k_em_tok_off(ast, o->body);
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
     }
 }
 
@@ -671,8 +666,8 @@ static void walk_brace_line(Emit *e, size_t n, const Over *o, size_t a, size_t b
     const char *val = walk_value(e, n, o, nx, nl, &vl);
     if (!val) return;
     size_t ob = k_em_tok_end(ast, o->body);
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
 }
 
 /* `walk (T *p, C c : x) body` (§5.11):
@@ -683,7 +678,7 @@ static void edits_walk(Emit *e, const KAstNode *fn, size_t kw, const Over *o, si
     size_t n = k_em_capture_ordinal(ast, fn, kw);
     size_t at = k_em_tok_off(ast, kw), end = k_em_tok_end(ast, o->close);
     if (at < a || at >= b) {            /* not the header's line: the block's `}` may close the outer block here */
-        if (o->braced) push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
+        if (o->braced) k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
         walk_brace_line(e, n, o, a, b, ed, cnt);
         return;
     }
@@ -745,18 +740,18 @@ static void edits_walk(Emit *e, const KAstNode *fn, size_t kw, const Over *o, si
     for (size_t k = 0; k < *cnt; k++)
         if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
     *cnt = j;
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
     if (o->braced) {
         size_t ob = k_em_tok_end(ast, o->body);
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
     } else {
         size_t sb = k_em_tok_off(ast, o->body);
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
     }
 }
 
@@ -768,7 +763,7 @@ static void edits_range_var(Emit *e, const KAstNode *fn, size_t kw, const RangeV
     size_t n = k_em_capture_ordinal(ast, fn, kw);
     size_t at = k_em_tok_off(ast, kw), end = k_em_tok_end(ast, r->close);
     if (at < a || at >= b) {            /* not the header's line: the block's `}` may close the `for` here */
-        if (r->braced) push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, r->last), .skip = 0, .text = " }", .text_len = 2 });
+        if (r->braced) k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, r->last), .skip = 0, .text = " }", .text_len = 2 });
         return;
     }
     if (k_em_declared_at(e, r->binder)) { e->ok = false; return; }
@@ -800,24 +795,24 @@ static void edits_range_var(Emit *e, const KAstNode *fn, size_t kw, const RangeV
     for (size_t k = 0; k < *cnt; k++)
         if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
     *cnt = j;
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, kw).len, .text = head, .text_len = hl });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, kw).len, .text = head, .text_len = hl });
     /* auto -> size_t; a written type stays */
     if (word(ast, r->type, "auto"))
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, r->type),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, r->type),
             .skip = k_em_tok(ast, r->type).len, .text = "size_t", .text_len = 6 });
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, r->colon),
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, r->colon),
         .skip = k_em_tok_end(ast, r->cont) - k_em_tok_off(ast, r->colon), .text = range_text, .text_len = ql });
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, r->close),
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, r->close),
         .skip = 0, .text = close_text, .text_len = cl });
     if (r->braced) {
         /* the block's `}` closes the `for` as well */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, r->last),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, r->last),
             .skip = 0, .text = " }", .text_len = 2 });
     } else {
         /* one statement: a block around it, closed after its `;` */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, r->body),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, r->body),
             .skip = 0, .text = "{ ", .text_len = 2 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, r->last),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, r->last),
             .skip = 0, .text = " } }", .text_len = 4 });
     }
 }
@@ -831,7 +826,7 @@ static void edits_countable_var(Emit *e, const KAstNode *fn, size_t kw, const Co
     size_t n = k_em_capture_ordinal(ast, fn, kw);
     size_t at = k_em_tok_off(ast, kw), end = k_em_tok_end(ast, c->close);
     if (at < a || at >= b) {            /* not the header's line: the block's `}` may close the `for` here */
-        if (c->braced) push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, c->last), .skip = 0, .text = " }", .text_len = 2 });
+        if (c->braced) k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, c->last), .skip = 0, .text = " }", .text_len = 2 });
         return;
     }
     if (k_em_declared_at(e, c->binder)) { e->ok = false; return; }
@@ -869,24 +864,24 @@ static void edits_countable_var(Emit *e, const KAstNode *fn, size_t kw, const Co
     for (size_t k = 0; k < *cnt; k++)
         if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
     *cnt = j;
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, kw).len, .text = head, .text_len = hl });
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, kw).len, .text = head, .text_len = hl });
     /* auto -> size_t; a written type stays */
     if (word(ast, c->type, "auto"))
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, c->type),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, c->type),
             .skip = k_em_tok(ast, c->type).len, .text = "size_t", .text_len = 6 });
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, c->colon),
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, c->colon),
         .skip = k_em_tok_end(ast, c->cont) - k_em_tok_off(ast, c->colon), .text = range_text, .text_len = ql });
-    push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, c->close),
+    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, c->close),
         .skip = 0, .text = close_text, .text_len = cl });
     if (c->braced) {
         /* the block's `}` closes the `for` as well */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, c->last),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, c->last),
             .skip = 0, .text = " }", .text_len = 2 });
     } else {
         /* one statement: a block around it, closed after its `;` */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, c->body),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, c->body),
             .skip = 0, .text = "{ ", .text_len = 2 });
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, c->last),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, c->last),
             .skip = 0, .text = " } }", .text_len = 4 });
     }
 }
@@ -942,30 +937,30 @@ void k_em_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *e
         memcpy(t + tp + nlen, "++)", 3);
 
         /* foreach -> `{ for` */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, kw),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, kw),
             .skip = k_em_tok(ast, kw).len, .text = "{ for", .text_len = 5 });
         /* auto -> size_t; a written type stays */
         if (word(ast, f.type, "auto"))
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.type),
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.type),
                 .skip = k_em_tok(ast, f.type).len, .text = "size_t", .text_len = 6 });
         /* `:` -> `=` */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.colon),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.colon),
             .skip = 1, .text = "=", .text_len = 1 });
         /* `..` -> `; i < ` */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.dots),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.dots),
             .skip = k_em_tok(ast, f.dots).len, .text = s, .text_len = slen });
         /* the `)` of the header -> `; i++)` */
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.close),
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.close),
             .skip = 1, .text = t, .text_len = tlen });
         if (f.braced) {
             /* the block's `}` closes the `for` as well */
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, f.last),
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, f.last),
                 .skip = 0, .text = " }", .text_len = 2 });
         } else {
             /* one statement: a block around it, closed after its `;` */
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.body),
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, f.body),
                 .skip = 0, .text = "{ ", .text_len = 2 });
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, f.last),
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, f.last),
                 .skip = 0, .text = " } }", .text_len = 4 });
         }
     }

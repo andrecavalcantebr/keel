@@ -106,11 +106,6 @@ bool k_em_handles_else(const KAst *ast, const KIsland *is) {
     return value_end(ast, is->anchor) != NO_TOKEN;
 }
 
-/* appends x when its position is in the line [a, b) */
-static void push_in_line(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) k_em_push_edit(e, ed, cnt, x);
-}
-
 static size_t put(char *w, size_t q, const char *s, size_t n) {
     memcpy(w + q, s, n);
     return q + n;
@@ -156,7 +151,7 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
                 q = put(w, q, x.tgt, x.tgt_len);
                 q = put(w, q, ", ", 2);
             }
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from,
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from,
                 .text = w, .text_len = q });
         }
 
@@ -164,7 +159,7 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
          * on whichever line the `;` is */
         if (!x.exit) {
             size_t semi = value_end(ast, at);
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, semi), .skip = 0,
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, semi), .skip = 0,
                 .text = ")", .text_len = 1 });
         }
     }
@@ -192,7 +187,7 @@ void k_em_edits_else_tail(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
         q = put(w, q, "(&", 2);
         q = put(w, q, x.tgt, x.tgt_len);
         q = put(w, q, ", ", 2);
-        push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = tail_off, .skip = 0,
+        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = tail_off, .skip = 0,
             .text = w, .text_len = q });
     }
 }

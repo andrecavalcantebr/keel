@@ -285,10 +285,6 @@ static size_t spaces(char *w, size_t q, size_t n) {
     return q;
 }
 
-static void push_in_line(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) k_em_push_edit(e, ed, cnt, x);
-}
-
 /* the declared type of a captured variable is a pointer: it is shared, else copied */
 static bool captured_pointer(const KAst *ast, const KAstNode *fn, size_t before, KToken x) {
     for (size_t i = fn->first + 1; i < before; i++) {
@@ -407,7 +403,7 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             for (size_t c = 0; c < *cnt; c++)
                 if (ed[c].at < kw_off || ed[c].at >= end) ed[j++] = ed[c];
             *cnt = j;
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = end - kw_off, .text = w, .text_len = q });
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = end - kw_off, .text = w, .text_len = q });
         }
 
         /* the body is one level deeper */
@@ -416,7 +412,7 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             size_t lead = 0;
             while (a + lead < b && (src[a + lead] == ' ' || src[a + lead] == '\t')) lead++;
             if (a + lead < b && src[a + lead] != '\n')
-                push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = a, .skip = 0, .text = "    ", .text_len = 4 });
+                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = a, .skip = 0, .text = "    ", .text_len = 4 });
         }
         /* a one-line block: its body is the line after the header, one level deeper than the header
          * (the blank after the `{` becomes the indent; emit_range wrote the header's line before it) */
@@ -425,7 +421,7 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             char *w = k_em_scratch(e, ind_n + 8);
             if (!w) return;
             size_t q = spaces(w, 0, ind_n + 8);
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = cut, .skip = k_em_tok_off(ast, p.brace + 1) - cut, .text = w, .text_len = q });
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = cut, .skip = k_em_tok_off(ast, p.brace + 1) - cut, .text = w, .text_len = q });
         }
 
         /* the block's `}`: the label that ends a worker, and the closes of the loop and of the block.
@@ -448,7 +444,7 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             q = LIT(w, q, "}\n");
             q = spaces(w, q, ind_n);
             q = LIT(w, q, "}");
-            push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = skip, .text = w, .text_len = q });
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = skip, .text = w, .text_len = q });
         }
     }
 }

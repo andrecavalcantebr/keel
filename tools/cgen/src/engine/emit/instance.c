@@ -442,16 +442,6 @@ static bool is_function_with_body(const Emit *e, const KAstNode *n) {
            k_em_text_is(k_em_tok(ast, n->body_first - 1), "{") && k_em_text_is(k_em_tok(ast, n->body_first - 2), ")");
 }
 
-/* the prototype of a `pub` function of the instance */
-static void emit_proto(Emit *e, const KAstNode *n) {
-    size_t a = k_em_first_off(e, n), b = k_em_tok_end(e->ast, n->body_first - 2);
-    if (!one_line(e, a, b)) { e->ok = false; return; }
-    e->n = 0;
-    put_span(e, n, a, b, n->is_inline, NULL, 0);
-    k_em_put_bytes(e, ";\n", 2);
-    flush(e, k_em_line_at(e, a));
-}
-
 /* the body of a `pub` function: its source lines, one at a time; a `pub inline`
  * one is `static inline` (vis_static), the other loses the visibility word */
 static void emit_body(Emit *e, const KAstNode *n, bool vis_static) {
@@ -503,23 +493,6 @@ static bool instance_supported(const Emit *e) {
     return modifier || (!has_modifier(ast) && !e->inst->modifier.len);
 }
 
-/* a `pub` function: its prototype is in the .h (a `priv` one is not) */
-static bool has_function(const Emit *e) {
-    for (size_t i = 0; i < e->ast->nodes.len; i++) {
-        const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (k_em_generic_out(e->ast, n) && is_function_with_body(e, n) && n->is_public && !k_em_other_modifier(e, n)) return true;
-    }
-    return false;
-}
-
-static bool has_inline(const Emit *e) {
-    for (size_t i = 0; i < e->ast->nodes.len; i++) {
-        const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (k_em_generic_out(e->ast, n) && is_function_with_body(e, n) && n->is_inline && !k_em_other_modifier(e, n)) return true;
-    }
-    return false;
-}
-
 /* How the modifier's fields hold type binder k: 0 not at all, 1 only by
  * pointer, 2 by value */
 int k_em_binder_use(const Emit *e, size_t k);
@@ -561,13 +534,11 @@ static bool arg_is_tag_ref(const Emit *e, size_t k) {
            (sp.len > 5 && memcmp(sp.ptr, "enum ", 5) == 0);
 }
 
-static void emit_file(Emit *e, KEmitFile which) {
-    bool type_h = which == K_EMIT_TYPE_H;
-    char path_buf[NAME_CAP], guard_buf[NAME_CAP], type_buf[NAME_CAP];
-    size_t pn = k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), type_h ? ".type.h" : ".h", (keel_slice_char){ NAME_CAP, path_buf });
-    size_t tn = k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".type.h", (keel_slice_char){ NAME_CAP, type_buf });
-    if (pn > NAME_CAP || tn > NAME_CAP) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
-    keel_slice_char path = { pn, path_buf }, type_path = { tn, type_buf };
+static void emit_type_header(Emit *e) {
+    char path_buf[NAME_CAP], guard_buf[NAME_CAP];
+    size_t pn = k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".type.h", (keel_slice_char){ NAME_CAP, path_buf });
+    if (pn > NAME_CAP) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+    keel_slice_char path = { pn, path_buf };
     size_t gn = k_mangle_guard(path, (keel_slice_char){ NAME_CAP, guard_buf });
     if (gn > NAME_CAP) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
     keel_slice_char guard = { gn, guard_buf };
@@ -580,69 +551,55 @@ static void emit_file(Emit *e, KEmitFile which) {
     raw(e, "#ifndef "); raw_slice(e, guard);
     raw(e, "\n#define "); raw_slice(e, guard);
     raw(e, "\n\n");
-    if (type_h) {
-        raw(e, "#include \"keel.type.h\"\n");
-        /* an argument that is an instance: its .type.h when a field holds it by
-         * value, a declaration ahead when only by pointer (backend §4.3.2, rule 2) */
-        if (e->inst->unit_len) k_em_instance_type_includes(e);
-        bool ahead = false;
-        for (int pass = 0; pass < 2; pass++)
-            for (size_t k = 0; k < e->inst->argc && e->ok && !e->inst->unit_len; k++) {
-                if (!e->inst->arg_module[k].len) {
-                    /* a plain type of another module (a `typedef` of `box`): its .type.h, when a field
-                     * holds it by value, or by pointer without a tag keyword to forward-declare with */
-                    const KAstNode *mn = keel_buffer_KAstNode_ptr(&e->ast->nodes, e->ast->module);
-                    size_t pre = 0;   /* the `dim` and `tags` binders come before the `type` ones in the arguments */
-                    for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (k_token_is_ident(k_em_tok(e->ast, j))) pre++;
-                    for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (k_token_is_ident(k_em_tok(e->ast, j))) pre++;
-                    if (pass == 0 && e->inst->user && k >= pre) {
-                        int bu = binder_use_in_fields(e, k - pre);
-                        if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {
-                            char path[NAME_CAP];
-                            size_t pl = k_em_header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", path, sizeof path);
-                            if (pl) { raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n"); }
-                        }
+    raw(e, "#include \"keel.type.h\"\n");
+    /* an argument that is an instance: its .type.h when a field holds it by
+     * value, a declaration ahead when only by pointer (backend §4.3.2, rule 2) */
+    if (e->inst->unit_len) k_em_instance_type_includes(e);
+    bool ahead = false;
+    for (int pass = 0; pass < 2; pass++)
+        for (size_t k = 0; k < e->inst->argc && e->ok && !e->inst->unit_len; k++) {
+            if (!e->inst->arg_module[k].len) {
+                /* a plain type of another module (a `typedef` of `box`): its .type.h, when a field
+                 * holds it by value, or by pointer without a tag keyword to forward-declare with */
+                const KAstNode *mn = keel_buffer_KAstNode_ptr(&e->ast->nodes, e->ast->module);
+                size_t pre = 0;   /* the `dim` and `tags` binders come before the `type` ones in the arguments */
+                for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (k_token_is_ident(k_em_tok(e->ast, j))) pre++;
+                for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (k_token_is_ident(k_em_tok(e->ast, j))) pre++;
+                if (pass == 0 && e->inst->user && k >= pre) {
+                    int bu = binder_use_in_fields(e, k - pre);
+                    if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {
+                        char path[NAME_CAP];
+                        size_t pl = k_em_header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", path, sizeof path);
+                        if (pl) { raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n"); }
                     }
-                    continue;
                 }
-                int use = binder_use_in_fields(e, k);
-                if (use == 2 && pass == 0) {
-                    char path[NAME_CAP];
-                    size_t pl = k_mangle_instance_path(e->inst->arg_module[k], k_emit_arg_file(e->inst, k), ".type.h", (keel_slice_char){ sizeof path, path });
-                    if (pl > sizeof path) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
-                    raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n");
-                } else if (use == 1 && pass == 1) {
-                    /* after the includes and a blank (E6, R1); the declarations that follow take no blank (R6) */
-                    if (!ahead) raw(e, "\n");
-                    ahead = true;
-                    raw(e, "typedef struct "); raw_slice(e, e->inst->arg[k]); raw(e, " "); raw_slice(e, e->inst->arg[k]); raw(e, ";\n");
-                }
+                continue;
             }
-        /* without a modifier the instance defines no type: the header only
-         * includes keel.type.h (backend §5.2, rule 8) */
-        if (has_modifier(e->ast) && !e->inst->proto_fn.len && !ahead) raw(e, "\n");
-        for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
-            const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-            if (n->kind == K_AST_MODIFIER && !e->inst->proto_fn.len && !k_em_other_modifier(e, n)) emit_modifier(e, n);
-            else if (type_h_node(e->ast, n) && !shares_earlier_span(e->ast, n)) {
-                if (n->kind == K_AST_CONSTEXPR) emit_constexpr(e, n);
-                else if (k_em_is_extent(e->ast, n))
-                    k_em_emit_range(e, k_em_line_start(e, k_em_first_off(e, n)),
-                                    k_em_line_end(e, k_em_last_end(e, n) - 1), K_EMIT_TYPE_H);
-                else emit_typedef(e, n);
+            int use = binder_use_in_fields(e, k);
+            if (use == 2 && pass == 0) {
+                char path[NAME_CAP];
+                size_t pl = k_mangle_instance_path(e->inst->arg_module[k], k_emit_arg_file(e->inst, k), ".type.h", (keel_slice_char){ sizeof path, path });
+                if (pl > sizeof path) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+                raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n");
+            } else if (use == 1 && pass == 1) {
+                /* after the includes and a blank (E6, R1); the declarations that follow take no blank (R6) */
+                if (!ahead) raw(e, "\n");
+                ahead = true;
+                raw(e, "typedef struct "); raw_slice(e, e->inst->arg[k]); raw(e, " "); raw_slice(e, e->inst->arg[k]); raw(e, ";\n");
             }
         }
-    } else {
-        raw(e, "#include \""); raw_slice(e, type_path); raw(e, "\"\n");
-        if (has_function(e)) raw(e, "\n");
-        for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
-            const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-            if (k_em_generic_out(e->ast, n) && is_function_with_body(e, n) && n->is_public) emit_proto(e, n);
-        }
-        if (has_inline(e)) raw(e, "\n");
-        for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
-            const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-            if (k_em_generic_out(e->ast, n) && is_function_with_body(e, n) && n->is_inline) emit_body(e, n, true);
+    /* without a modifier the instance defines no type: the header only
+     * includes keel.type.h (backend §5.2, rule 8) */
+    if (has_modifier(e->ast) && !e->inst->proto_fn.len && !ahead) raw(e, "\n");
+    for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
+        if (n->kind == K_AST_MODIFIER && !e->inst->proto_fn.len && !k_em_other_modifier(e, n)) emit_modifier(e, n);
+        else if (type_h_node(e->ast, n) && !shares_earlier_span(e->ast, n)) {
+            if (n->kind == K_AST_CONSTEXPR) emit_constexpr(e, n);
+            else if (k_em_is_extent(e->ast, n))
+                k_em_emit_range(e, k_em_line_start(e, k_em_first_off(e, n)),
+                                k_em_line_end(e, k_em_last_end(e, n) - 1), K_EMIT_TYPE_H);
+            else emit_typedef(e, n);
         }
     }
     raw(e, "\n#endif /* "); raw_slice(e, guard); raw(e, " */\n");
@@ -802,7 +759,7 @@ size_t k_emit_instance(const KAst *generic, const KEmitInstance *inst, keel_slic
     if (!inst->proto_fn.len && (!k_em_module_is_generic(generic) || !instance_supported(&e))) return K_EMIT_UNSUPPORTED;
     if (which == K_EMIT_H) k_em_instance_h(&e);
     else if (which == K_EMIT_C) k_em_instance_c(&e);
-    else emit_file(&e, which);
+    else emit_type_header(&e);
     if (!e.ok) return e.limit ? e.limit : K_EMIT_UNSUPPORTED;
     return k_writer_len(&e.w);
 }

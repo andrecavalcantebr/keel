@@ -259,7 +259,8 @@ static bool block_of(const KAst *ast, size_t tok, Par *out, size_t *ordinal) {
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         Par p;
-        if (is->kind != K_ISLAND_PARALLEL || is->anchor < fn->body_first || is->anchor >= fn->body_end || !analyze(ast, is, fn, &p)) continue;
+        if (is->kind != K_ISLAND_PARALLEL || is->anchor < fn->body_first || is->anchor >= tok ||
+            !analyze(ast, is, fn, &p)) continue;
         if (tok > p.brace && tok < p.close) { *out = p; *ordinal = n; return true; }
         n++;
     }
@@ -301,7 +302,8 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
     for (size_t k = 0; k < ast->islands.len && e->ok; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         Par p;
-        if (is->kind != K_ISLAND_PARALLEL || is->anchor < fn->body_first || is->anchor >= fn->body_end || !analyze(ast, is, fn, &p)) continue;
+        if (is->kind != K_ISLAND_PARALLEL || is->anchor < fn->body_first || is->anchor >= fn->body_end ||
+            k_em_tok_off(ast, is->anchor) >= b || !analyze(ast, is, fn, &p)) continue;
         size_t M = ordinal++;
         size_t N = k_em_capture_ordinal(ast, fn, p.kw);
         size_t kw_off = k_em_tok_off(ast, p.kw), close_off = k_em_tok_off(ast, p.close);

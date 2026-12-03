@@ -665,6 +665,28 @@ bool k_emit_instance_of(const KAst *ast, const KClosure *c, KEmitInstance *inst)
     return true;
 }
 
+bool k_emit_protocol_instance_of(const KClosure *c, const KModule *concrete_module,
+                                 keel_slice_char concrete_symbol, keel_slice_char proto_fn,
+                                 keel_slice_char proto_elem, KEmitInstance *out) {
+    if (c->kind != K_CLOSURE_PROTOCOL_FUNCTION || !c->module || !c->module->ast ||
+        !concrete_module || !concrete_module->ast) return false;
+    *out = (KEmitInstance){ .symbol = { c->symbol_len, (char *)c->symbol },
+                            .module = c->module->name, .proto_fn = proto_fn,
+                            .proto_concrete = concrete_symbol, .proto_module = concrete_module->name };
+    out->proto_array = concrete_module->name.len == 10 &&
+                       memcmp(concrete_module->name.ptr, "keel.array", 10) == 0;
+    if (out->proto_array) out->proto_elem = proto_elem;
+    for (size_t q = 0; q < concrete_module->ast->nodes.len; q++) {
+        const KAstNode *m = keel_buffer_KAstNode_ptr(&concrete_module->ast->nodes, q);
+        if (m->kind != K_AST_MODIFIER) continue;
+        for (size_t j = m->name_first; j < m->end; j++) {
+            KToken t = k_em_tok(concrete_module->ast, j);
+            if (t.len == 5 && memcmp(t.ptr, "byref", 5) == 0) out->proto_byref = true;
+        }
+    }
+    return true;
+}
+
 /* the instances a module places with `instance` (the closure entries it writes),
  * outside the base, whose bodies go to its .c */
 static bool placed(const KClosure *c) {

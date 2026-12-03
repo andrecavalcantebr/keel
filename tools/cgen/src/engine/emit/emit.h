@@ -106,6 +106,10 @@ static inline keel_slice_char k_emit_arg_file(const KEmitInstance *i, size_t k) 
  * modifier's name, each dimension and each type argument, backend §2.2).
  * False when the entry is not an instance of a module that has a tree. */
 bool k_emit_instance_of(const KAst *user, const KClosure *c, KEmitInstance *out);
+/* The separate identity of a function instantiated over a protocol. */
+bool k_emit_protocol_instance_of(const KClosure *c, const KModule *concrete_module,
+                                 keel_slice_char concrete_symbol, keel_slice_char proto_fn,
+                                 keel_slice_char proto_elem, KEmitInstance *out);
 
 /* `module` is the declared name with dots ("app.cfg"); `src_path` is the .k
  * path relative to its root, with the extension ("app/cfg.k"), the string the

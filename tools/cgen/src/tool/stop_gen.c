@@ -246,19 +246,9 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
            instance over a type of the program has no other place to come from */
         keel_slice_char cm = concrete_module->name;
         if (!base && cm.len >= 4 && memcmp(cm.ptr, "keel", 4) == 0 && (cm.len == 4 || cm.ptr[4] == '.')) continue;
-        KEmitInstance inst = { .symbol = { c->symbol_len, (char *)c->symbol }, .module = gen,
-                               .proto_fn = proto_fn_name, .proto_concrete = concrete_symbol,
-                               .proto_module = concrete_module->name };
-        inst.proto_array = concrete_module->name.len == 10 && memcmp(concrete_module->name.ptr, "keel.array", 10) == 0;
-        if (inst.proto_array && concrete_argc) inst.proto_elem = concrete_arg[0];
-        for (size_t q = 0; q < concrete_module->ast->nodes.len; q++) {
-            const KAstNode *m = keel_buffer_KAstNode_ptr(&concrete_module->ast->nodes, q);
-            if (m->kind != K_AST_MODIFIER) continue;
-            for (size_t j = m->name_first; j < m->end; j++) {
-                KToken t = keel_buffer_KLexeme_ptr(&concrete_module->ast->tokens, j)->token;
-                if (t.len == 5 && memcmp(t.ptr, "byref", 5) == 0) inst.proto_byref = true;
-            }
-        }
+        KEmitInstance inst;
+        if (!k_emit_protocol_instance_of(c, concrete_module, concrete_symbol, proto_fn_name,
+                                         concrete_argc ? concrete_arg[0] : (keel_slice_char){0}, &inst)) return 2;
         KAst *generic = (KAst *)c->module->ast;
         KIslandInstance ii = { .self = concrete_module, .symbol = concrete_symbol, .modifier = concrete_modifier, .argc = concrete_argc,
                                .proto_fn = inst.proto_fn };

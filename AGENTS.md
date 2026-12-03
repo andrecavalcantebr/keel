@@ -77,3 +77,10 @@ para cá.
 - Não se delega a decisão sobre normativo, nem o oráculo de uma tarefa de
   implementação: o oráculo é escrito à mão, nunca capturado da ferramenta.
 - O detalhe está em [`tools/agents/README.md`](tools/agents/README.md).
+
+## Protocolo de Continuidade (ai-memory)
+- **Ao iniciar ou retomar trabalho:** Antes de alterar arquivos, consulte o `ai-memory` buscando pelas memórias mais recentes deste projeto (`tag: handoff` e o nome do repositório).
+- **Checkpoints contínuos:** Não espere o fim da tarefa para salvar. A cada etapa concluída, arquivo alterado ou decisão tomada, atualize imediatamente uma memória com a tag `handoff` + `<nome-do-projeto>` contendo:
+  1. Objetivo atual
+  2. O que já foi feito e arquivos modificados
+  3. Próximo passo exato e pendências

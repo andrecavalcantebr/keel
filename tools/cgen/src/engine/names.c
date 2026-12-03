@@ -103,11 +103,7 @@ const KModule *k_module_qualifier(const KSymbolTable *table, keel_slice_char nam
     return len == SIZE_MAX ? NULL : module_qualifier(table, (keel_slice_char){len, compact}, require_publication);
 }
 
-const KSymbol *k_symbol_resolve(const KSymbolTable *table, keel_slice_char name) {
-    char compact[4096];
-    size_t len = k_name_normalize(name, (keel_slice_char){sizeof compact, compact});
-    if (len == SIZE_MAX) return NULL;
-    name = (keel_slice_char){len, compact};
+const KSymbol *k_symbol_resolve_plain(const KSymbolTable *table, keel_slice_char name) {
     /* the module's own self-qualifier placeholder (ast.c, K_SYM_MODULE with no `origin`) sits
        first in the table, ahead of anything the module declares: a plain lookup would let it
        shadow a real declaration of the same name (`module strview` with `typedef ... strview;`).
@@ -120,6 +116,15 @@ const KSymbol *k_symbol_resolve(const KSymbolTable *table, keel_slice_char name)
         plain = s;
         break;
     }
+    return plain;
+}
+
+const KSymbol *k_symbol_resolve(const KSymbolTable *table, keel_slice_char name) {
+    char compact[4096];
+    size_t len = k_name_normalize(name, (keel_slice_char){sizeof compact, compact});
+    if (len == SIZE_MAX) return NULL;
+    name = (keel_slice_char){len, compact};
+    const KSymbol *plain = k_symbol_resolve_plain(table, name);
     if (plain && plain->kind != K_SYM_MODULE) return plain;
 
     size_t prefix = name.len;

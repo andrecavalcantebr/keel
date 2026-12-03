@@ -40,6 +40,35 @@ static bool names_binder_or_modifier(const KAst *ast, KToken t) {
     return false;
 }
 
+/* Most modules have only a few binders and modifiers. Collect their names once
+ * per declaration instead of walking every node for each of its identifiers.
+ * Large modules use the original lookup, so this stack bound changes no limit. */
+#define GENERIC_NAMES_CAP 32
+static bool add_generic_name(KToken *names, size_t *count, KToken t) {
+    if (!k_token_is_ident(t)) return true;
+    for (size_t i = 0; i < *count; i++)
+        if (same_text(names[i], t)) return true;
+    if (*count == GENERIC_NAMES_CAP) return false;
+    names[(*count)++] = t;
+    return true;
+}
+
+static bool generic_names(const KAst *ast, KToken *names, size_t *count) {
+    const KAstNode *m = keel_buffer_KAstNode_ptr(&ast->nodes, ast->module);
+    size_t first[3] = { m->type_first, m->dim_first, m->tags_first };
+    size_t end[3] = { m->type_end, m->dim_end, m->tags_end };
+    *count = 0;
+    for (int r = 0; r < 3; r++)
+        for (size_t j = first[r]; j < end[r]; j++)
+            if (!add_generic_name(names, count, k_em_tok(ast, j))) return false;
+    for (size_t k = 0; k < ast->nodes.len; k++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+        if (n->kind == K_AST_MODIFIER && n->name_first < n->name_end &&
+            !add_generic_name(names, count, k_em_tok(ast, n->name_first))) return false;
+    }
+    return true;
+}
+
 /* whether the declaration `n` of a generic module belongs to the instance */
 /* a function with a parameter typed by a protocol (backend §5.19): one instance per concrete type */
 bool k_em_over_protocol(const KAst *ast, const KAstNode *n);
@@ -49,7 +78,7 @@ bool k_em_over_protocol(const KAst *ast, const KAstNode *n) {
     for (size_t i = n->name_first + 1; i < n->body_first; i++) {
         KToken t = k_em_tok(ast, i);
         if (!k_token_is_ident(t)) continue;
-        const KSymbol *s = k_symbol_resolve(ast->symbols, (keel_slice_char){ t.len, (char *)t.ptr });
+        const KSymbol *s = k_symbol_resolve_plain(ast->symbols, (keel_slice_char){ t.len, (char *)t.ptr });
         if (s && s->kind == K_SYM_PROTOCOL) return true;
     }
     return false;
@@ -60,9 +89,18 @@ bool k_em_generic_out(const KAst *ast, const KAstNode *n) {
     if (over_protocol(ast, n)) return true;
     if (n->kind == K_AST_MODULE || n->kind == K_AST_IMPORT || !k_em_module_is_generic(ast)) return false;
     if (n->kind == K_AST_MODIFIER) return true;
+    KToken names[GENERIC_NAMES_CAP];
+    size_t count = 0;
+    bool collected = generic_names(ast, names, &count);
     for (size_t i = n->first; i < n->end; i++) {
         KToken t = k_em_tok(ast, i);
-        if (k_token_is_ident(t) && names_binder_or_modifier(ast, t)) return true;
+        if (!k_token_is_ident(t)) continue;
+        if (!collected) {
+            if (names_binder_or_modifier(ast, t)) return true;
+            continue;
+        }
+        for (size_t j = 0; j < count; j++)
+            if (same_text(names[j], t)) return true;
     }
     return false;
 }

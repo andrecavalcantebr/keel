@@ -15,6 +15,19 @@ static bool prefix_of(const char *sym, size_t len, const char *p, size_t plen) {
     return len == plen ? memcmp(sym, p, plen) == 0 : len > plen && memcmp(sym, p, plen) == 0 && sym[plen] == '_';
 }
 
+/* One module identity for an explicit owner, a direct import, the current
+ * module and a transitive import. The longest matching mangled prefix wins. */
+static void consider_module(keel_slice_char module, const char *sym, size_t len,
+                            size_t *best, char *best_name, size_t *best_len) {
+    if (!module.len || module.len > NAME_CAP || k_em_is_keel(module)) return;
+    char mangled[NAME_CAP];
+    size_t ml = k_mangle_module(module, (keel_slice_char){ sizeof mangled, mangled });
+    if (ml > sizeof mangled || ml <= *best || !prefix_of(sym, len, mangled, ml)) return;
+    *best = ml;
+    *best_len = module.len;
+    memcpy(best_name, module.ptr, module.len);
+}
+
 /* the instance of the closure the symbol belongs to (the longest), or -1 */
 static int instance_of(const KAst *ast, const char *sym, size_t len) {
     int best = -1;
@@ -99,40 +112,18 @@ size_t k_em_header_of_module(const KAst *ast, const KModule *owner, const char *
     size_t best = 0;
     char name_buf[NAME_CAP], best_name[NAME_CAP];
     size_t best_len = 0;
-    if (owner && !k_em_is_keel(owner->name) && owner->name.len <= sizeof best_name) {
-        char ms[NAME_CAP];
-        size_t ml = k_mangle_module(owner->name, (keel_slice_char){ sizeof ms, ms });
-        if (ml <= sizeof ms && prefix_of(sym, len, ms, ml)) {
-            best = ml;
-            best_len = owner->name.len;
-            memcpy(best_name, owner->name.ptr, best_len);
-        }
-    }
+    if (owner) consider_module(owner->name, sym, len, &best, best_name, &best_len);
     bool known_owner = best != 0;
     for (size_t k = 0; !known_owner && k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->kind != K_AST_IMPORT) continue;
         keel_slice_char name = import_name(ast, n, name_buf, sizeof name_buf);
-        if (!name.len || k_em_is_keel(name)) continue;
-        char ms[NAME_CAP];
-        size_t ml = k_mangle_module(name, (keel_slice_char){ sizeof ms, ms });
-        if (ml > sizeof ms || !prefix_of(sym, len, ms, ml) || ml <= best) continue;
-        best = ml;
-        memcpy(best_name, name.ptr, name.len);
-        best_len = name.len;
+        consider_module(name, sym, len, &best, best_name, &best_len);
     }
     /* the module itself: an instance reaches the generic's share (backend §4.4.1, rule 4) */
     const KAstNode *mn = keel_buffer_KAstNode_ptr(&ast->nodes, ast->module);
     keel_slice_char own = import_name(ast, mn, name_buf, sizeof name_buf);
-    if (!known_owner && own.len && !k_em_is_keel(own)) {
-        char ms[NAME_CAP];
-        size_t ml = k_mangle_module(own, (keel_slice_char){ sizeof ms, ms });
-        if (ml <= sizeof ms && prefix_of(sym, len, ms, ml) && ml > best) {
-            best = ml;
-            memcpy(best_name, own.ptr, own.len);
-            best_len = own.len;
-        }
-    }
+    if (!known_owner) consider_module(own, sym, len, &best, best_name, &best_len);
     if (!best) {
         /* spec §4.1 regra 8: the symbol's module may be only transitively
            imported — walk the closure of this file's own direct imports
@@ -155,15 +146,7 @@ size_t k_em_header_of_module(const KAst *ast, const KModule *owner, const char *
             for (size_t i = 0; i < ma->symbols->len; i++) {
                 const KSymbol *q = keel_buffer_KSymbol_ptr(ma->symbols, i);
                 if (q->kind != K_SYM_MODULE || !q->origin) continue;
-                if (!k_em_is_keel(q->origin->name)) {
-                    char ms[NAME_CAP];
-                    size_t ml = k_mangle_module(q->origin->name, (keel_slice_char){ sizeof ms, ms });
-                    if (ml <= sizeof ms && prefix_of(sym, len, ms, ml) && ml > best) {
-                        best = ml;
-                        memcpy(best_name, q->origin->name.ptr, q->origin->name.len);
-                        best_len = q->origin->name.len;
-                    }
-                }
+                consider_module(q->origin->name, sym, len, &best, best_name, &best_len);
                 if (ns < 64) {
                     bool dup = false;
                     for (size_t k = 0; k < ns; k++) if (seen[k] == q->origin) dup = true;

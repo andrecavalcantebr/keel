@@ -8,25 +8,21 @@ para cá.
 
 ## Antes de começar
 
+- **Gestão da memoria** No início de tarefas complexas ou novas sessões, consulte o MCP ai-memory buscando contexto relevante deste projeto. Ao concluir decisões de arquitetura, correções importantes ou padrões adotados, salve um resumo conciso no ai-memory.
+
 - **A memória do projeto está em [`.claude/memory/`](.claude/memory/MEMORY.md).**
-  Leia o `MEMORY.md` primeiro: é o índice, e cada linha aponta para um fato.
-  A cópia foi feita em 2026-09-21, a partir da memória local do Claude Code, e
-  atualizada em 2026-11-07 (os 67 casos do golden saem do cgen: os dois
-  novos, 067-068, vêm de dois bugs achados avaliando um uso real em
-  `../keel_libs`). Desde então o golden chegou a 69 casos (070 é o último) e a
-  cópia ficou defasada: a memória local do Claude Code tem entradas mais
-  novas (as três de 2026-11-20 foram copiadas: `keel_libs` como repositório
-  único, os dois bugs do cgen da 0.4.0-dev e os testes por área). O que diverge
-  do repositório vale menos que o repositório.
+  Leia o `MEMORY.md` primeiro: é o índice curto das notas locais ainda úteis.
+  O Git, os normativos e os documentos correntes do repositório prevalecem
+  sobre a memória. Para histórico antigo, consulte o Git e o MCP ai-memory.
+
 - **Estado (2026-11-29): a 0.5.0 está publicada** (tag `v0.5.0`, `master`). Não
   há pendência de normativo em aberto. O que mudou nos normativos, por versão,
   está no [`CHANGELOG.md`](CHANGELOG.md), e o que fica depois está no
   [`ROADMAP.md`](ROADMAP.md). Os achados das bibliotecas entram por
-  [`achados/README.md`](achados/README.md). O histórico das pendências do cgen
-  (T40-T44 e outras) está em `.claude/memory/cgen-pendencias.md`; P16
-  (visibilidade do C que atravessa um módulo) foi resolvida em 2026-09-21, com o
-  registro em `design/cgen-tool.md` §13 e o briefing em
-  [`.claude/p16-visibilidade-do-c.md`](.claude/p16-visibilidade-do-c.md).
+  [`achados/README.md`](achados/README.md). P16 (visibilidade do C que atravessa
+  um módulo) foi resolvida em 2026-09-21, com o registro em
+  `design/cgen-tool.md` §13.
+
 - **Branches.** `master` é o que a última release prometeu: só recebe
   documentação não normativa que valha para a versão corrente e o merge da
   próxima release. O trabalho rotineiro vai na branch de longa duração da
@@ -67,7 +63,7 @@ para cá.
 
 ## Fluxo de trabalho (desde 2026-10-22)
 
-- **O Opus 5.5 orquestra:** lê, planeja, escreve os cartões de tarefa e os
+- **O Opus ou Sonnet 5.5 orquestra:** lê, planeja, escreve os cartões de tarefa e os
   oráculos, revisa o diff de cada agente, integra e commita.
 - **Os Haiku 5.5 implementam:** cada um recebe um cartão em
   `tools/agents/tasks/` e só reporta depois de passar a própria verificação

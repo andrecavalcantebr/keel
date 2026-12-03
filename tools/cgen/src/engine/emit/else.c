@@ -33,6 +33,7 @@ typedef struct {
     bool exit;                          /* `exit`: the tail is a statement */
     const char *fail; size_t fail_len;  /* the `failed` symbol */
     const char *win; size_t win_len;    /* the `win` symbol (default only) */
+    size_t semi;                        /* the end of a default value */
 } ElseParts;
 
 static bool read_parts(const KAst *ast, const KIsland *is, ElseParts *x) {
@@ -97,13 +98,17 @@ static bool same_line(const KAst *ast, size_t i, size_t j) {
     return memchr(ast->source.ptr + from, '\n', to - from) == NULL;
 }
 
-bool k_em_handles_else(const KAst *ast, const KIsland *is) {
+static bool analyze_else(const KAst *ast, const KIsland *is, ElseParts *x) {
     if (is->kind != K_ISLAND_ELSE || is->anchor + 1 >= ast->tokens.len) return false;
     if (!k_em_text_is(k_em_tok(ast, is->anchor), "else")) return false;
+    if (!read_parts(ast, is, x)) return false;
+    x->semi = x->exit ? NO_TOKEN : value_end(ast, is->anchor);
+    return x->exit || x->semi != NO_TOKEN;
+}
+
+bool k_em_handles_else(const KAst *ast, const KIsland *is) {
     ElseParts x;
-    if (!read_parts(ast, is, &x)) return false;
-    if (x.exit) return true;
-    return value_end(ast, is->anchor) != NO_TOKEN;
+    return analyze_else(ast, is, &x);
 }
 
 static size_t put(char *w, size_t q, const char *s, size_t n) {
@@ -115,11 +120,10 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
     const KAst *ast = e->ast;
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
-        if (!k_em_handles_else(ast, is)) continue;
+        ElseParts x;
+        if (!analyze_else(ast, is, &x)) continue;
         size_t at = is->anchor;
         if (at < fn->first || at >= fn->end) continue;
-        ElseParts x;
-        if (!read_parts(ast, is, &x)) continue;
         size_t at_off = k_em_tok_off(ast, at), tail_off = k_em_tok_off(ast, at + 1);
         bool else_here = at_off >= a && at_off < b;
 
@@ -158,8 +162,7 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
         /* the default value ends with the `;` of the statement: W's `)` goes before it,
          * on whichever line the `;` is */
         if (!x.exit) {
-            size_t semi = value_end(ast, at);
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, semi), .skip = 0,
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, x.semi), .skip = 0,
                 .text = ")", .text_len = 1 });
         }
     }
@@ -173,11 +176,11 @@ void k_em_edits_else_tail(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
     const KAst *ast = e->ast;
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
-        if (!k_em_handles_else(ast, is)) continue;
+        ElseParts x;
+        if (!analyze_else(ast, is, &x)) continue;
         size_t at = is->anchor;
         if (at < fn->first || at >= fn->end) continue;
-        ElseParts x;
-        if (!read_parts(ast, is, &x) || x.exit || same_line(ast, at, at + 1)) continue;
+        if (x.exit || same_line(ast, at, at + 1)) continue;
         size_t tail_off = k_em_tok_off(ast, at + 1);
         if (tail_off < a || tail_off >= b) continue;
         char *w = k_em_scratch(e, x.win_len + x.tgt_len + 8);

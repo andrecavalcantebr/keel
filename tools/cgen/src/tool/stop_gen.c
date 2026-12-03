@@ -274,6 +274,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
            returns false at once when the module is not generic (k itself tells which
            case this is: found only for a concrete type that is a generic instance) */
         size_t save_islands = generic->islands.len, save_island_text = generic->island_text.len;
+        size_t save_traversals = generic->traversals.len;
         size_t save_closure = generic->closure.len, save_closure_text = generic->closure_text.len;
         size_t save_unavailable = generic->unavailable.len;
         char src_buf[8192];
@@ -302,6 +303,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
         }
         generic->islands.len = save_islands;
         generic->island_text.len = save_island_text;
+        generic->traversals.len = save_traversals;
         generic->closure.len = save_closure;
         generic->closure_text.len = save_closure_text;
         generic->unavailable.len = save_unavailable;
@@ -402,6 +404,7 @@ static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, 
         }
         generic->islands.len = 0;
         generic->island_text.len = 0;
+        generic->traversals.len = 0;
         generic->closure.len = 0;
         generic->closure_text.len = 0;
     }

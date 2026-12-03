@@ -133,25 +133,54 @@ keel_slice_char isl_keep(Ctx *c, const Text *t) {
     return (keel_slice_char){ t->n, at };
 }
 
-bool isl_emit(Ctx *c, KIslandKind kind, size_t anchor, const Text *t) {
+/* the island, in its place by anchor, with its detail; NULL when it does not fit (reported once) */
+static KIsland *put_island(Ctx *c, KIslandKind kind, size_t anchor, const Text *t, size_t extra_text, bool traversal) {
     KAst *a = c->ast;
-    if (c->quiet || c->draft_checks_only) return true;
-    if (!t->ok || a->islands.len == a->islands.cap || t->n > a->island_text.cap - a->island_text.len) {
+    if (!t->ok || a->islands.len == a->islands.cap || t->n + extra_text > a->island_text.cap - a->island_text.len ||
+        (traversal && a->traversals.len == a->traversals.cap)) {
         if (!c->failed) {
             KToken at = isl_tok(a, anchor);
             k_diag_emit(c->diag, K_DIAG_CAPACITY, at, (KDiagArgs){{ k_diag_text("this module has more islands than the cgen holds (one per token, with 32 bytes of detail per token): split the module") }});
             c->failed = true;
         }
-        return false;
+        return NULL;
     }
     size_t pos = a->islands.len;
     while (!c->keep_islands && pos > 0 && keel_buffer_KIsland_ptr(&a->islands, pos - 1)->anchor > anchor) pos--;
     memmove(a->islands.ptr + pos + 1, a->islands.ptr + pos, (a->islands.len - pos) * sizeof *a->islands.ptr);
     a->islands.len++;
-    *keel_buffer_KIsland_ptr(&a->islands, pos) =
-        (KIsland){ .kind = kind, .anchor = anchor, .text = a->island_text.len, .text_len = t->n };
+    KIsland *is = keel_buffer_KIsland_ptr(&a->islands, pos);
+    *is = (KIsland){ .kind = kind, .anchor = anchor, .text = a->island_text.len, .text_len = t->n };
     memcpy(a->island_text.ptr + a->island_text.len, t->s, t->n);
     a->island_text.len += t->n;
+    return is;
+}
+
+bool isl_emit(Ctx *c, KIslandKind kind, size_t anchor, const Text *t) {
+    if (c->quiet || c->draft_checks_only) return true;
+    return put_island(c, kind, anchor, t, 0, false) != NULL;
+}
+
+/* s into island_text, which put_island made room for: its offset */
+static size_t keep_text(KAst *a, keel_slice_char s) {
+    size_t at = a->island_text.len;
+    if (s.len) memcpy(a->island_text.ptr + at, s.ptr, s.len);
+    a->island_text.len += s.len;
+    return at;
+}
+
+bool isl_emit_traversal(Ctx *c, KIslandKind kind, size_t anchor, const Text *t, KTravContainer container,
+                        keel_slice_char type, keel_slice_char sym, keel_slice_char verbs, bool chain) {
+    if (c->quiet || c->draft_checks_only) return true;
+    KAst *a = c->ast;
+    KIsland *is = put_island(c, kind, anchor, t, type.len + sym.len + verbs.len, true);
+    if (!is) return false;
+    KTraversal tr = { .container = container, .chain = chain };
+    tr.type = keep_text(a, type); tr.type_len = type.len;
+    tr.sym = keep_text(a, sym); tr.sym_len = sym.len;
+    tr.verbs = keep_text(a, verbs); tr.verbs_len = verbs.len;
+    is->trav = (uint32_t)a->traversals.len;
+    *keel_buffer_KTraversal_push(&a->traversals) = tr;    /* put_island saw room for it */
     return true;
 }
 
@@ -1135,6 +1164,7 @@ static void mark_drafts(KAst *a, KDiagnosticSink *diag) {
 bool k_collect_islands(KAst *a, KDiagnosticSink *diag, bool for_generation) {
     a->islands.len = 0;
     a->island_text.len = 0;
+    a->traversals.len = 0;
     a->closure_text.len = 0;
     a->closure.len = 0;
     a->unavailable.len = 0;
@@ -1255,6 +1285,7 @@ bool k_collect_instance_islands(KAst *a, const KIslandInstance *inst, KDiagnosti
     if (!keep) {
         a->islands.len = 0;
         a->island_text.len = 0;
+        a->traversals.len = 0;
     }
     seed_count = seed_node_count = 0;
     if (!a->symbols || (!isl_generic(a) && !keep) || inst->argc > K_SPEC_MAX_ARGS) return false;

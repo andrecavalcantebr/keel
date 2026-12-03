@@ -328,26 +328,36 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
     isl_put_range(&d, a, box.first, box.end);
     const Local *l = box.end == box.first + 1 && isl_ident(a, box.first) ? isl_find_local(c, isl_tok(a, box.first)) : NULL;
     int chain = 0;     /* 1: the chain of names decided (the detail says where), -1: it refused */
-    if (l && l->spec.text.len) {
+    KTravContainer container = literal ? K_TRAV_RANGE_LITERAL : l && l->spec.text.len ? K_TRAV_TYPED : K_TRAV_UNTYPED;
+    keel_slice_char type = {0}, sym = {0}, verbs = {0};
+    IslChain ch;
+    if (container == K_TRAV_TYPED) {
+        type = l->spec.text;
         isl_put_str(&d, " ("); isl_put(&d, l->spec.text.ptr, l->spec.text.len);
         /* a `typedef` of an instance is the same type (spec §4.3, rule 15), but its verbs are looked for
            by the name it was declared with, down the chain of names (spec §5.1, rule 3): the detail
            names the module of the verbs after the arrow, and the instance after a `+` */
-        if (!literal && binders >= (cursor ? 2u : 1u)) {
+        if (binders >= (cursor ? 2u : 1u)) {
             static const char *const trav[] = { "Traversable" }, *const cnt[] = { "Countable" },
                                     *const ptr[] = { "IndexPtr" }, *const get[] = { "IndexGet", "IndexPtr" };
             const char *const *protos = cursor ? trav : binders == 1 ? cnt : pointer ? ptr : get;
             size_t np = cursor || binders == 1 || pointer ? 1 : 2;
-            IslChain ch;
             chain = chain_of_local(c, l, protos, np, box, &ch);
             if (chain > 0) {
                 isl_put_str(&d, " \xe2\x86\x92 "); isl_put_str(&d, ch.verbs);
                 if (strcmp(ch.verbs, ch.inst)) { isl_put_str(&d, "+"); isl_put_str(&d, ch.inst); }
+                verbs = k_diag_text(ch.verbs);
+                sym = k_diag_text(ch.inst);
             }
         }
         isl_put_str(&d, ")");
+        if (chain <= 0) {
+            int t = isl_kt_from_text(c, a->symbols, l->spec.text);
+            if (t >= 0) sym = verbs = k_diag_text(isl_kt(c, t)->symbol);
+        }
     }
-    isl_emit(c, cursor ? K_ISLAND_WALK : K_ISLAND_FOREACH, at, &d);
+    isl_emit_traversal(c, cursor ? K_ISLAND_WALK : K_ISLAND_FOREACH, at, &d, container, type, sym, verbs,
+                       chain > 0 && strcmp(ch.verbs, ch.inst) != 0);
     /* an element binder by value that is an instance copies it (spec §4.7) */
     if (!pointer && b1.end > b1.first + 1) {
         KLexer lexer;

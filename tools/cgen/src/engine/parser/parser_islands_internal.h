@@ -188,6 +188,10 @@ void isl_put_glued(Text *t, const KAst *a, size_t first, size_t end);
 void isl_put_source(Text *t, const char *p, const char *end);
 keel_slice_char isl_keep(Ctx *c, const Text *t);
 bool isl_emit(Ctx *c, KIslandKind kind, size_t anchor, const Text *t);
+/* a `foreach` or `walk` island, with what it goes over (KTraversal): the type as written, its C
+   symbol, and the prefix of its verbs, empty for a container that is not K_TRAV_TYPED */
+bool isl_emit_traversal(Ctx *c, KIslandKind kind, size_t anchor, const Text *t, KTravContainer container,
+                        keel_slice_char type, keel_slice_char sym, keel_slice_char verbs, bool chain);
 const Local *isl_find_local(const Ctx *c, keel_slice_char name);
 bool isl_digits(keel_slice_char s, long *out);
 bool isl_decimal_of_token(const Ctx *c, KToken t, long *out);

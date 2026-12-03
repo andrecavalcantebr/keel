@@ -235,38 +235,29 @@ static bool analyze_call_over(const KAst *ast, size_t a, size_t close, Over *o) 
     return true;
 }
 
-/* where the container's type starts in an island's detail, `names : c (type)`: just after the
- * first `(`. The type may itself hold parentheses, `(bitbuffer(4) u8)`, and so the last `(`
- * is not its opening. 0 when there is none. */
-static size_t detail_type_open(const char *d, size_t len) {
-    for (size_t i = 0; i < len; i++)
-        if (d[i] == '(') return i + 1;
-    return 0;
+/* the bytes at `off` in island_text, `len` long: a string of a KTraversal */
+static const char *trav_text(const KAst *ast, size_t off) {
+    return keel_buffer_char_ptr(&ast->island_text, off);
 }
 
-/* the symbol of the container's type in a traversal detail: `<type>`, or `<typedef> → <instance>` when
- * the type is a `typedef` of an instance, which stands for that instance (spec §4.3, rule 15) */
-static bool detail_type_symbol(const KAst *ast, const char *spelled, size_t len, const char **sym, size_t *sym_len,
-                               const char **vsym, size_t *vsym_len, bool *vdirect) {
-    *vdirect = false;
-    for (size_t i = 0; i + 3 < len; i++)
-        if ((unsigned char)spelled[i] == 0xe2 && (unsigned char)spelled[i + 1] == 0x86 && (unsigned char)spelled[i + 2] == 0x92) {
-            const char *t = spelled + i + 3 + (spelled[i + 3] == ' ');
-            size_t tl = len - (size_t)(t - spelled);
-            if (!tl) return false;
-            size_t plus = 0;
-            while (plus < tl && t[plus] != '+') plus++;
-            if (plus < tl) { *vsym = t; *vsym_len = plus; *sym = t + plus + 1; *sym_len = tl - plus - 1; *vdirect = true; }
-            else { *sym = *vsym = t; *sym_len = *vsym_len = tl; }
-            return *sym_len != 0;
-        }
-    if (!k_em_type_symbol(ast, spelled, len, sym, sym_len)) return false;
-    *vsym = *sym; *vsym_len = *sym_len;
+/* whether the traversal's container type is written `name` */
+static bool trav_type_is(const KAst *ast, const KTraversal *tr, const char *name) {
+    size_t n = strlen(name);
+    return tr->container == K_TRAV_TYPED && tr->type_len == n && memcmp(trav_text(ast, tr->type), name, n) == 0;
+}
+
+/* the container type's symbol and its verbs' prefix (KTraversal): false when it has no symbol */
+static bool trav_symbols(const KAst *ast, const KTraversal *tr, const char **sym, size_t *sym_len,
+                         const char **vsym, size_t *vsym_len, bool *vdirect) {
+    if (tr->container != K_TRAV_TYPED || !tr->sym_len || !tr->verbs_len) return false;
+    *sym = trav_text(ast, tr->sym); *sym_len = tr->sym_len;
+    *vsym = trav_text(ast, tr->verbs); *vsym_len = tr->verbs_len;
+    *vdirect = tr->chain;
     return true;
 }
 
-/* `( T v , I i : c )` with the container's type in the island's detail:
- * `v, i : c (buffer i32)`; or the container is a call (analyze_call_over) */
+/* `( T v , I i : c )` over a variable whose type pass 3 resolved (KTraversal), or over an
+ * `array`; or the container is a call (analyze_call_over) */
 static bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, Over *o) {
     o->walk = word(ast, kw, "walk");
     if ((!word(ast, kw, "foreach") && !o->walk) || !word(ast, kw + 1, "(")) return false;
@@ -292,32 +283,26 @@ static bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KA
     for (size_t i = o->vtype_a; i < o->vtype_b && !o->walk; i++) if (word(ast, i, "*")) o->ptr_binder = true;
     if (!read_body(ast, close, &o->body, &o->last, &o->braced)) return false;
     if (call) return !o->walk && analyze_call_over(ast, colon + 1, close, o);
-    /* over an `array` variable the detail has no container type: `sl, i : steps` */
-    {
-        const char *dd = keel_buffer_char_ptr(&ast->island_text, is->text);
-        o->array = false;
-        if (!o->walk && is->text_len && dd[is->text_len - 1] != ')') {
-            o->array = k_em_array_dim0(ast, o->cont, &o->dim, &o->dim_len, &o->dim_binder);
-            if (o->array) { o->value_copy = false; o->by_pointer = false; return true; }
-            return false;
-        }
+    const KTraversal *tr = k_em_traversal(ast, is);
+    /* over an `array` variable, pass 3 knows no keel type: `sl, i : steps` */
+    o->array = false;
+    if (!o->walk && tr->container == K_TRAV_UNTYPED) {
+        o->array = k_em_array_dim0(ast, o->cont, &o->dim, &o->dim_len, &o->dim_binder);
+        if (o->array) { o->value_copy = false; o->by_pointer = false; return true; }
+        return false;
     }
-    /* the container's type, from the detail: `... (<type>)` */
-    const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
-    size_t len = is->text_len, open = len;
-    open = detail_type_open(d, len);
-    if (open == 0 || len < open + 2 || d[len - 1] != ')') return false;
-    if (!detail_type_symbol(ast, d + open, len - 1 - open, &o->sym, &o->sym_len, &o->vsym, &o->vsym_len, &o->vdirect)) return false;
-    /* the written modifier: the text up to its first space (`fv.vec i32` gives `fv.vec`) */
+    if (!trav_symbols(ast, tr, &o->sym, &o->sym_len, &o->vsym, &o->vsym_len, &o->vdirect)) return false;
+    /* the written modifier: the type up to its first space (`fv.vec i32` gives `fv.vec`) */
     if (o->ptr_binder) {
+        const char *type = trav_text(ast, tr->type);
         size_t nl = 0;
-        while (nl < len - 1 - open && d[open + nl] != ' ' && d[open + nl] != '(') nl++;
+        while (nl < tr->type_len && type[nl] != ' ' && type[nl] != '(') nl++;
         bool known = false;
-        o->ptr_overloaded = ptr_overloaded_of(ast, d + open, nl, &known);
+        o->ptr_overloaded = ptr_overloaded_of(ast, type, nl, &known);
         if (!known) return false;
     }
     /* a range has no storage to point to: its temporary is a copy (the golden 015) */
-    o->value_copy = (len - 1 - open == 5 && memcmp(d + open, "range", 5) == 0) || k_em_type_by_value(ast, o->sym, o->sym_len);
+    o->value_copy = trav_type_is(ast, tr, "range") || k_em_type_by_value(ast, o->sym, o->sym_len);
     /* by value or by pointer: the declaration `<type> c` or `<type> *c` in the function */
     KToken c = k_em_tok(ast, o->cont);
     bool found = false;
@@ -333,7 +318,7 @@ static bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KA
     return found && !(o->value_copy && o->by_pointer);
 }
 
-/* `( T b : r )` over a `range` variable `r` by value, the detail `b : r (range)`:
+/* `( T b : r )` over a variable `r` of type `range`:
  * the one-binder form (§5.7, rule 6). False for every other header. */
 static bool analyze_range_var(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, RangeVar *r) {
     if (!word(ast, kw, "foreach") || !word(ast, kw + 1, "(")) return false;
@@ -341,9 +326,7 @@ static bool analyze_range_var(const KAst *ast, const KIsland *is, size_t kw, con
     if (!word(ast, r->close, ")") || !word(ast, kw + 4, ":")) return false;
     if (!word_like(ast, kw + 2) || !word_like(ast, kw + 3) || !word_like(ast, kw + 5)) return false;
     r->type = kw + 2; r->binder = kw + 3; r->colon = kw + 4; r->cont = kw + 5;
-    const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
-    size_t len = is->text_len;
-    if (len < 7 || memcmp(d + len - 7, "(range)", 7) != 0) return false;
+    if (!trav_type_is(ast, k_em_traversal(ast, is), "range")) return false;
     /* the range by value (`range r`) or by pointer (`range *r`, its declaration): the temporaries
      * read `r` or `*r` (§5.7, rule 6); any other use of the name before the loop is refused */
     KToken c = k_em_tok(ast, r->cont);
@@ -367,7 +350,7 @@ static bool analyze_range_var(const KAst *ast, const KIsland *is, size_t kw, con
 
 /* `foreach (T b : c)` over a variable `c` of a type other than `range` that declares `first` and
  * `limit` (spec §5.1, Countable): the one-binder form (§5.7, rule 6), the bounds read by the type's
- * own verbs. The detail is `b : c (<type>)`; the type's symbol comes from its type island. False for
+ * own verbs, whose prefix pass 3 resolved (KTraversal). False for
  * every other header, and for `range`, which analyze_range_var takes. */
 typedef struct {
     size_t type, binder, colon, cont;
@@ -384,13 +367,9 @@ static bool analyze_countable_var(const KAst *ast, const KIsland *is, size_t kw,
     if (!word(ast, c->close, ")") || !word(ast, kw + 4, ":")) return false;
     if (!word_like(ast, kw + 2) || !word_like(ast, kw + 3) || !word_like(ast, kw + 5)) return false;
     c->type = kw + 2; c->binder = kw + 3; c->colon = kw + 4; c->cont = kw + 5;
-    const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
-    size_t len = is->text_len, open = len;
-    open = detail_type_open(d, len);
-    if (open == 0 || len < open + 2 || d[len - 1] != ')') return false;
-    size_t tl = len - 1 - open;
-    if (tl == 5 && memcmp(d + open, "range", 5) == 0) return false;   /* analyze_range_var's */
-    if (!detail_type_symbol(ast, d + open, tl, &c->sym, &c->sym_len, &c->vsym, &c->vsym_len, &c->vdirect)) return false;
+    const KTraversal *tr = k_em_traversal(ast, is);
+    if (trav_type_is(ast, tr, "range")) return false;   /* analyze_range_var's */
+    if (!trav_symbols(ast, tr, &c->sym, &c->sym_len, &c->vsym, &c->vsym_len, &c->vdirect)) return false;
     /* by pointer (`T *c` in the function) or by value (`T c`): the same declaration scan as analyze_over */
     KToken t = k_em_tok(ast, c->cont);
     bool found = false;
@@ -966,14 +945,13 @@ void k_em_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *e
     }
 }
 
+const KTraversal *k_em_traversal(const KAst *ast, const KIsland *is) {
+    return keel_buffer_KTraversal_ptr(&ast->traversals, is->trav);
+}
+
 bool k_em_handles_foreach(const KAst *ast, const KIsland *is) {
     if (is->kind != K_ISLAND_FOREACH && is->kind != K_ISLAND_WALK) return false;
-    /* the detail of a range is `<binder> : <A>..<B>`; over a container it has no `..` */
-    const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
-    bool dots = false;
-    for (size_t i = 0; i + 1 < is->text_len; i++)
-        if (d[i] == '.' && d[i + 1] == '.') { dots = true; break; }
-    if (!dots) {
+    if (k_em_traversal(ast, is)->container != K_TRAV_RANGE_LITERAL) {
         const KAstNode *fn = fn_of(ast, is->anchor);
         Over o;
         RangeVar rv;

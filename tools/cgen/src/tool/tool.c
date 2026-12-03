@@ -312,10 +312,12 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
     size_t text=count*CGEN_ISLAND_TEXT_PER_TOKEN+CGEN_ISLAND_TEXT_BASE;
     e->ast.islands=keel_buffer_KIsland_from(CGEN_NEW(t->arena,KIsland,count+1),count+1);
     e->ast.island_text=(keel_buffer_char){.ptr=CGEN_NEW(t->arena,char,text),.len=0,.cap=text};
+    /* a traversal takes at least six tokens, `foreach ( b : c )` */
+    e->ast.traversals=keel_buffer_KTraversal_from(CGEN_NEW(t->arena,KTraversal,count/6+1),count/6+1);
     e->ast.closure_text=(keel_buffer_char){.ptr=CGEN_NEW(t->arena,char,CGEN_CLOSURE_TEXT),.len=0,.cap=CGEN_CLOSURE_TEXT};
     e->ast.closure=keel_buffer_KClosure_from(CGEN_NEW(t->arena,KClosure,CGEN_CLOSURE_MAX),CGEN_CLOSURE_MAX);
     e->ast.unavailable=keel_buffer_KUnavailable_from(CGEN_NEW(t->arena,KUnavailable,CGEN_UNAVAILABLE_MAX),CGEN_UNAVAILABLE_MAX);
-    if(!e->ast.islands.ptr||!e->ast.island_text.ptr||!e->ast.closure_text.ptr||!e->ast.closure.ptr||!e->ast.unavailable.ptr||!k_collect_islands(&e->ast,t->diag,t->for_generation))
+    if(!e->ast.islands.ptr||!e->ast.island_text.ptr||!e->ast.traversals.ptr||!e->ast.closure_text.ptr||!e->ast.closure.ptr||!e->ast.unavailable.ptr||!k_collect_islands(&e->ast,t->diag,t->for_generation))
         return limit(t,e,own,"the arena has no room for this module's island and closure tables: import fewer modules, or raise CGEN_ARENA_CAPACITY and rebuild the cgen");
     e->module.ast=&e->ast;e->state=CGEN_DONE;*out=&e->module;
     return K_LOAD_OK;

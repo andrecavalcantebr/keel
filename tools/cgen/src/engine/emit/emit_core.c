@@ -288,16 +288,13 @@ bool k_em_overlaps(const Emit *e, const KAstNode *n, size_t a, size_t b) {
     return k_em_first_off(e, n) < b && k_em_last_end(e, n) > a;
 }
 
-/* the foreach island anchored at token kw over a container (its detail has no `..`) */
+/* the foreach island anchored at token kw over a container (not a range literal) */
 static bool container_foreach_at(const KAst *ast, size_t kw) {
     for (size_t i = 0; i < ast->islands.len; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->anchor != kw || (is->kind != K_ISLAND_FOREACH && is->kind != K_ISLAND_WALK && is->kind != K_ISLAND_PARALLEL)) continue;
         if (is->kind != K_ISLAND_FOREACH) return true;   /* `walk` and `parallel` always hold their container in a temporary */
-        const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
-        for (size_t k = 0; k + 1 < is->text_len; k++)
-            if (d[k] == '.' && d[k + 1] == '.') return false;
-        return true;
+        return k_em_traversal(ast, is)->container != K_TRAV_RANGE_LITERAL;
     }
     return false;
 }

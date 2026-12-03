@@ -279,6 +279,8 @@ void k_em_edits_struct_arrays(Emit *e, const KAstNode *n, size_t a, size_t b, Ed
 bool k_em_supported_struct_arrays(const KAst *ast, const KAstNode *n);
 
 void k_em_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+/* what the `foreach` or `walk` island `is` goes over, as pass 3 resolved it */
+const KTraversal *k_em_traversal(const KAst *ast, const KIsland *is);
 bool k_em_handles_foreach(const KAst *ast, const KIsland *is);
 
 void k_em_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);

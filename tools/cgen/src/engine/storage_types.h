@@ -1,6 +1,7 @@
 #ifndef CGEN_STORAGE_TYPES_H
 #define CGEN_STORAGE_TYPES_H
 #include "engine/lexer/lexer.h"
+#include <stdint.h>
 typedef enum {
     K_SYM_TYPE,        /* typedef, struct/union/enum nomeado, tipo de módulo */
     K_SYM_MODIFIER,    /* aridade e espécie de cada parâmetro                */
@@ -120,8 +121,27 @@ typedef enum {
     K_ISLAND_COLUMN
 } KIslandKind;
 
+/* What a `foreach` or `walk` goes over (spec §4.7), as pass 3 resolved it: the
+ * emitter reads this, and never the detail column, which is only for the dump. */
+typedef enum {
+    K_TRAV_UNTYPED,             /* a name with no keel type pass 3 knows: an `array`, or not keel's */
+    K_TRAV_RANGE_LITERAL,       /* `a..b` */
+    K_TRAV_TYPED                /* a local of a declared type */
+} KTravContainer;
+
+typedef struct KTraversal {
+    KTravContainer container;
+    /* K_TRAV_TYPED, each an offset and a length in island_text: */
+    size_t type, type_len;      /* the type as written: `buffer i32`, `range`, `fv.vec f32` */
+    size_t sym, sym_len;        /* its C symbol (the instance's, for a `typedef` of one); empty when unnamed */
+    size_t verbs, verbs_len;    /* the prefix of its verbs: the symbol, or the module the chain of
+                                   names found them in (spec §5.1, rule 3) */
+    bool chain;                 /* the verbs come from that chain, and so their prefix is a module's */
+} KTraversal;
+
 typedef struct KIsland {
     KIslandKind kind;
+    uint32_t trav;              /* K_ISLAND_FOREACH and K_ISLAND_WALK: its entry in KAst.traversals */
     size_t anchor;              /* token index of the island's anchor (§5.2) */
     size_t text, text_len;      /* detail: offset and length in island_text */
 } KIsland;

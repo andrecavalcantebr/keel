@@ -293,9 +293,7 @@ static Plan plan_of(const KAst *ast, const KAstNode *fn) {
     for (size_t i = fn->body_first; i < fn->body_end; i++) {
         if (!word(ast, i, "break") && !word(ast, i, "continue") && !word(ast, i, "goto")) continue;
         if (in_body(ast, fn, i)) continue;
-        if (word(ast, i, "break") && k_em_exit_target(ast, fn, i, true) == NO_TOKEN) { p.ok = false; return p; }
-        if (word(ast, i, "continue") && k_em_exit_target(ast, fn, i, false) == NO_TOKEN) { p.ok = false; return p; }
-        if (word(ast, i, "goto") && k_em_goto_target(ast, fn, i) == NO_TOKEN) { p.ok = false; return p; }
+        if (k_em_jump_target(ast, fn, i).kind == K_EM_JUMP_INVALID) { p.ok = false; return p; }
     }
     /* The mode is the function's own scope: its exits are the `return`s and the
      * natural end, and a jump never leaves it (backend §5.5.2, rules 1 and 6). */
@@ -750,10 +748,9 @@ void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
         if (in_body(ast, fn, r)) continue;
         size_t at = k_em_tok_off(ast, r);
         if (at < a || at >= b) continue;
-        size_t target = ret ? fn->body_first - 1
-                      : jmp ? k_em_goto_target(ast, fn, r)
-                            : k_em_exit_target(ast, fn, r, brk);
-        if (target == NO_TOKEN) continue;   /* not ours: break/continue/goto of another construction */
+        KEmJump jump = k_em_jump_target(ast, fn, r);
+        size_t target = jump.target;
+        if (jump.kind == K_EM_JUMP_INVALID || jump.kind == K_EM_JUMP_LOCAL) continue;
         if (pending_count(ast, fn, r, target) == 0) continue;   /* nothing pending: the exit stays */
         if (ret && p.mode == RET_LADDER) {
             size_t j = ladder_label(ast, fn, r);

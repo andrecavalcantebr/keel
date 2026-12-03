@@ -409,12 +409,7 @@ static bool analyze(const KAst *ast, const KIsland *is, Match *m) {
     }
     if (!word(ast, m->rp + 1, "{")) return false;
     m->open = m->rp + 1;
-    size_t depth = 0;
-    m->close = NO_TOKEN;
-    for (size_t j = m->open; j < ast->tokens.len; j++) {
-        if (word(ast, j, "{")) depth++;
-        else if (word(ast, j, "}") && --depth == 0) { m->close = j; break; }
-    }
+    m->close = k_em_block_close(ast, m->open);
     if (m->close == NO_TOKEN) return false;
     /* the whole match on one line (`match (s) { A: r = 1; B: r = 2; }`), its arms on that line too */
     m->oneline = !has_newline(ast, k_em_tok_off(ast, m->open), k_em_tok_off(ast, m->close));
@@ -440,7 +435,7 @@ static bool analyze(const KAst *ast, const KIsland *is, Match *m) {
 labels:
     /* the labels of the arms, at depth 1 of the match's braces */
     m->n = 0;
-    depth = 0;
+    size_t depth = 0;
     for (size_t j = m->open + 1; j < m->close; j++) {
         if (word(ast, j, "{") || word(ast, j, "(") || word(ast, j, "[")) depth++;
         else if (word(ast, j, "}") || word(ast, j, ")") || word(ast, j, "]")) depth--;
@@ -480,6 +475,22 @@ labels:
     for (size_t j = m->open + 1; j < m->close; j++)
         if (word(ast, j, "break") && break_owner(ast, m->open, m->close, j) == BREAK_DEEP) return false;
     return true;
+}
+
+int k_em_match_break_owner(const KAst *ast, const KAstNode *fn, size_t token, size_t *open) {
+    size_t best = 0;
+    int owner = 0;
+    for (size_t k = 0; k < ast->islands.len; k++) {
+        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
+        Match m;
+        if (is->kind != K_ISLAND_MATCH || is->anchor < fn->body_first || is->anchor >= fn->body_end ||
+            !analyze(ast, is, &m) || token <= m.open || token >= m.close || m.open < best) continue;
+        best = m.open;
+        *open = m.open;
+        int b = break_owner(ast, m.open, m.close, token);
+        owner = b == BREAK_ARM ? 1 : b == BREAK_OWN ? 2 : -1;
+    }
+    return owner;
 }
 
 bool k_em_handles_match(const KAst *ast, const KIsland *is) {
@@ -679,7 +690,8 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             if (!word(ast, j, "break")) continue;
             size_t off = k_em_tok_off(ast, j);
             if (off < a || off >= b) continue;
-            if (break_owner(ast, m.open, m.close, j) != BREAK_ARM) continue;
+            KEmJump jump = k_em_jump_target(ast, fn, j);
+            if (jump.kind != K_EM_JUMP_MATCH || jump.target != m.open) continue;
             char *w = k_em_scratch(e, 32);
             if (!w) return;
             size_t q = put(w, 0, "goto keel__m", sizeof "goto keel__m" - 1);

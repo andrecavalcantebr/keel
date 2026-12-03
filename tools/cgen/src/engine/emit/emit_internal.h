@@ -267,6 +267,22 @@ size_t k_em_block_close(const KAst *ast, size_t open);
 size_t k_em_exit_target(const KAst *ast, const KAstNode *fn, size_t p, bool want_switch);
 bool k_em_at_fn_scope(const KAst *ast, const KAstNode *fn, size_t j);
 size_t k_em_goto_target(const KAst *ast, const KAstNode *fn, size_t g);
+/* A source jump's owner. BLOCK names the opening brace of the exited scope;
+ * MATCH names the match opening brace; WORKER names the parallel worker's
+ * opening brace and carries its ordinal; LOCAL is an unbraced construct inside
+ * a match (it leaves no brace scope). Invalid jumps have target SIZE_MAX. */
+typedef enum { K_EM_JUMP_INVALID, K_EM_JUMP_BLOCK, K_EM_JUMP_MATCH, K_EM_JUMP_WORKER, K_EM_JUMP_LOCAL } KEmJumpKind;
+typedef struct {
+    KEmJumpKind kind;
+    size_t target, ordinal;       /* opening brace and label ordinal for WORKER */
+    size_t worker_name, worker_threshold;  /* parallel's control token and win target */
+} KEmJump;
+KEmJump k_em_jump_target(const KAst *ast, const KAstNode *fn, size_t token);
+/* match.c: 0 no enclosing match, 1 the arm owns this break, 2 a nested
+ * construct owns it, -1 an unsupported depth; open receives the match brace. */
+int k_em_match_break_owner(const KAst *ast, const KAstNode *fn, size_t token, size_t *open);
+/* parallel.c: resolve win/fail once and fill the same destination record. */
+bool k_em_parallel_worker_target(const KAst *ast, size_t token, KEmJump *out);
 
 /* ---- the construction files: one file each (codegen design E5) ----
  * edits_X: the edits this construction makes inside the function `fn`, in the

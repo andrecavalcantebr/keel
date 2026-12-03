@@ -166,12 +166,7 @@ static bool analyze(const KAst *ast, const KIsland *is, const KAstNode *fn, Par 
     if (!word(ast, j, ")") || !word(ast, j + 1, "{")) return false;
     p->brace = j + 1;
     if (!starts_line(ast, k_em_tok_off(ast, p->kw))) return false;
-    size_t depth = 0;
-    p->close = NO_TOKEN;
-    for (size_t i = p->brace; i < ast->tokens.len; i++) {
-        if (word(ast, i, "{")) depth++;
-        else if (word(ast, i, "}") && --depth == 0) { p->close = i; break; }
-    }
+    p->close = k_em_block_close(ast, p->brace);
     if (p->close == NO_TOKEN || !ends_line(ast, k_em_tok_end(ast, p->close))) return false;
     /* one line: the header, the body and the block's `}` on the header's line, with blanks between them;
      * otherwise the `{` ends its line and the `}` starts one */
@@ -265,6 +260,18 @@ static bool block_of(const KAst *ast, size_t tok, Par *out, size_t *ordinal) {
         n++;
     }
     return false;
+}
+
+/* A worker exit targets the end of its innermost parallel block. The same
+ * destination record used by defer and match carries the block's ordinal for
+ * the generated label; Par keeps the data needed to emit the worker body. */
+bool k_em_parallel_worker_target(const KAst *ast, size_t token, KEmJump *out) {
+    Par p;
+    size_t ordinal;
+    if (!block_of(ast, token, &p, &ordinal)) return false;
+    *out = (KEmJump){ .kind = K_EM_JUMP_WORKER, .target = p.brace, .ordinal = ordinal,
+                      .worker_name = p.name, .worker_threshold = p.target };
+    return true;
 }
 
 static size_t put(char *w, size_t q, const char *s, size_t n) {
@@ -463,9 +470,8 @@ size_t k_em_parallel_cut(const KAst *ast, size_t a, size_t b) {
 }
 
 bool k_em_handles_worker_exit(const KAst *ast, const KIsland *is) {
-    Par p;
-    size_t M;
-    return is->kind == K_ISLAND_WORKER_EXIT && word(ast, is->anchor + 1, ";") && block_of(ast, is->anchor, &p, &M);
+    return is->kind == K_ISLAND_WORKER_EXIT && word(ast, is->anchor + 1, ";") &&
+           k_em_jump_target(ast, k_em_fn_of(ast, is->anchor), is->anchor).kind == K_EM_JUMP_WORKER;
 }
 
 /* `win;` and `fail;` of a worker (rule 8), and `parallel.interrupted(NAME)` (rule 11) */
@@ -476,10 +482,9 @@ void k_em_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edi
         if (is->kind != K_ISLAND_WORKER_EXIT || is->anchor < fn->body_first || is->anchor >= fn->body_end) continue;
         size_t kw = is->anchor;
         if (!word(ast, kw + 1, ";") || k_em_tok_off(ast, kw) < a || k_em_tok_off(ast, kw) >= b) continue;
-        Par p;
-        size_t M;
-        if (!block_of(ast, kw, &p, &M)) { e->ok = false; return; }
-        KToken name = k_em_tok(ast, p.name);
+        KEmJump jump = k_em_jump_target(ast, fn, kw);
+        if (jump.kind != K_EM_JUMP_WORKER) { e->ok = false; return; }
+        KToken name = k_em_tok(ast, jump.worker_name);
         bool win = word(ast, kw, "win");
         bool brace = word(ast, kw - 1, ")") || word(ast, kw - 1, "else");
         char *w = k_em_scratch(e, 400);
@@ -490,7 +495,7 @@ void k_em_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edi
             q = LIT(w, q, "atomic_fetch_add_explicit(&");
             q = put(w, q, name.ptr, name.len);
             q = LIT(w, q, ".fails, 1, memory_order_relaxed);");
-        } else if (p.target == 0) {
+        } else if (jump.worker_threshold == 0) {
             q = LIT(w, q, "atomic_fetch_add_explicit(&");
             q = put(w, q, name.ptr, name.len);
             q = LIT(w, q, ".wins, 1, memory_order_relaxed);");
@@ -498,13 +503,13 @@ void k_em_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edi
             q = LIT(w, q, "if (atomic_fetch_add_explicit(&");
             q = put(w, q, name.ptr, name.len);
             q = LIT(w, q, ".wins, 1, memory_order_relaxed) + 1 >= ");
-            q = put_uint(w, q, p.target);
+            q = put_uint(w, q, jump.worker_threshold);
             q = LIT(w, q, ") atomic_store_explicit(&");
             q = put(w, q, name.ptr, name.len);
             q = LIT(w, q, ".flag, true, memory_order_relaxed);");
         }
         q = LIT(w, q, " goto keel__end");
-        q = put_uint(w, q, M);
+        q = put_uint(w, q, jump.ordinal);
         q = LIT(w, q, ";");
         if (brace) q = LIT(w, q, " }");
         k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, kw),

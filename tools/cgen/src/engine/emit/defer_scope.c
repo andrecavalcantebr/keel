@@ -156,3 +156,30 @@ size_t k_em_goto_target(const KAst *ast, const KAstNode *fn, size_t g) {
     }
     return o == lo ? lo : NO_TOKEN;
 }
+
+KEmJump k_em_jump_target(const KAst *ast, const KAstNode *fn, size_t token) {
+    KEmJump out = { .kind = K_EM_JUMP_INVALID, .target = NO_TOKEN };
+    if (word(ast, token, "win") || word(ast, token, "fail")) {
+        (void)k_em_parallel_worker_target(ast, token, &out);
+        return out;
+    }
+    if (!fn) return out;
+    if (word(ast, token, "return")) {
+        out.kind = K_EM_JUMP_BLOCK;
+        out.target = fn->body_first - 1;
+    } else if (word(ast, token, "goto")) {
+        out.target = k_em_goto_target(ast, fn, token);
+        if (out.target != NO_TOKEN) out.kind = K_EM_JUMP_BLOCK;
+    } else if (word(ast, token, "break")) {
+        size_t open = NO_TOKEN;
+        int owner = k_em_match_break_owner(ast, fn, token, &open);
+        if (owner == 1) return (KEmJump){ .kind = K_EM_JUMP_MATCH, .target = open };
+        out.target = k_em_exit_target(ast, fn, token, true);
+        if (out.target != NO_TOKEN) out.kind = K_EM_JUMP_BLOCK;
+        else if (owner == 2) out.kind = K_EM_JUMP_LOCAL;
+    } else if (word(ast, token, "continue")) {
+        out.target = k_em_exit_target(ast, fn, token, false);
+        if (out.target != NO_TOKEN) out.kind = K_EM_JUMP_BLOCK;
+    }
+    return out;
+}

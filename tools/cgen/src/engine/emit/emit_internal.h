@@ -220,6 +220,8 @@ bool k_em_uses_share(const Emit *e);
 
 /* supported.c: whether the slice of emit.h covers every node of the module */
 bool k_em_supported(Emit *e);
+/* The shared shape check for a declaration in the module or an instance. */
+bool k_em_supported_declaration(const Emit *e, const KAstNode *n, const KAstNode *prev);
 /* Refuse the call at token `tok`, saying what is not covered (`what` may be NULL). The first refusal
  * stays: it is the one the message names. */
 void k_em_refuse(Emit *e, size_t tok, const char *what);

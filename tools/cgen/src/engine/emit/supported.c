@@ -71,6 +71,34 @@ static bool refuse_node(Emit *e, const KAstNode *n) {
     return false;
 }
 
+/* The declaration shapes shared by ordinary modules and instances. */
+bool k_em_supported_declaration(const Emit *e, const KAstNode *n, const KAstNode *prev) {
+    const KAst *ast = e->ast;
+    switch (n->kind) {
+    case K_AST_MODULE:
+    case K_AST_PROTOCOL:
+    case K_AST_IMPORT:
+    case K_AST_OPAQUE:
+        return true;
+    case K_AST_IMPORT_C:
+        return k_em_handles_import_c(ast, n);
+    case K_AST_TYPE:
+        return k_em_handles_type(ast, n, prev);
+    case K_AST_TAGS:
+        return k_em_handles_tags(ast, n);
+    case K_AST_CONSTEXPR:
+        return k_em_handles_constexpr(ast, n);
+    case K_AST_VARIABLE:
+        return k_em_handles_variable(ast, n);
+    case K_AST_EXTERN_C:
+        return k_em_handles_extern_c(e, n);
+    case K_AST_FUNCTION:
+        return k_em_handles_function(e, n);
+    default:
+        return false;
+    }
+}
+
 /* Whether the slice of emit.h covers every node of the module. */
 bool k_em_supported(Emit *e) {
     (void)k_em_take_cap();
@@ -82,36 +110,8 @@ bool k_em_supported(Emit *e) {
         if (n->is_draft) continue;
         if (n->first >= n->end) return refuse_node(e, n);
         if (k_em_generic_out(ast, n)) continue;
-        switch (n->kind) {
-        case K_AST_MODULE:
-        case K_AST_PROTOCOL:
-        case K_AST_IMPORT:   /* emits nothing: the #include comes from the uses (backend §4.3.2, rule 4) */
-        case K_AST_OPAQUE:
-            break;
-        case K_AST_IMPORT_C:
-            if (!k_em_handles_import_c(ast, n)) return refuse_node(e, n);
-            break;
-        case K_AST_TYPE:
-            if (!k_em_handles_type(ast, n, i > 0 ? keel_buffer_KAstNode_ptr(&ast->nodes, i - 1) : NULL)) return refuse_node(e, n);
-            break;
-        case K_AST_TAGS:
-            if (!k_em_handles_tags(ast, n)) return refuse_node(e, n);
-            break;
-        case K_AST_CONSTEXPR:
-            if (!k_em_handles_constexpr(ast, n)) return refuse_node(e, n);
-            break;
-        case K_AST_VARIABLE:
-            if (!k_em_handles_variable(ast, n)) return refuse_node(e, n);
-            break;
-        case K_AST_EXTERN_C:
-            if (!k_em_handles_extern_c(e, n)) return refuse_node(e, n);
-            break;
-        case K_AST_FUNCTION:
-            if (!k_em_handles_function(e, n)) return refuse_node(e, n);
-            break;
-        default:
-            return refuse_node(e, n);
-        }
+        const KAstNode *prev = i > 0 ? keel_buffer_KAstNode_ptr(&ast->nodes, i - 1) : NULL;
+        if (!k_em_supported_declaration(e, n, prev)) return refuse_node(e, n);
     }
     return true;
 }

@@ -488,6 +488,13 @@ static bool instance_supported(const Emit *e) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         if (n->first >= n->end || !k_em_generic_out(ast, n) || k_em_other_modifier(e, n)) continue;
         if (!carried(e, n)) return false;
+        /* Both ordinary and instantiated declarations must satisfy the shape
+         * assumed by their emitter. Modifiers and checks have instance-only
+         * forms; the other kinds use the same validation as a module. */
+        if (n->kind != K_AST_MODIFIER && !is_static_assert(ast, n)) {
+            const KAstNode *prev = i > 0 ? keel_buffer_KAstNode_ptr(&ast->nodes, i - 1) : NULL;
+            if (!k_em_supported_declaration(e, n, prev)) return false;
+        }
         if (n->kind == K_AST_MODIFIER) {
             if (!same_slice(k_em_tok(ast, n->name_first), e->inst->modifier)) return false;
             modifier = true;

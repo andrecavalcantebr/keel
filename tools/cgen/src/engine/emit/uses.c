@@ -912,7 +912,8 @@ void k_em_instance_type_includes(Emit *e) {
     Includes s = { .n = 0 };
     for (size_t i = 0; i < ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        if ((n->kind != K_AST_TYPE && n->kind != K_AST_MODIFIER) || !k_em_generic_out(ast, n)) continue;
+        if ((n->kind != K_AST_TYPE && n->kind != K_AST_MODIFIER) ||
+            !k_em_generic_out(ast, n) || k_em_other_modifier(e, n)) continue;
         for (size_t j = n->first; j < n->end && e->ok; j++) {
             char path[NAME_CAP];
             size_t pl = 0;

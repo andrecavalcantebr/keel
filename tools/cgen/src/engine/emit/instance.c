@@ -199,6 +199,11 @@ size_t k_em_unit_symbol(const KAst *user, const KClosure *c, char *buf, size_t c
     return n <= cap ? n : 0;
 }
 
+keel_slice_char k_em_closure_file_symbol(const KAst *user, const KClosure *c, char *buf, size_t cap) {
+    size_t n = k_em_unit_symbol(user, c, buf, cap);
+    return n ? (keel_slice_char){ n, buf } : (keel_slice_char){ c->symbol_len, (char *)c->symbol };
+}
+
 /* token `i` of the generic source, as the instance spells it; in the fields of
  * the modifier (`fields`) a name is a member, and only a type is renamed */
 static void put_token(Emit *e, size_t i, bool fields) {
@@ -696,8 +701,8 @@ void k_em_placement_c(Emit *e) {
         if (!placed(c)) continue;
         char path[NAME_CAP];
         char unit[NAME_CAP];
-        size_t ul = k_em_unit_symbol(ast, c, unit, sizeof unit);
-        size_t pl = k_mangle_instance_path(c->module->name, ul ? (keel_slice_char){ ul, unit } : (keel_slice_char){ c->symbol_len, (char *)c->symbol }, ".h",
+        keel_slice_char file_symbol = k_em_closure_file_symbol(ast, c, unit, sizeof unit);
+        size_t pl = k_mangle_instance_path(c->module->name, file_symbol, ".h",
                                            (keel_slice_char){ sizeof path, path });
         if (pl > sizeof path) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
         raw(e, "#include \"");

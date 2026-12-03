@@ -25,8 +25,9 @@ static int instance_of(const KAst *ast, const char *sym, size_t len) {
         if (prefix_of(sym, len, k->symbol, k->symbol_len) && k->symbol_len > best_len) { best = (int)c; best_len = k->symbol_len; }
         /* the unit of a module instance (`keel_routine_ag2_Ag_seq`) */
         char unit[NAME_CAP];
-        size_t ul = k_em_unit_symbol(ast, k, unit, sizeof unit);
-        if (ul && prefix_of(sym, len, unit, ul) && ul > best_len) { best = (int)c; best_len = ul; }
+        keel_slice_char file_symbol = k_em_closure_file_symbol(ast, k, unit, sizeof unit);
+        if (file_symbol.ptr == unit && prefix_of(sym, len, unit, file_symbol.len) && file_symbol.len > best_len)
+            { best = (int)c; best_len = file_symbol.len; }
     }
     return best;
 }
@@ -74,8 +75,8 @@ size_t k_em_header_of_instance(const KAst *ast, const char *sym, size_t len, con
     const KClosure *k = keel_buffer_KClosure_ptr(&ast->closure, (size_t)c);
     if (!k->module) return 0;
     char unit[NAME_CAP];
-    size_t ul = k_em_unit_symbol(ast, k, unit, sizeof unit);
-    size_t pl = k_mangle_instance_path(k->module->name, ul ? (keel_slice_char){ ul, unit } : (keel_slice_char){ k->symbol_len, (char *)k->symbol }, ext,
+    keel_slice_char file_symbol = k_em_closure_file_symbol(ast, k, unit, sizeof unit);
+    size_t pl = k_mangle_instance_path(k->module->name, file_symbol, ext,
                                        (keel_slice_char){ cap, path });
     return pl <= cap ? pl : 0;
 }
@@ -90,8 +91,8 @@ size_t k_em_header_of_module(const KAst *ast, const KModule *owner, const char *
         const KClosure *k = keel_buffer_KClosure_ptr(&ast->closure, (size_t)c);
         if (!k->module) return 0;
         char unit[NAME_CAP];
-        size_t ul = k_em_unit_symbol(ast, k, unit, sizeof unit);
-        size_t pl = k_mangle_instance_path(k->module->name, ul ? (keel_slice_char){ ul, unit } : (keel_slice_char){ k->symbol_len, (char *)k->symbol }, ext,
+        keel_slice_char file_symbol = k_em_closure_file_symbol(ast, k, unit, sizeof unit);
+        size_t pl = k_mangle_instance_path(k->module->name, file_symbol, ext,
                                            (keel_slice_char){ cap, path });
         return pl <= cap ? pl : 0;
     }

@@ -7,6 +7,7 @@ implementação e estudos datados; uma proposta antiga não altera o contrato.
 
 | Documento | Como usar hoje |
 | --- | --- |
+| [cgen-defer-apos-baixa.md](cgen-defer-apos-baixa.md) | Estado do `defer` após `6a6a0b45` e caminho para a representação C posicionada exigida pelo backend §5.5.1. Documento de implementação, sem mudança normativa. |
 | [cgen-em-keel.md](cgen-em-keel.md) | Plano de porte ainda em uso. Leia o estado do topo e o [ROADMAP §5](../ROADMAP.md#5-o-cgen-em-keel-050-a-100); as fases e datas originais não são um relatório de execução. |
 | [cgen-tool.md](cgen-tool.md), [codegen-design.md](codegen-design.md), [parser-design.md](parser-design.md), [lexer-design.md](lexer-design.md), [diag-design.md](diag-design.md) | Desenhos que explicam decisões e invariantes do cgen em C. O inventário de arquivos, os marcos e as pendências originais são históricos; confira o código em `tools/cgen/src/` e os testes em `test/cgen/`. |
 | [libs-spec.md](libs-spec.md) | Contrato próprio das bibliotecas, separado dos quatro normativos da linguagem. Verifique o estado de cada biblioteca no repositório `keel_libs` antes de usar números e versões citados aqui. |

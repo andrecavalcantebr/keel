@@ -1,5 +1,13 @@
 # cgen em keel — plano de desenvolvimento
 
+**Estado em 2026-12-03:** a 0.5.0 está publicada; a branch `0.6.0` ainda
+trabalha na limpeza do cgen em C antes de portar módulos para keel. As fases
+e versões abaixo são o plano de 2026-11-25, não um relatório de execução.
+O [ROADMAP §5](../ROADMAP.md#5-o-cgen-em-keel-050-a-100) registra a varredura
+crítica do gerador antes do porte; o [mapa de `design/`](README.md) indica o
+código atual. A etapa de `foreach`/`walk` da reestruturação já foi concluída
+em `a6524910`.
+
 > © 2026 Faculdade de Engenharia Elétrica e de Computação, Universidade
 > Federal do Amazonas (FEEC/UFAM). Licenciado sob
 > [CC BY-SA 4.0](../LICENSE-DOCS.md) ([tradução](../LICENSE-DOCS.pt.md)) —

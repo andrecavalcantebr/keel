@@ -1,13 +1,21 @@
 # keel_libs — especificação das bibliotecas
 
+**Estado editorial em 2026-12-03:** o contrato comum das §§1–3 e os critérios
+da §6 continuam neste documento. O catálogo e os números das §§4–5, 7–9 são
+fotografias de 2026-11-20 e precisam ser conferidos com
+`../keel_libs/LIB_INDEX.md` e com o `SPEC.md` de cada biblioteca antes de
+serem usados. O repositório tem hoje as pastas `coll/`, `str/`, `matrix/` e
+`tensor/`; `maths/` deixou de ser o nome da pasta de matrizes. Esta nota não
+altera o contrato das bibliotecas.
+
 Documento **normativo para as bibliotecas** de `keel_libs`, e **não normativo
 para a keel**: ele diz o que as bibliotecas mantidas por nós prometem, e não o
 que a linguagem exige. A linguagem é a dos quatro documentos normativos
 (`keel-spec.md`, `keel-rationale.md`, `keel-c-backend.md`, `cgen-tool-spec.md`),
-e este documento não os altera. Rascunho de 2026-11-20. Sai da §1 de
+e este documento não os altera. Rascunho iniciado em 2026-11-20. Sai da §1 de
 [`possibilidades.md`](possibilidades.md), que passa a apontar para cá, e junta o
-que as duas bibliotecas de `../keel_libs` já provaram: `coll` (coleções) e
-`maths` (matrizes, e depois tensores).
+que `coll` (coleções) e as matrizes já haviam provado naquela data. O catálogo
+corrente das quatro bibliotecas fica no repositório `../keel_libs`.
 
 Os módulos de uma biblioteca são módulos comuns (`module`/`modifier` com `dim`,
 `type` e `tags`, spec §4.3), e o que falta à linguagem para eles volta ao
@@ -24,7 +32,7 @@ repositório da keel como relatório de bug
    | Camada | Onde mora | Quem manda |
    | --- | --- | --- |
    | **Base** (a biblioteca padrão) | `base/` deste repositório | a spec e o backend |
-   | **Bibliotecas mantidas** | pastas de `keel_libs` (`coll`, `maths`, ...) | este documento e o `SPEC.md` de cada pasta |
+   | **Bibliotecas mantidas** | pastas de `keel_libs` (`coll`, `str`, `matrix`, `tensor`, ...) | este documento e o `SPEC.md` de cada pasta |
    | **Bibliotecas de terceiros** | repositório de cada autor | o autor; o índice e a conformidade estão na §2 |
    | **Candidatos** | só neste documento (§7) | nada: viram módulo quando um caso real o pedir |
 
@@ -44,21 +52,21 @@ repositório da keel como relatório de bug
 
 ## 2. Nomes e distribuição
 
-As bibliotecas se chamam `coll` e `maths`, sem prefixo `keel`: os módulos `keel`
+As bibliotecas usam nomes próprios, sem prefixo `keel`: os módulos `keel`
 e `keel.<nome>` são a base (ferramenta §8), donos dos nomes `keel_`/`KEEL_`
 (spec §4.2, `reserved-name`), e as bibliotecas não os ocupam.
 
 | Família | Projeto | Módulos hoje |
 | --- | --- | --- |
-| `coll` | `keel_libs/coll` | `coll.stack`, `coll.queue`, `coll.set`, `coll.pairs`, `coll.pair`, `coll.map`, `coll.list`, `coll.bstree`, `coll.btree`; vistas `coll.segments`, `coll.chain`, `coll.treeview`, `coll.readspan` |
-| `maths` | `keel_libs/maths` | `maths.matrix`, `maths.mview`, `maths.mpart`, `maths.storage`, `maths.layout`; de apoio: `scalar`, `floating`, `lu`, `direct`, `blocked`, `typed_matmul`, `matmul_policy`, `row_output` |
+| `coll` | `keel_libs/coll` | `coll.stack`, `coll.queue`, `coll.set`, `coll.pairs`, `coll.pair`, `coll.map`, `coll.list`, `coll.bstree`; vistas `coll.segments`, `coll.chain`, `coll.treeview` |
+| `str` | `keel_libs/str` | `strbuf`, `strview` |
+| `matrix` | `keel_libs/matrix` | `matrix`, `mview`, `matrix.mpart`, `matrix.storage`, `matrix.span`, `matrix.linalg`, `matrix.kernel`, `matrix.product` |
+| `tensor` | `keel_libs/tensor` | `tensor`, `tview`, `tensor.grid` |
 
 - Imports qualificados. Cada módulo de coleção exporta um tipo `cursor`, então
   `types` em vários deles colide.
-- Os módulos de apoio de `maths` são `pub` só porque a keel não tem
-  visibilidade entre módulos além de `pub`/`priv`; **não são API**.
-- Todos os verbos genéricos são `inline`: nenhum módulo da biblioteca pede
-  `instance`.
+- A superfície pública e as dependências de cada família são descritas no
+  `SPEC.md` da pasta correspondente em `keel_libs`.
 
 **Distribuição.** Independente não quer dizer que a equipe não a construa e a
 disponibilize: as bibliotecas mantidas são versionadas à parte do cgen e

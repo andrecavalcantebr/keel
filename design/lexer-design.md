@@ -1,5 +1,11 @@
 # keel — desenho do lexer
 
+**Estado em 2026-12-03:** desenho da implementação inicial. O lexer atual está
+repartido por reconhecedor em `tools/cgen/src/engine/lexer/`; use
+`test/cgen/lex_dump.sh` e os testes de unidade para conferir seu comportamento.
+O contrato léxico continua em `keel-spec.md` §2. Veja o
+[mapa de `design/`](README.md) para o lugar deste texto no projeto.
+
 > Documento de implementação. O contrato é
 > [keel-spec.md, §2](../keel-spec.md#2-léxico-vocabulário-e-gramática).
 

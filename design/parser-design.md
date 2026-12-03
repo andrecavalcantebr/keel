@@ -1,5 +1,11 @@
 # parser — desenho do reconhecimento e da tabela de símbolos
 
+**Estado em 2026-12-03:** o parser já produz as declarações, ilhas, diagnósticos
+e o fecho de instâncias usados pelo cgen. Os estados de 2026-09/10, a
+dependência “a decidir” na §3.2 e os marcos M2/M3 da §10 são registros da
+implementação inicial. A divisão atual está em `tools/cgen/src/engine/parser/`;
+o [mapa de `design/`](README.md) aponta para os testes e demais camadas.
+
 > © 2026 Faculdade de Engenharia Elétrica e de Computação, Universidade
 > Federal do Amazonas (FEEC/UFAM). Licenciado sob
 > [CC BY-SA 4.0](../LICENSE-DOCS.md) ([tradução](../LICENSE-DOCS.pt.md)) —
@@ -292,13 +298,14 @@ carga, antes do parse.
 [`cgen-tool.md`](cgen-tool.md) §9 ("uma construção por vez, na ordem dos casos
 golden") — esta tabela só nomeia essa ordem por espécie de ilha.
 
-**Dependência a decidir com André:** a etapa 3 (`inst`) já precisa do
+**Dependência histórica, resolvida na implementação:** a etapa 3 (`inst`) já precisa do
 **símbolo C** de cada instância (`inst <modificador> <argumentos> <símbolo>
 <pos>`), que é produzido pela função de nomeação canônica que
 [`codegen-design.md`](codegen-design.md) §2 atribui a `mangle.c`. Isso empurra
 `mangle.c` — só a função de nomeação, não `writer.c` — para antes do fim do
-M2, e não a partir do M3 como a tabela de marcos sugere hoje (§10, pendência
-nova).
+M2, e não a partir do M3 como a tabela original de marcos sugeria (§10).
+O parser atual usa `engine/names.c` para a nomeação, e as ilhas de travessia
+guardam em `KAst.traversals` o tipo e os símbolos resolvidos para o emissor.
 
 ### 3.3 Recuperação de erro
 
@@ -500,7 +507,7 @@ Três famílias, na ordem em que valem a pena:
 | | Onde | Divergência |
 | --- | --- | --- |
 | Q2 | spec §4.4 × este documento | a ordem de resolução tem três passos e o `verb-not-in-instance` entrou como caso do passo 3; se um dia houver um quarto receptor de verbo, a ordem precisa ser reenunciada em vez de emendada |
-| Q3 | §3.2 × `cgen-tool.md` §9 | a etapa `inst` do despejo já precisa do símbolo produzido por `mangle.c` (codegen §2), o que antecipa essa função — só a nomeação, não `writer.c` — para dentro do M2; a tabela de marcos do §9 ainda lista `mangle.c` a partir do M3 |
+| Q3 | §3.2 × `cgen-tool.md` §9 | **Resolvida na implementação:** a nomeação necessária ao despejo vive em `engine/names.c`; o marco M2/M3 abaixo do plano original fica como histórico |
 
 Resolvida em 2026-09-22: Q1. A spec §2.3 agora diz o que fazer no EOF sem
 delimitador aberto: `unexpected-eof`, distinto de `unmatched-delimiter`

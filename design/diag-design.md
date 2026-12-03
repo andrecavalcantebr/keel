@@ -1,5 +1,12 @@
 # diag — desenho do diagnóstico
 
+**Estado em 2026-12-03:** a implementação existe em
+`tools/cgen/src/engine/diag.c` e `tools/cgen/src/tool/report.c`; o catálogo
+gerado está em `engine/diag_catalog.def` e `engine/diag_messages.def`. A §1
+descreve a motivação histórica para criar as mensagens e os testes, que já
+existem. Os números de diagnósticos e os caminhos de casos citados abaixo são
+fotografias da época; confira `test/cgen/diag.sh` e o catálogo corrente.
+
 > © 2026 Faculdade de Engenharia Elétrica e de Computação, Universidade
 > Federal do Amazonas (FEEC/UFAM). Licenciado sob
 > [CC BY-SA 4.0](../LICENSE-DOCS.md) ([tradução](../LICENSE-DOCS.pt.md)) —
@@ -18,7 +25,7 @@ Onde **decide** algo que os normativos deixam aberto, a decisão vem marcada
 
 ---
 
-## 1. O que falta hoje, e por que ele vem antes dos testes
+## 1. Por que o catálogo de mensagens veio antes dos testes
 
 O catálogo da spec §6.2 tem 157 identificadores (139 `error`, 7 `warning`, 2 `info`, 9 `debug`), e para cada um dá a condição, a
 severidade, o responsável e a seção. **Não dá o texto da mensagem.** As mensagens

@@ -134,7 +134,7 @@ Um conjunto `tags` direto dispensa `tag` (§4.9)." por:
 
 ### §5.1, Referências
 
-> Referências: [Rationale: conformidade nominal no módulo](keel-rationale.md#conformidade-nominal-no-módulo).
+> Referências históricas: [Rationale](../keel-rationale.md) (a conformidade nominal desta proposta foi revertida).
 
 ### §4.14, Regra 4
 

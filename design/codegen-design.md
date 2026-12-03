@@ -1,5 +1,13 @@
 # codegen — desenho da emissão
 
+**Estado em 2026-12-03:** o emissor está implementado em
+`tools/cgen/src/engine/emit/`. A árvore planejada na §2 e a ordem de
+implementação da §10 são históricas; os arquivos reais estão no
+[mapa de `design/`](README.md) e no diretório do código. Em `0.6.0`, a
+reestruturação passou a resolução de `foreach`/`walk` do parser ao emissor por
+`KTraversal` (`a6524910`). O backend, o golden e os testes prevalecem sobre
+exemplos ou caminhos antigos deste desenho.
+
 > © 2026 Faculdade de Engenharia Elétrica e de Computação, Universidade
 > Federal do Amazonas (FEEC/UFAM). Licenciado sob
 > [CC BY-SA 4.0](../LICENSE-DOCS.md) ([tradução](../LICENSE-DOCS.pt.md)) —
@@ -98,7 +106,7 @@ chama construção, com uma exceção inevitável — `defer.c` roda **depois** 
 todas, sobre o corpo já emitido, porque precisa dos pontos de saída que as
 outras criaram (backend §5.5.1, "`defer` é a última passagem de fluxo").
 
-**Estado em 2026-11-02: o corte vale, e os nomes divergiram.** O que existe em
+**Fotografia de 2026-11-02:** o corte vale, e os nomes divergiram. O que existia em
 `engine/emit/` e a que item da tabela corresponde:
 
 | Arquivo | O que a tabela previa |
@@ -108,17 +116,24 @@ outras criaram (backend §5.5.1, "`defer` é a última passagem de fluxo").
 | `files.c` | a montagem dos arquivos: `type_h_body`, `h_body`, `emit_header`, `emit_entry`, `emit_c`, `k_emit_file` e a emissão do `.h`/`.c` de instância |
 | `decls.c` | as declarações de nível de arquivo: visibilidade, `typedef`, `tags`, `extern` de variável, protótipo, `import_c`, `constexpr` de módulo sob C11 e o `extern_c` |
 | `generic.c` | a partição de módulo genérico (backend §4.4.1): o que é do módulo e o que é da instância |
-| `supported.c` | `supported()` e `islands_supported()`: o que o emissor cobre e o que recusa (o redesenho, cada construção declarar a sua aceitação, está por fazer) |
+| `supported.c` | `k_em_supported()` e a verificação de ilhas: cada construção expõe hoje seu `k_em_handles_*`, chamado pelo despachante de suporte |
 | `emit_core.c`, `writer.c`, `mangle.c` | a mecânica comum, o `KWriter`, o mangling; as camadas do `layer.c` ficaram em `files.c` |
 | `uses.c`, `roles.c` | `decl.c`: substituição local de nome, os usos de outro módulo, os papéis |
 | `instance.c` | o fecho e a emissão de instância, e também o `container.c` |
 | `array.c`, `index.c`, `subscript.c` | `index.c`: o `array`, o índice verificado, o açúcar |
 | `defer.c`, `match.c`, `parallel.c`, `extent.c` | os mesmos |
+| `defer_scope.c` | análise compartilhada dos escopos do `defer`, separada depois deste inventário |
 | `foreach.c` | `loop.c`, e também o `walk` |
 | `else.c`, `rangelit.c` | `result.c` |
 | `constexpr_block.c` | o `constexpr` de bloco sob C11 (backend §9.2), que a tabela não previa |
 | `routine.c` | o `.state = {0}` do inicializador (backend §5.10 r2): a §5.10 ganhou arquivo, ao contrário da observação acima |
 | `core.c` | os verbos do núcleo (`keel.length`, backend §5.3 r7) |
+| `use_paths.c` | caminhos de nomes usados pelo emissor, separados de `uses.c` depois deste inventário |
+
+Em 2026-12-03, `foreach.c` lê `KTraversal` de `KAst.traversals`, preenchido
+na passagem das ilhas. O texto de detalhe da ilha continua servindo ao dump;
+ele não é mais reanalisado para descobrir o tipo e o prefixo dos verbos da
+travessia. Esta mudança preserva o texto emitido nos dois perfis.
 
 Sem arquivo próprio: o `check.c` (as verificações de `debug` saem onde a
 construção as pede), o `binder.c` (o binder de dimensão é do `array.c` e do
@@ -523,11 +538,17 @@ do corpo, e descobrir tarde que o escritor de linhas não a suporta custa caro.
 
 ## 12. Testes
 
+**Estado atual:** `test/cgen/gen_golden.sh` compara a saída do cgen com os
+esperados C11/C23 escritos à mão; `golden/run.sh` compila e executa os casos.
+`test/run.sh` reúne os dois oráculos e a documentação. A lista abaixo registra
+o que faltava durante a implementação inicial, não uma fila de testes aberta.
+
 O golden já é a suíte deste documento, e o runner já verifica o que dá para
 verificar sem compilador: o corte em duas camadas (I1), a ordem das seções do
 `.h` (I2), a existência do `.c` por módulo compilado e sua ausência em genérico.
 
-O que falta acrescentar quando o emissor existir:
+O que se previa acrescentar quando o emissor ainda não existia (os itens 1 e
+3 já são cobertos pelos testes atuais):
 
 1. **Comparação byte a byte** do gerado contra `expected/` — hoje o runner
    compila o `expected/`, não o compara com nada, porque não há o que comparar.

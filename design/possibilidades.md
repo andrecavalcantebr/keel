@@ -1,10 +1,17 @@
 # keel — Possibilidades
 
+**Leitura em 2026-12-03:** este caderno mistura propostas antigas, decisões
+adotadas e alternativas recusadas. Algumas seções têm notas de atualização,
+outras conservam a redação de quando eram hipóteses. Confira cada ideia nos
+normativos, no `CHANGELOG.md` e no [mapa de `design/`](README.md) antes de
+tratá-la como pendência atual.
+
 Documento **não normativo**. Registra ideias para versões futuras, e as
 recusadas com o motivo, para que nenhuma se perca e nenhuma seja rediscutida
 do zero. Nada aqui é promessa: uma entrada só vira contrato pelo caminho de
 sempre — discussão, texto proposto, aceite — e então passa para a spec, o
-rationale ou o backend, e sai daqui.
+rationale ou o backend. Se a entrada continuar aqui, recebe uma nota de estado
+e fica apenas como histórico da proposta.
 
 ## Horizontes
 
@@ -19,11 +26,11 @@ rationale ou o backend, e sai daqui.
 ## 1. Bibliotecas (v1)
 
 A biblioteca padrão passou a ter documento próprio:
-[`libs-spec.md`](libs-spec.md), com o contrato comum, o catálogo de
-`keel.coll` e `keel.maths` e os candidatos que ainda não têm módulo (`buffer(N)`/
-`slice(N)`, `string`/`strview`, `grid`, `slice.from`, cooperativo). Os
-pontos em aberto de cada candidato foram para lá. `pair`/`pairs`, `stack`,
-`queue`/`ring` e `bitbuffer`/`bitslice` já são módulos (`keel_coll` e base).
+[`libs-spec.md`](libs-spec.md), com o contrato comum e um catálogo que começou
+com `coll` e matrizes. O catálogo atual é `../keel_libs/LIB_INDEX.md`: hoje há
+pastas `coll`, `str`, `matrix` e `tensor`, com módulos e versões próprios. As
+seções de candidatos em `libs-spec.md` conservam propostas históricas;
+`bitbuffer`/`bitslice` pertencem à base.
 
 ---
 

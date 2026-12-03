@@ -1,5 +1,11 @@
 # Análise de Qualidade de Código do Compilador — 2ª rodada
 
+**Arquivo histórico (2026-11-12).** A matriz, as prioridades e os resultados
+de teste abaixo pertencem à segunda rodada. A terceira está em
+[`achados/analise-qualidade-codigo-compilador-03.md`](../achados/analise-qualidade-codigo-compilador-03.md);
+para saber se um ponto persiste, confira o código atual. Este texto não é uma
+fila aberta.
+
 > **Data:** 12 de novembro de 2026
 > **Objeto:** `cgen` — o transpilador keel→C em `tools/cgen/src/` (~23.000 linhas de C, divididas entre `tool/` e `engine/`), mais os contêineres gerados em `tools/cgen/gen/keel/` que o sustentam.
 > **Escopo:** o compilador em si — não a linguagem, não o C que ele gera, não a base.

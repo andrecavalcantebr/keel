@@ -1,5 +1,10 @@
 # Auditoria e Análise da Qualidade de Código do Compilador (`cgen`)
 
+**Arquivo histórico (2026-11-11).** Os achados e números abaixo descrevem a
+revisão naquela data; várias correções chegaram às releases seguintes. Para
+trabalho novo, confirme cada achado no código e nos testes atuais e consulte
+[`achados/`](../achados/README.md). Este texto não é uma fila aberta.
+
 > **Data da Análise:** 11 de Novembro de 2026  
 > **Objeto de Análise:** Código-fonte em C da implementação do compilador (`tools/cgen/src/`)  
 > **Escopo:** Exclusivamente a arquitetura, qualidade de código, segurança e robustez do **compilador em si** (não avalia as propriedades do código C gerado pelo compilador nem a linguagem Keel).  

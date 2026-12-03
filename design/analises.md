@@ -1,5 +1,9 @@
 # keel — Análises
 
+**Arquivo histórico.** Reúne análises datadas de posicionamento e linguagem;
+não descreve o estado da implementação. Para decisões adotadas, consulte os
+normativos, o `CHANGELOG.md` e o [mapa de `design/`](README.md).
+
 Documento **não normativo**. Registra análises críticas do projeto, datadas,
 para que se possa comparar o que se pensava com o que aconteceu. Nada aqui é
 decisão: uma recomendação só vira contrato pelo caminho de sempre — discussão,

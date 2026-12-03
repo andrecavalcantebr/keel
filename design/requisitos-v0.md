@@ -1,5 +1,11 @@
 # Requisitos de arquitetura da implementação v0
 
+**Arquivo histórico.** Esta lista foi escrita antes da implementação completa
+do cgen em C. A frase sobre recusar construções v1 com `not-in-v0` e as
+passagens propostas abaixo não descrevem o código publicado na 0.5.0. Os
+contratos atuais estão nos quatro normativos; a estrutura real está em
+`tools/cgen/src/` e no [mapa de `design/`](README.md).
+
 Requisitos para que as construções v1 da spec não exijam reescrita:
 
 1. **Origem por token.** Cada token guarda arquivo e linha de origem, e

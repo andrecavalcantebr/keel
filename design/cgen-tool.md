@@ -1,5 +1,12 @@
 # cgen — desenho da implementação
 
+**Estado em 2026-12-03:** o `cgen` em C está completo e publicado na 0.5.0;
+o trabalho atual na `0.6.0` reorganiza sua implementação antes do porte para
+keel. O inventário de arquivos, os marcos M0–M6 e os exemplos de progresso
+abaixo registram a construção original, não tarefas ainda abertas. Para achar
+uma responsabilidade no código atual, use o [mapa de `design/`](README.md) e
+`tools/cgen/src/`; para contrato e estado futuro, use os normativos e o ROADMAP.
+
 > © 2026 Faculdade de Engenharia Elétrica e de Computação, Universidade
 > Federal do Amazonas (FEEC/UFAM). Licenciado sob
 > [CC BY-SA 4.0](../LICENSE-DOCS.md) ([tradução](../LICENSE-DOCS.pt.md)) —
@@ -866,6 +873,11 @@ No último caso, `gen/` não é criado.
 ---
 
 ## 9. Plano de implementação
+
+**Histórico:** todos os marcos de construção inicial foram cumpridos. A tabela
+abaixo preserva os critérios originais; as linhas datadas de 2026-10/11 não
+descrevem o estado presente. A suíte atual é `test/run.sh`; o golden tem 100
+casos, 200 execuções nos dois perfis, e o `gen_golden` confere 110 unidades.
 
 Cada marco termina com o seu teste passando e o anterior intacto.
 

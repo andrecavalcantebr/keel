@@ -697,7 +697,8 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             size_t q = put(w, 0, "goto keel__m", sizeof "goto keel__m" - 1);
             q = put(w, q, id, idn);
             q = put(w, q, "_end", sizeof "_end" - 1);
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = off, .skip = 5, .text = w, .text_len = q });
+            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = off, .skip = 5, .text = w, .text_len = q,
+                .flow_exit = true, .flow_target = jump.target });
         }
 
         /* the closing `}`: the last arm's, and the end label */

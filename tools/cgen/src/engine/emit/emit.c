@@ -20,11 +20,13 @@
  * only clips what it finds to [a, b), so what it finds in a part it also finds in the whole;
  * a build with -DCGEN_CHECK_IDLE refuses where that fails, and the suite is run with it. */
 typedef void (*Analyzer)(Emit *, const KAstNode *, size_t, size_t, Edit *, size_t *);
+/* Lower the other constructions first. Defer consumes the C exits attached to
+ * their edits, so it must run after the edits for match and parallel exist. */
 static const Analyzer fn_analyzers[] = {
     k_em_edits_roles, k_em_edits_range_check, k_em_edits_array, k_em_edits_foreach,
-    k_em_edits_constblock, k_em_edits_defer, k_em_edits_index, k_em_edits_else, k_em_edits_match,
+    k_em_edits_constblock, k_em_edits_index, k_em_edits_else, k_em_edits_match,
     k_em_edits_parallel, k_em_edits_worker_exit, k_em_edits_subscript, k_em_edits_rangelit,
-    k_em_edits_routine, k_em_edits_column, k_em_edits_core,
+    k_em_edits_routine, k_em_edits_column, k_em_edits_core, k_em_edits_defer,
 };
 enum { N_ANALYZERS = sizeof fn_analyzers / sizeof fn_analyzers[0] };
 

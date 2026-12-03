@@ -470,8 +470,9 @@ size_t k_em_parallel_cut(const KAst *ast, size_t a, size_t b) {
 }
 
 bool k_em_handles_worker_exit(const KAst *ast, const KIsland *is) {
+    KEmJump jump;
     return is->kind == K_ISLAND_WORKER_EXIT && word(ast, is->anchor + 1, ";") &&
-           k_em_jump_target(ast, k_em_fn_of(ast, is->anchor), is->anchor).kind == K_EM_JUMP_WORKER;
+           k_em_parallel_worker_target(ast, is->anchor, &jump);
 }
 
 /* `win;` and `fail;` of a worker (rule 8), and `parallel.interrupted(NAME)` (rule 11) */
@@ -482,8 +483,8 @@ void k_em_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edi
         if (is->kind != K_ISLAND_WORKER_EXIT || is->anchor < fn->body_first || is->anchor >= fn->body_end) continue;
         size_t kw = is->anchor;
         if (!word(ast, kw + 1, ";") || k_em_tok_off(ast, kw) < a || k_em_tok_off(ast, kw) >= b) continue;
-        KEmJump jump = k_em_jump_target(ast, fn, kw);
-        if (jump.kind != K_EM_JUMP_WORKER) { e->ok = false; return; }
+        KEmJump jump;
+        if (!k_em_parallel_worker_target(ast, kw, &jump)) { e->ok = false; return; }
         KToken name = k_em_tok(ast, jump.worker_name);
         bool win = word(ast, kw, "win");
         bool brace = word(ast, kw - 1, ")") || word(ast, kw - 1, "else");
@@ -513,7 +514,8 @@ void k_em_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edi
         q = LIT(w, q, ";");
         if (brace) q = LIT(w, q, " }");
         k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, kw),
-            .skip = k_em_tok_end(ast, kw + 1) - k_em_tok_off(ast, kw), .text = w, .text_len = q });
+            .skip = k_em_tok_end(ast, kw + 1) - k_em_tok_off(ast, kw), .text = w, .text_len = q,
+            .flow_exit = true, .flow_target = jump.target });
     }
 }
 

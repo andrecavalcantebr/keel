@@ -46,6 +46,8 @@ typedef struct {
     const char *text;           /* TEXT: a string literal */
     size_t text_len;
     size_t tok_a, tok_b;        /* TOKS */
+    bool flow_exit;             /* lowered C goto supplied by a construction */
+    size_t flow_target;         /* source block exited by that jump */
 } Edit;
 
 typedef struct {
@@ -278,6 +280,12 @@ typedef struct {
     size_t worker_name, worker_threshold;  /* parallel's control token and win target */
 } KEmJump;
 KEmJump k_em_jump_target(const KAst *ast, const KAstNode *fn, size_t token);
+typedef enum { K_EM_EXIT_NONE, K_EM_EXIT_RETURN, K_EM_EXIT_BREAK,
+               K_EM_EXIT_CONTINUE, K_EM_EXIT_GOTO } KEmExitKind;
+typedef struct { KEmExitKind kind; KEmJump jump; } KEmExit;
+/* The C exit after other constructions have added their lowering edits. */
+KEmExit k_em_lowered_exit(const KAst *ast, const KAstNode *fn,
+                          const Edit *ed, size_t count, size_t token);
 /* match.c: 0 no enclosing match, 1 the arm owns this break, 2 a nested
  * construct owns it, -1 an unsupported depth; open receives the match brace. */
 int k_em_match_break_owner(const KAst *ast, const KAstNode *fn, size_t token, size_t *open);

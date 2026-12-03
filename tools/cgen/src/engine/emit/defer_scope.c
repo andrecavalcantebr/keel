@@ -159,10 +159,6 @@ size_t k_em_goto_target(const KAst *ast, const KAstNode *fn, size_t g) {
 
 KEmJump k_em_jump_target(const KAst *ast, const KAstNode *fn, size_t token) {
     KEmJump out = { .kind = K_EM_JUMP_INVALID, .target = NO_TOKEN };
-    if (word(ast, token, "win") || word(ast, token, "fail")) {
-        (void)k_em_parallel_worker_target(ast, token, &out);
-        return out;
-    }
     if (!fn) return out;
     if (word(ast, token, "return")) {
         out.kind = K_EM_JUMP_BLOCK;
@@ -182,4 +178,21 @@ KEmJump k_em_jump_target(const KAst *ast, const KAstNode *fn, size_t token) {
         if (out.target != NO_TOKEN) out.kind = K_EM_JUMP_BLOCK;
     }
     return out;
+}
+
+KEmExit k_em_lowered_exit(const KAst *ast, const KAstNode *fn,
+                          const Edit *ed, size_t count, size_t token) {
+    size_t at = k_em_tok_off(ast, token);
+    for (size_t i = 0; i < count; i++) {
+        if (ed[i].flow_exit && ed[i].at == at)
+            return (KEmExit){ K_EM_EXIT_GOTO,
+                { .kind = K_EM_JUMP_BLOCK, .target = ed[i].flow_target } };
+    }
+    KEmExitKind kind = K_EM_EXIT_NONE;
+    if (word(ast, token, "return")) kind = K_EM_EXIT_RETURN;
+    else if (word(ast, token, "break")) kind = K_EM_EXIT_BREAK;
+    else if (word(ast, token, "continue")) kind = K_EM_EXIT_CONTINUE;
+    else if (word(ast, token, "goto")) kind = K_EM_EXIT_GOTO;
+    if (kind == K_EM_EXIT_NONE) return (KEmExit){0};
+    return (KEmExit){ kind, k_em_jump_target(ast, fn, token) };
 }

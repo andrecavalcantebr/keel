@@ -12,10 +12,20 @@ import keel.tagged as tagged types;
 import keel.buffer as buffer types;
 import keel.slice as slice;
 import keel.parallel as parallel;
+import keel.outcome as outcome types;
 
 pub tags Cycle [A, B];
 priv int cleanup_count = 0;
 pub int cleanups(void) { return cleanup_count; }
+
+pub int else_cleanup(int n) {
+    defer cleanup_count++;
+    outcome i32 v = {0};
+    if (n < 0) outcome.fail(v, 7);
+    else outcome.win(v, n);
+    outcome i32 result = v else return -1;
+    return outcome.value(result);
+}
 
 pub int jump_mix(int n) {
     tagged Cycle void s = {0};
@@ -53,6 +63,16 @@ pub bool worker_cleanup(buffer i32 *xs) {
     }
     return parallel.ok(v);
 }
+
+pub bool worker_fail_cleanup(buffer i32 *xs) {
+    parallel v ANY (size_t w : 0..1; slice.slice i32 part : xs) {
+        defer cleanup_count++;
+        foreach (i32 x, size_t i : part) {
+            if (x == -7) fail;
+        }
+    }
+    return parallel.ok(v);
+}
 KEEL
 cat > "$tmp/proof.c" <<'C'
 #include "keel.type.h"
@@ -70,6 +90,12 @@ int main(void) {
     if (!app_jumps_worker_exit(&xs)) return 5;
     if (!app_jumps_worker_cleanup(&xs)) return 6;
     if (app_jumps_cleanups() != 2) return 7;
+    if (app_jumps_worker_fail_cleanup(&xs)) return 8;
+    if (app_jumps_cleanups() != 3) return 9;
+    if (app_jumps_else_cleanup(-1) != -1) return 10;
+    if (app_jumps_cleanups() != 4) return 11;
+    if (app_jumps_else_cleanup(5) != 5) return 12;
+    if (app_jumps_cleanups() != 5) return 13;
     return 0;
 }
 C

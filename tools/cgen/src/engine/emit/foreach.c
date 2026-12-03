@@ -890,7 +890,10 @@ void k_em_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *e
         Countable cv;
         if (is && analyze_countable_var(ast, is, kw, fn, &cv)) { edits_countable_var(e, fn, kw, &cv, a, b, ed, cnt); continue; }
         Foreach f;
-        if (!is || !k_em_handles_foreach(ast, is) || !analyze(ast, kw, &f)) continue;
+        /* Support has validated the island; this plan is the single analysis
+         * needed here, rather than calling handles_foreach to build and drop it. */
+        if (!is || (is->kind != K_ISLAND_FOREACH && is->kind != K_ISLAND_WALK) ||
+            k_em_traversal(ast, is)->container != K_TRAV_RANGE_LITERAL || !analyze(ast, kw, &f)) continue;
         /* the binder's name is written again in the C text; a binder that is also
          * a module name would be renamed in the copied tokens only, so refuse it */
         if (k_em_declared_at(e, f.binder)) { e->ok = false; return; }

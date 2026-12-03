@@ -81,3 +81,10 @@ os recortes foram integrados no mesmo binário, essa diferença mede o conjunto,
 não atribui o ganho a uma função isolada. `k_em_generic_out` ainda tem custo
 alto; a nova busca de nome simples em `names.c` preserva o mesmo laço de
 resolução e evita reler o token com o lexer em `k_em_over_protocol`.
+
+Na conferência posterior, um worker com `defer` mostrou que `win` e `fail`
+saltavam sem executar o cleanup, embora a linguagem §4.8, regra 15, o exija.
+O oráculo manual passou a medir esse caso com um único worker e um contador:
+falhou antes da correção e passou em C11 e C23 depois de `defer.c` incluir
+essas duas saídas na varredura pelo `KEmJump`. Os números Callgrind acima são
+anteriores a essa correção pequena; ela não recebeu medição separada.

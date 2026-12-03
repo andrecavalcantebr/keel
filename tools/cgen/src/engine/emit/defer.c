@@ -736,15 +736,16 @@ void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
         edit_registration(e, fn, kw, &d, temp, a, b, ed, cnt);
     }
 
-    /* The exits that run cleanups: a `return`, and a jump that leaves a scope —
-     * `break`, `continue` (D3) and `goto` (§5.5, rule 1). The function's own
+    /* The exits that run cleanups: a `return`, a worker's `win`/`fail`, and a
+     * jump that leaves a scope — `break`, `continue` (D3) and `goto` (§5.5, rule 1). The function's own
      * scope may have a ladder; an inner block is always inline (§5.5.2, r6), so
      * a `return` of a ladder function with an inner defer pending runs that one
      * inline and then jumps to the ladder. */
     for (size_t r = fn->body_first; p.any && r < fn->body_end && e->ok; r++) {
         bool ret = word(ast, r, "return"), brk = word(ast, r, "break");
         bool cnt_ = word(ast, r, "continue"), jmp = word(ast, r, "goto");
-        if (!ret && !brk && !cnt_ && !jmp) continue;
+        bool worker = word(ast, r, "win") || word(ast, r, "fail");
+        if (!ret && !brk && !cnt_ && !jmp && !worker) continue;
         if (in_body(ast, fn, r)) continue;
         size_t at = k_em_tok_off(ast, r);
         if (at < a || at >= b) continue;

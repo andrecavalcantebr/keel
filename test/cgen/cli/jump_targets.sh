@@ -14,6 +14,8 @@ import keel.slice as slice;
 import keel.parallel as parallel;
 
 pub tags Cycle [A, B];
+priv int cleanup_count = 0;
+pub int cleanups(void) { return cleanup_count; }
 
 pub int jump_mix(int n) {
     tagged Cycle void s = {0};
@@ -41,6 +43,16 @@ pub bool worker_exit(buffer i32 *xs) {
     }
     return parallel.ok(v);
 }
+
+pub bool worker_cleanup(buffer i32 *xs) {
+    parallel v ANY (size_t w : 0..1; slice.slice i32 part : xs) {
+        defer cleanup_count++;
+        foreach (i32 x, size_t i : part) {
+            if (x == -7) win;
+        }
+    }
+    return parallel.ok(v);
+}
 KEEL
 cat > "$tmp/proof.c" <<'C'
 #include "keel.type.h"
@@ -52,8 +64,12 @@ int main(void) {
     i32 raw[16] = {0};
     keel_buffer_i32 xs = keel_buffer_i32_of(raw, 16);
     if (app_jumps_worker_exit(&xs)) return 2;
+    if (app_jumps_worker_cleanup(&xs)) return 3;
+    if (app_jumps_cleanups() != 1) return 4;
     keel_buffer_i32_set(&xs, 1, -7);
-    if (!app_jumps_worker_exit(&xs)) return 3;
+    if (!app_jumps_worker_exit(&xs)) return 5;
+    if (!app_jumps_worker_cleanup(&xs)) return 6;
+    if (app_jumps_cleanups() != 2) return 7;
     return 0;
 }
 C

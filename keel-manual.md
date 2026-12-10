@@ -767,6 +767,24 @@ estados: *origem local* e *inválido*.
 O papel pertence à **posição** na assinatura, não ao símbolo: o mesmo símbolo
 pode ser produto de uma chamada e origem de outra.
 
+**O corpo é conferido contra a própria assinatura** em dois casos *(desde 0.2.0)*;
+um `return expr;` vale como `T t = expr; return t;`. Faltando o papel, é
+`role-missing`:
+
+- o retorno depende de um parâmetro: o parâmetro precisa de `parent` e o
+  retorno de `child`;
+- uma chamada do corpo invalida ou consome um parâmetro: o parâmetro precisa de
+  `invalidates` ou `consumes` (`consumes` basta onde se exige `invalidates`).
+
+Num `return` cuja expressão não é um símbolo nem uma chamada reconhecida, cada
+símbolo operando que depende de armazenamento local ou de parâmetro sem papel é
+`return-may-escape`, só um aviso.
+
+Consequência prática: quem embrulha um verbo com papéis precisa repetir os
+papéis. `slice.of(s)` devolvido de um parâmetro exige `parent` em `s` e `child`
+no retorno; refazer uma arena recebida (`arena.from_array(a, ...)`) exige
+`invalidates` em `a`.
+
 ### 5.3 Os dois erros, de verdade *(verificado)*
 
 ```keel
@@ -797,6 +815,45 @@ src/app/bad.k:11:13: error: `p` is used after `reset` invalidated the storage it
 src/app/bad.k:19:12: error: `p` is returned, and its storage comes from an `array` local to the function: it ends with the function [region-escape]
 ```
 
+Os mesmos erros aparecem por cópia direta, por chamada aninhada e pela falta de
+papel num invólucro *(desde 0.6.0 para os dois primeiros)*:
+
+```keel
+module app.more;
+import keel.arena as arena types;
+import keel.array as array;
+import keel.slice as slice;
+
+priv child i32 *grab(parent arena *a) { return arena.alloc(a, i32, 4); }
+priv child slice.slice i32 view(parent slice.slice i32 s) { return s; }
+
+pub int alias_after_reset(void) {
+    array u8 storage[64];
+    arena a = {0};
+    arena.from_array(a, storage);
+    i32 *p = grab(a);
+    i32 *q = p;                         // q é filho de p
+    arena.reset(a);
+    return *q;                          // ← erro
+}
+
+pub slice.slice i32 nested(void) {
+    array i32 local[6] = {0};
+    return view(slice.of(local));       // ← erro: a chamada interna vale como temporário
+}
+
+pub slice.slice i32 forgot(slice.slice i32 s) {
+    return slice.of(s);                 // ← erro: faltam `parent` em s e `child` no retorno
+}
+```
+
+```plain
+src/app/more.k:16:13: error: `q` is used after `reset` invalidated the storage it comes from [child-region-after-invalidation]
+src/app/more.k:21:12: error: `view` is returned, and its storage comes from an `array` local to the function: it ends with the function [region-escape]
+src/app/more.k:25:12: error: the body returns something that comes from `s`: the signature needs `parent` on `s` [role-missing]
+src/app/more.k:25:12: error: the body returns something that comes from `s`: the signature needs `child` on the result [role-missing]
+```
+
 ### 5.4 Papéis nas construções
 
 As construções valem como a chamada do verbo correspondente, com o contêiner
@@ -825,14 +882,17 @@ Escrever papéis diferentes dos do contrato é `protocol-role-mismatch`.
 
 ### 5.6 O que a análise não promete
 
-- É **lexical**: não segue o fluxo do C, chamadas opacas, cópias, campos,
-  aliases nem ponteiros crus. Depois de `f = e;`, invalidar `e` não invalida
-  `f`. Ausência de diagnóstico não prova validade.
-- Atribuição sem papel descarta as dependências: o símbolo fica *sem
-  garantia*, o que é diferente de *válido*.
+- É **lexical**: não segue o fluxo do C, chamadas opacas, campos, elementos de
+  contêiner nem ponteiros crus. A cópia direta de um símbolo (`f = e;`) é
+  seguida, mas `f = (e);`, `f = s.campo;` ou uma cópia feita dentro de uma
+  função sem papéis não são. Ausência de diagnóstico não prova validade.
+- Atribuição de uma expressão sem papel descarta as dependências: o símbolo
+  fica *sem garantia*, o que é diferente de *válido*. Reatribuir `e` depois de
+  `f = e;` não solta `f` da origem antiga de `e`.
 - O resultado da chamada não conta: a relação vale mesmo se a operação falhar.
-- keel **não confere o corpo** da função contra os papéis que ela declara. O
-  programa responde pela veracidade do contrato.
+- keel só confere o corpo nos dois casos da §5.2 (retorno que depende de
+  parâmetro, e chamada que invalida parâmetro). Que o corpo cumpra o resto do
+  que o papel promete é responsabilidade do programa.
 - Formas cruas (`slice.from(T, p, n)`, `buffer.from(p, cap)`) não têm
   `parent`: a procedência é afirmada pelo programa.
 

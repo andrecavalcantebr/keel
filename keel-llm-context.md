@@ -393,19 +393,29 @@ A forma por si só não decide se um programa é aceito. O essencial:
   o próprio argumento junto com os produtos. Usar depois um símbolo inválido
   é `child-region-after-invalidation`; devolver da função algo cuja
   procedência inclui armazenamento local dela (um `array` automático) é
-  `region-escape`. O rastreio é lexical — segue só chamada reconhecida,
-  nunca `goto`, campo, elemento de contêiner ou chamada opaca. `b = a;` e `T b = a;`
-  fazem de `b` filho de `a` (herda dependências e invalidação; reatribuir `a` não
-  solta `b` da origem antiga; *desde 0.6.0*). Uma chamada reconhecida
-  escrita como argumento `parent` vale como temporário (só na análise,
-  *desde 0.6.0*): `view(slice.of(a))` depende de `a`, como se fosse escrito em
-  dois passos. Uma função sobre protocolo pode escrever papéis no parâmetro
-  de protocolo e no retorno (`slice.of`: `child C.view of(parent Sliceable C x)`;
-  não herda os dos verbos que chama; *desde 0.6.0*). Uma posição pode ter um papel de cada eixo (`child invalidates
-  arena *a`: refaz `a` e invalida o que já saiu dele; *desde 0.6.0*); dois do
-  mesmo eixo são `role-position`. O rastreio **não confere o corpo
-  da função contra os papéis que ela declara**: é o programa que garante que
-  a implementação cumpre o que o papel promete.
+  `region-escape`. O rastreio é lexical: segue chamada reconhecida e a cópia
+  direta, nunca `goto`, campo, elemento de contêiner nem chamada opaca.
+  - **Dois papéis por posição (*desde 0.6.0*):** um de cada eixo, em qualquer
+    ordem — `parent`/`child` e `invalidates`/`consumes`. `child invalidates
+    arena *a` refaz `a` e invalida o que já saiu dele (é o de `arena.from_array`,
+    `from_parent`, `pool.from_arena`). Dois do mesmo eixo: `role-position`.
+  - **Cópia direta (*desde 0.6.0*):** `b = a;` e `T b = a;` fazem de `b` filho de
+    `a` (herda dependências, origem local e invalidação). Reatribuir `a` depois
+    não solta `b` da origem antiga. `(a)`, `a.campo` e cópia por função sem papéis
+    ficam de fora; um `a` sem dependências não transmite nada.
+  - **Chamada como argumento (*desde 0.6.0*):** uma chamada reconhecida escrita
+    como argumento `parent` vale como temporário só da análise:
+    `view(slice.of(a))` depende de `a`, como se fosse escrito em dois passos.
+  - **Função sobre protocolo (*desde 0.6.0*):** escreve papéis no parâmetro de
+    protocolo e no retorno, e não herda os dos verbos que chama —
+    `child C.view of(parent Sliceable C x)` é o `slice.of`.
+  - **O corpo é conferido contra a assinatura** em dois casos: o retorno depende
+    de um parâmetro (exige `parent` nele e `child` no retorno) e uma chamada do
+    corpo invalida ou consome um parâmetro (exige `invalidates`/`consumes`).
+    Falta de papel: `role-missing`. Por isso quem embrulha `slice.of(s)` ou
+    `arena.from_array(a, ...)` repete os papéis. Retorno de expressão que não é
+    símbolo nem chamada, com operando dependente de local ou de parâmetro sem
+    papel: `return-may-escape` (aviso). O resto do contrato é do programa.
 - **`byref` proíbe passagem por valor e cópia entre instâncias.** `buffer`
   é `byref`: sempre por ponteiro. `slice`, `outcome`, `tagged`, `routine.slot`
   não são `byref`: passam por valor/cópia, o que permite compor sem

@@ -758,8 +758,11 @@ estados: *origem local* e *inválido*.
    símbolo cuja procedência inclui origem local da função é `region-escape`.
 5. Uma chamada escrita como argumento `parent` vale como um temporário que só
    existe na análise *(desde 0.6.0)*: `matrix.borrow(slice.of(a))` depende de
-   `a` como se fosse escrito em dois passos. A cópia crua e o alias (`b = a`)
-   continuam fora do que a análise acompanha.
+   `a` como se fosse escrito em dois passos. Uma cópia direta
+   (`b = a;`, `T b = a;`) faz de `b` filho de `a` *(desde 0.6.0)*: ele herda o que `a`
+   depende e é invalidado com ele. Se `a` for reatribuído depois, `b` continua preso
+   à origem antiga. Campos, elementos de contêiner, `(a)` e cópias dentro de funções
+   sem papéis continuam fora.
 
 O papel pertence à **posição** na assinatura, não ao símbolo: o mesmo símbolo
 pode ser produto de uma chamada e origem de outra.

@@ -31,6 +31,11 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   a escrevê-lo. A gramática não muda (já era `{ role }`). Antes, um papel
   seguinte era lido como parte do tipo, em silêncio (achado `borrow_after_reinit`
   da keel_libs/coll).
+- §4.12, regra 20: `x = y;` e `T x = y;` com `y` símbolo conhecido fazem de `x`
+  filho de `y`, com as dependências, a origem local e o estado inválido dele.
+  Reatribuir `y` mantém `x` preso ao que `y` dependia. Antes a cópia direta era
+  um alias invisível à análise (achado `gap_descriptor_copy` da keel_libs/matrix).
+  O golden 088 escondia a cópia com `(p)` para continuar exercitando a geração em execução.
 - §4.14, regra 11: a função sobre protocolo pode escrever papéis no parâmetro
   de protocolo e no retorno, e não herda os dos verbos que o corpo chama.
 - §5.3: `slice.of` passa a `child C.view of(parent Sliceable C x)`. Devolver

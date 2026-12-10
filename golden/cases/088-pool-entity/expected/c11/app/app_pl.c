@@ -76,7 +76,7 @@ int app_pl_main(int argc, char **argv) {
 
 
     keel_entity e5 = keel_outcome_keel_entity_value(keel_pool_app_pl_Particle_alloc(&p));
-    keel_pool_app_pl_Particle stale_p = p;
+    keel_pool_app_pl_Particle stale_p = (p);
     keel_arena_from_array(&a, storage, 4096);
 
     keel_outcome_app_pl_Particle after_region = keel_pool_app_pl_Particle_at(&stale_p, e5);

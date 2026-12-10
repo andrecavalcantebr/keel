@@ -1149,6 +1149,51 @@ static size_t inst_arg_end(Ctx *c, size_t i, int depth) {
     return depth > 0 || generic_arg ? j : 0;
 }
 
+/* `x` is about to be assigned: whatever depended on its old value goes on depending on what that value depended on
+   (spec §4.12, rule 20). The variable is a name for the old value, and the assignment ends the name's hold on it. */
+static void reparent_dependents(Ctx *c, int x) {
+    const Local *old = &c->locals[x];
+    for (size_t l = 0; l < c->local_count; l++) {
+        Local *d = &c->locals[l];
+        if ((int)l == x) continue;
+        for (int k = 0; k < d->ndeps; k++) {
+            if (d->deps[k] != x) continue;
+            d->deps[k] = d->deps[--d->ndeps];
+            for (int j = 0; j < old->ndeps; j++) {
+                bool have = false;
+                for (int m = 0; m < d->ndeps; m++) if (d->deps[m] == old->deps[j]) have = true;
+                if (!have && old->deps[j] != (int)l && d->ndeps < 8) d->deps[d->ndeps++] = old->deps[j];
+            }
+            if (old->local_origin) d->local_origin = true;
+            break;
+        }
+    }
+}
+
+/* the right side of `x = y;` or `T x = y;` is a single known symbol (`&y` too): `x` is its child, and carries
+   what it depends on, its local origin and its invalid state (spec §4.12, rule 20). A `y` that depends on
+   nothing has nothing to carry: a scalar copied from a parameter stays out. */
+static void copy_provenance(Ctx *c, int x, size_t at) {
+    const KAst *a = c->ast;
+    if (isl_punct(a, at, "&")) at++;
+    if (!isl_ident(a, at) || !isl_punct(a, at + 1, ";")) return;
+    int y = isl_local_of(c, (Range){ at, at + 1 });
+    if (y < 0 || y == x || (size_t)y < c->global_count) return;
+    const Local *src = &c->locals[y];
+    if (!src->ndeps && !src->local_origin && !src->invalid) return;
+    Local *dst = &c->locals[x];
+    dst->ndeps = 0;
+    dst->deps[dst->ndeps++] = y;
+    for (int j = 0; j < src->ndeps && dst->ndeps < 8; j++)
+        if (src->deps[j] != x) dst->deps[dst->ndeps++] = src->deps[j];
+    dst->local_origin = src->local_origin;
+    dst->invalid = src->invalid;
+    dst->told = false;
+    dst->invalid_by = src->invalid_by;
+    dst->invalid_from = at;
+}
+
+
 void isl_walk(Ctx *c, const KAstNode *n) {
     KAst *a = c->ast;
     memcpy(c->locals, c->globals, c->global_count * sizeof *c->globals);
@@ -1226,6 +1271,8 @@ void isl_walk(Ctx *c, const KAstNode *n) {
             bool assigned = isl_punct(a, i + 1, "=") && !(i > 0 && isl_punct(a, i - 1, "*"));
             if (x >= 0 && c->locals[x].decl_at != i) {
                 if (assigned) {
+                    /* what hung from the old value stays with what it came from (rule 20) */
+                    reparent_dependents(c, x);
                     /* an assignment without a role leaves it with no guarantee (rule 10) */
                     c->locals[x].ndeps = 0;
                     c->locals[x].local_origin = c->locals[x].invalid = false;
@@ -1235,6 +1282,8 @@ void isl_walk(Ctx *c, const KAstNode *n) {
                     c->locals[x].told = true;
                 }
             }
+            /* `a = p;` and `T a = p;`: a copy of a known symbol is its child (rule 20) */
+            if (x >= 0 && (assigned || c->locals[x].decl_at == i) && isl_punct(a, i + 1, "=")) copy_provenance(c, x, i + 2);
             /* `s = x[a..b]` and `T s = x[a..b];`: `s` is the product of `x` (rule 15) */
             if (x >= 0 && i >= 2 && isl_punct(a, i - 1, "=") && isl_ident(a, i - 2) && isl_punct(a, i + 1, "[")) {
                 size_t close = isl_close_bracket(a, i + 1, n->end);

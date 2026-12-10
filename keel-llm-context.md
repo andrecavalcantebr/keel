@@ -394,7 +394,9 @@ A forma por si só não decide se um programa é aceito. O essencial:
   é `child-region-after-invalidation`; devolver da função algo cuja
   procedência inclui armazenamento local dela (um `array` automático) é
   `region-escape`. O rastreio é lexical — segue só chamada reconhecida,
-  nunca `goto`, alias, cópia crua ou chamada opaca. Uma chamada reconhecida
+  nunca `goto`, campo, elemento de contêiner ou chamada opaca. `b = a;` e `T b = a;`
+  fazem de `b` filho de `a` (herda dependências e invalidação; reatribuir `a` não
+  solta `b` da origem antiga; *desde 0.6.0*). Uma chamada reconhecida
   escrita como argumento `parent` vale como temporário (só na análise,
   *desde 0.6.0*): `view(slice.of(a))` depende de `a`, como se fosse escrito em
   dois passos. Uma função sobre protocolo pode escrever papéis no parâmetro

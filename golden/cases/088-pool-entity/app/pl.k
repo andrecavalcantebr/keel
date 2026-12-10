@@ -64,11 +64,11 @@ pub int main(int argc, char **argv) {
     outcome entity r4 = pool.alloc(p);
     if (outcome.failed(r4)) return 13;
 
-    /* a copy of `p`, taken before the arena moves on, is not followed by the
-       lexical analysis (spec §4.12, "Casos especiais") — the only way left
-       to reach the runtime side of rule 9, same idea as `stale0` above. */
+    /* a copy of `p`, taken before the arena moves on, is hidden from the lexical
+       analysis by the parentheses: it follows only `x = y;` (spec §4.12, rule 20) —
+       the way left to reach the runtime side of rule 9, same idea as `stale0` above. */
     entity e5 = outcome.value(pool.alloc(p));
-    pool struct Particle stale_p = p;
+    pool struct Particle stale_p = (p);
     arena.from_array(a, storage);   // same memory, new generation (spec §5.2, rule 12)
 
     outcome struct Particle after_region = pool.at(stale_p, e5);

@@ -64,3 +64,4 @@ typedef-chain use.k
 duplicate-verb-arity dup.k
 provenance-nested v.k
 roles-two v.k
+provenance-alias v.k

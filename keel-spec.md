@@ -1706,6 +1706,14 @@ Registrar a origem do armazenamento de um símbolo e as operações que o invali
     não pode ser usado depois dela. No retorno só cabe `child`, e a regra 16
     exige `invalidates` ou `consumes` no parâmetro de que uma chamada do corpo
     invalida produtos, qualquer que seja o outro papel dele.
+20. *(desde 0.6.0)* `x = y;` e `T x = y;`, com `y` um símbolo conhecido (ou `&y`),
+    fazem de `x` um filho de `y`: `x` depende de `y` e do que `y` depende, herda a
+    origem local e o estado inválido de `y`, e as regras 4 a 8 valem para ele como
+    para qualquer produto. Um `y` que não depende de nada não transmite nada. Quando
+    `y` é reatribuído, o que dependia de `y` passa a depender do que `y` dependia
+    antes: o nome deixa de designar o valor antigo, e o valor antigo continua com a
+    sua origem. Só o símbolo sozinho à direita vale: `(y)`, `y.campo`, `*y`,
+    uma chamada sem papel ou uma expressão não estabelecem relação, e a regra 10 se aplica.
 
 Referências: [Rationale: papéis e núcleo mínimo](keel-rationale.md#papéis-e-núcleo-mínimo).
 
@@ -1730,9 +1738,10 @@ O C emitido é o da chamada comum; os papéis não deixam traço.
 #### 5. Casos especiais
 
 - O programa garante que os papéis declarados descrevem o comportamento da função, além do que a regra 16 confere.
-- Cópias, campos, aliases e ponteiros crus não são seguidos: depois de
-  `f = e;`, invalidar `e` não invalida `f`. Ausência de diagnóstico não prova
-  validade.
+- Campos, elementos de contêiner, cópias por expressão e ponteiros crus não são
+  seguidos: a cópia direta `f = e;` é (regra 20), mas `f = (e);`, `f = s.campo;` ou
+  uma cópia feita dentro de uma função sem papéis não. Ausência de diagnóstico não
+  prova validade.
 - A análise é lexical e não segue o fluxo C nem chamadas opacas.
 - Verificação de validade em execução, por geração ou época, é contrato do
   módulo que a implementa, não do papel.

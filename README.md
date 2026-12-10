@@ -123,9 +123,12 @@ use(p);                              // child-region-after-invalidation
 ```
 
 `parent`, `child`, `invalidates` e `consumes` são os quatro papéis (spec
-§4.12). A análise é lexical — segue as chamadas reconhecidas, não o fluxo C
+§4.12). A análise é lexical — segue as chamadas reconhecidas (também uma
+chamada escrita como argumento de outra) e a cópia direta `q = p;`, não o fluxo C
 nem corpos opacos — e vale para qualquer módulo que os declare: é o mesmo
-mecanismo que `keel.arena`, um pool ou uma biblioteca sua compartilham.
+mecanismo que `keel.arena`, um pool ou uma biblioteca sua compartilham. Uma
+posição aceita um papel de cada eixo (`child invalidates arena *a`: refaz `a` e
+invalida o que já saiu dele).
 
 ### Travessia
 

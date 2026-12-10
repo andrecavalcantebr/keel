@@ -1612,8 +1612,8 @@ Condições no [catálogo](#62-catálogo). De keel, na tradução: `extent-count
 #### 1. Sintaxe
 
 ```keel
-pub bool from_array(child arena *a, parent array u8 storage[size_t n]);
-pub bool from_parent(child arena *a, parent arena *owner, size_t bytes);
+pub bool from_array(child invalidates arena *a, parent array u8 storage[size_t n]);
+pub bool from_parent(child invalidates arena *a, parent arena *owner, size_t bytes);
 pub child T *alloc(parent arena *a, type T, size_t count);
 pub void reset(invalidates arena *a);
 pub void restore(invalidates arena *a, size_t mark);
@@ -1694,6 +1694,18 @@ Registrar a origem do armazenamento de um símbolo e as operações que o invali
     de `invalidates` e `consumes` da chamada interna valem como se ela estivesse
     escrita à parte, e `view(slice.of(a))` é analisado como
     `slice.slice T t = slice.of(a); view(t)`.
+19. *(desde 0.6.0)* Uma posição pode escrever dois papéis, um de cada eixo:
+    `parent` ou `child`, e `invalidates` ou `consumes`, em qualquer ordem
+    (`child invalidates arena *a`). Dois do mesmo eixo, ou um papel repetido,
+    são `role-position`. Numa chamada, a invalidação vale primeiro, sobre os
+    produtos que o argumento já tinha, e a relação depois: com `child
+    invalidates`, os produtos anteriores de `x` ficam inválidos, o próprio `x`
+    continua válido, e passa a depender dos `parent` da chamada (regra 9).
+    É o papel do construtor que refaz um objeto: `from_array`, `from_parent`
+    e `from_arena` o escrevem, e o que saiu da arena antes da nova construção
+    não pode ser usado depois dela. No retorno só cabe `child`, e a regra 16
+    exige `invalidates` ou `consumes` no parâmetro de que uma chamada do corpo
+    invalida produtos, qualquer que seja o outro papel dele.
 
 Referências: [Rationale: papéis e núcleo mínimo](keel-rationale.md#papéis-e-núcleo-mínimo).
 
@@ -2011,6 +2023,8 @@ pub protocol Sequence [IndexPtr, Sliceable, Traversable];
     (regra 6 da §4.12: invalida os produtos e os descendentes, mas não o
     argumento); a presença de `invalidates` ao lado de `consumes` não
     acrescenta nada.
+    *(desde 0.6.0)* O protótipo e a implementação podem escrever dois papéis na mesma
+    posição, um de cada eixo (§4.12, regra 19); a comparação é por eixo.
 11. Todo verbo de protocolo que entrega vista, parte, cursor ou endereço de
     elemento do receptor declara o receptor `parent` e o produto `child`.
     Assim, invalidar o dono do armazenamento invalida as vistas e os ponteiros
@@ -2124,8 +2138,8 @@ i32 *dados = arena.alloc(a, i32, n);
   e a validação do compilador C.
 
 ```keel
-pub bool from_array(child arena *a, parent array u8 storage[size_t n]);
-pub bool from_parent(child arena *a, parent arena *owner, size_t bytes);
+pub bool from_array(child invalidates arena *a, parent array u8 storage[size_t n]);
+pub bool from_parent(child invalidates arena *a, parent arena *owner, size_t bytes);
 pub bool from_memory(child arena *a, u8 *memory, size_t bytes);
 pub child T *alloc(parent arena *a, type T, size_t count);
 pub child void *alloc(parent arena *a, size_t n, size_t sz, size_t al);
@@ -2908,7 +2922,7 @@ estável para um cursor percorrer. Não há `foreach` nem `walk` sobre `pool`
 nesta versão.
 
 ```keel
-pub bool from_arena(child pool *p, parent arena *a, size_t cap);
+pub bool from_arena(child invalidates pool *p, parent arena *a, size_t cap);
 pub child entity alloc(parent pool *p);
 pub void free(parent pool *p, consumes entity e);
 pub void reset(invalidates pool *p);

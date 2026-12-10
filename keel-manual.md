@@ -721,11 +721,16 @@ também antes do tipo de retorno); fora disso, `role-position`.
 As assinaturas da arena, na base:
 
 ```keel
-pub bool from_array(child arena *a, parent array u8 storage[size_t n]);
+pub bool from_array(child invalidates arena *a, parent array u8 storage[size_t n]);
 pub child T *alloc(parent arena *a, type T, size_t count);
 pub void reset(invalidates arena *a);
 pub void restore(invalidates arena *a, size_t mark);
 ```
+
+Uma posição pode ter um papel de cada eixo, em qualquer ordem *(desde 0.6.0)*:
+`child invalidates arena *a` diz que `a` é refeito pela chamada (produto dos
+`parent`) e que o que já tinha saído dele deixa de valer. Dois do mesmo eixo
+(`child parent`) são `role-position`.
 
 `invalidates` e `consumes` são dois papéis porque descartam coisas
 diferentes: resetar uma arena descarta os produtos, mas o descritor segue em

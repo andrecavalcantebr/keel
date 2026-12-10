@@ -158,7 +158,10 @@ typedef struct {
     bool is_type;               /* `type X` */
     bool is_array;              /* `array T v[size_t N]` */
     bool is_protocol;           /* `Proto [C] x`: a function over the protocol (spec §4.14) */
-    KRole role;                 /* the role written before it (spec §4.12) */
+    KRole role;                 /* the role written before it (spec §4.12); with two, the one of `parent`/`child` */
+    KRole inv;                  /* the second role, of `invalidates`/`consumes`, written beside a `parent`/`child` (rule 19) */
+    bool bad_roles;             /* two roles of the same axis, or a repeated one: role-position */
+    size_t lead;                /* the first token of its type: after the role words */
     bool pointer;               /* declared as pointer */
     bool is_fnptr;              /* `R (*f)(...)`: the pointer is the function's, not a datum's (rule 5 does not adapt it) */
     keel_slice_char base;       /* first type name of the parameter; the element of an array */

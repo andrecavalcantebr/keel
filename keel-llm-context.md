@@ -397,7 +397,9 @@ A forma por si só não decide se um programa é aceito. O essencial:
   nunca `goto`, alias, cópia crua ou chamada opaca. Uma chamada reconhecida
   escrita como argumento `parent` vale como temporário (só na análise,
   *desde 0.6.0*): `view(slice.of(a))` depende de `a`, como se fosse escrito em
-  dois passos. O rastreio **não confere o corpo
+  dois passos. Uma posição pode ter um papel de cada eixo (`child invalidates
+  arena *a`: refaz `a` e invalida o que já saiu dele; *desde 0.6.0*); dois do
+  mesmo eixo são `role-position`. O rastreio **não confere o corpo
   da função contra os papéis que ela declara**: é o programa que garante que
   a implementação cumpre o que o papel promete.
 - **`byref` proíbe passagem por valor e cópia entre instâncias.** `buffer`
@@ -596,7 +598,7 @@ module keel.arena;
 // tell at O(1) whether this arena moved on since it handed out memory.
 pub typedef struct { size_t top, cap, generation; u8 *ptr; } arena;
 
-pub inline bool from_array(child arena *a, parent array u8 storage[size_t n]) {
+pub inline bool from_array(child invalidates arena *a, parent array u8 storage[size_t n]) {
     size_t prior = a->generation;   // not named `generation`: would shadow this module's own verb
     *a = (arena){0};
     a->generation = prior + 1;      // kept monotonic across reuse, never reset by the `{0}` above
@@ -618,7 +620,7 @@ pub inline bool from_memory(arena *a, u8 *ptr, size_t len) {
     return a->cap > 0;
 }
 
-pub inline bool from_parent(child arena *a, parent arena *owner, size_t n) {
+pub inline bool from_parent(child invalidates arena *a, parent arena *owner, size_t n) {
     size_t prior = a->generation;
     *a = (arena){0};
     a->generation = prior + 1;
@@ -1359,7 +1361,7 @@ priv inline void check_region(const pool *p) {
 // There is no `realloc`: capacity is fixed from here on. `p` is `child` of
 // `a`: resetting `a` invalidates `p`, and transitively anything derived from
 // it, by the ordinary role propagation — no mechanism of its own.
-pub inline bool from_arena(child pool *p, parent arena *a, size_t cap) {
+pub inline bool from_arena(child invalidates pool *p, parent arena *a, size_t cap) {
     *p = (pool){0};
     T   *data  = arena.alloc(a, T,   cap);
     u32 *gen   = arena.alloc(a, u32, cap);

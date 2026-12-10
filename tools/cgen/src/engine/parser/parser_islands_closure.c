@@ -14,7 +14,7 @@ static bool qualified_const(const char *symbol) { return !strncmp(symbol, "const
 /* the type written for parameter `p`, without its name, role and stars */
 Range isl_param_type(const KAst *home, const Param *p) {
     Range r = { p->first, p->end ? p->end - 1 : p->first };
-    if (p->role != K_ROLE_NONE) r.first++;
+    r.first = p->lead;
     while (r.end > r.first && isl_punct(home, r.end - 1, "*")) r.end--;
     return r;
 }
@@ -306,7 +306,8 @@ void isl_produce(Ctx *c, int p, const int *parents, int np) {
 /* ---- the roles of a function, written or inherited (spec §5.1, rule 10) ---- */
 
 typedef struct {
-    KRole p[K_PARAMS_MAX];      /* by position among the parameters, `type` ones included */
+    KRole p[K_PARAMS_MAX];      /* by position among the parameters, `type` ones included: `parent`/`child` */
+    KRole inv[K_PARAMS_MAX];    /* and, apart, `invalidates`/`consumes` (spec §4.12, rule 19) */
     size_t n;
     KRole result;               /* K_ROLE_CHILD or K_ROLE_NONE */
 } Roles;
@@ -336,6 +337,13 @@ static bool role_mask_as_one(RoleMask m, KRole *out) {
     *out = m == ROLE_BIT_PARENT ? K_ROLE_PARENT : m == ROLE_BIT_CHILD ? K_ROLE_CHILD
          : m == ROLE_BIT_INVALIDATES ? K_ROLE_INVALIDATES : K_ROLE_CONSUMES;
     return true;
+}
+/* a mask as the two axes of a position: `parent`/`child` and `invalidates`/`consumes`; an axis that holds
+   both of its bits (`parent` and `child` at once) names no single role and is left empty */
+static void split_mask(RoleMask m, KRole *rel, KRole *inv) {
+    KRole r;
+    if (role_mask_as_one(m & (ROLE_BIT_PARENT | ROLE_BIT_CHILD), &r)) *rel = r;
+    if (role_mask_as_one(m & (ROLE_BIT_INVALIDATES | ROLE_BIT_CONSUMES), &r)) *inv = r;
 }
 static void put_mask(Text *t, RoleMask m) {
     static const struct { RoleMask bit; const char *name; } names[] = {
@@ -373,7 +381,7 @@ static size_t verb_role_union(Ctx *c, const KAst *home, keel_slice_char name, si
             if (!k_symtab_same_name(v->name, name) || v->arity != arity) continue;
             if (matches < ROLE_UNION_NAMES_MAX) names[matches] = pd.name;
             matches++;
-            for (size_t j = 0; j < v->arity && j < pn; j++) p[j] |= role_bit(v->roles[j]);
+            for (size_t j = 0; j < v->arity && j < pn; j++) p[j] |= role_bit(v->roles[j]) | role_bit(v->roles_inv[j]);
             *result |= role_bit(v->result_role);
             break;                          /* a protocol declares a name/arity once (protocol-verb-conflict) */
         }
@@ -395,7 +403,9 @@ static void roles_of(Ctx *c, const KAst *home, const KAstNode *fn, Roles *out) {
     bool over_protocol = false;
     size_t arity = 0;
     for (size_t k = 0; k < np; k++) {
-        out->p[k] = p[k].role;
+        bool solo_inv = p[k].role == K_ROLE_INVALIDATES || p[k].role == K_ROLE_CONSUMES;
+        out->p[k] = solo_inv ? K_ROLE_NONE : p[k].role;
+        out->inv[k] = solo_inv ? p[k].role : p[k].inv;
         if (p[k].is_protocol) over_protocol = true;
         if (!p[k].is_type) arity++;
     }
@@ -414,16 +424,14 @@ static void roles_of(Ctx *c, const KAst *home, const KAstNode *fn, Roles *out) {
         bool written = out->result != K_ROLE_NONE;
         for (size_t k = 0; k < np && !written; k++) if (p[k].role != K_ROLE_NONE) written = true;
         if (written) return;
-        for (size_t k = 0; k < np; k++) { KRole r; if (role_mask_as_one(pmask[k], &r)) out->p[k] = r; }
+        for (size_t k = 0; k < np; k++) split_mask(pmask[k], &out->p[k], &out->inv[k]);
         { KRole r; if (role_mask_as_one(rmask, &r)) out->result = r; }
         return;
     }
     /* |S| >= 2: best effort for the analysis even when incomplete — written wins; else, the union, when a
        single role names it. The completeness check (protocol-role-ambiguous) runs once, elsewhere. */
-    for (size_t k = 0; k < np; k++) {
-        KRole r;
-        if (p[k].role == K_ROLE_NONE && role_mask_as_one(pmask[k], &r)) out->p[k] = r;
-    }
+    for (size_t k = 0; k < np; k++)
+        if (p[k].role == K_ROLE_NONE) split_mask(pmask[k], &out->p[k], &out->inv[k]);
     if (out->result == K_ROLE_NONE) { KRole r; if (role_mask_as_one(rmask, &r)) out->result = r; }
 }
 
@@ -447,7 +455,7 @@ void isl_check_protocol_roles(Ctx *c, const KAstNode *fn) {
     Text where = { .ok = true };
     bool any = false;
     for (size_t k = 0; k < np; k++) {
-        RoleMask missing = pmask[k] & ~role_bit(p[k].role);
+        RoleMask missing = pmask[k] & ~role_bit(p[k].role) & ~role_bit(p[k].inv);
         if (!missing) continue;
         if (any) isl_put_str(&where, "; ");
         isl_put_str(&where, "position "); isl_put_uint(&where, k + 1); isl_put_str(&where, " needs "); put_mask(&where, missing);
@@ -471,7 +479,7 @@ void isl_check_protocol_roles(Ctx *c, const KAstNode *fn) {
 
 /* ---- the body against its own signature (spec §4.12, rules 16 and 17) ---- */
 
-typedef struct { int local; KRole role; keel_slice_char name; } Own;
+typedef struct { int local; KRole role, inv; keel_slice_char name; } Own;
 
 /* the parameters of the function being walked, each with its local and its role, written or inherited */
 static size_t own_params(Ctx *c, Own *out, KRole *result) {
@@ -487,7 +495,7 @@ static size_t own_params(Ctx *c, Own *out, KRole *result) {
     for (size_t k = 0; k < np; k++) {
         if (p[k].is_type || p[k].end < p[k].first + 2) continue;
         for (size_t l = c->local_count; l-- > c->global_count;)
-            if (c->locals[l].decl_at == p[k].end - 1) { out[n++] = (Own){ (int)l, r.p[k], c->locals[l].name }; break; }
+            if (c->locals[l].decl_at == p[k].end - 1) { out[n++] = (Own){ (int)l, r.p[k], r.inv[k], c->locals[l].name }; break; }
     }
     return n;
 }
@@ -538,7 +546,7 @@ static void own_invalidation(Ctx *c, KToken at, int x, bool self) {
     size_t nown = own_params(c, own, &result);
     for (size_t k = 0; k < nown; k++) {
         if (own[k].local != x) continue;
-        bool ok = own[k].role == K_ROLE_CONSUMES || (!self && own[k].role == K_ROLE_INVALIDATES);
+        bool ok = own[k].inv == K_ROLE_CONSUMES || (!self && own[k].inv == K_ROLE_INVALIDATES);
         if (!ok) role_missing(c, at, self ? "consumes" : "invalidates", own[k].name, self ? "consumes" : "invalidates", own[k].name);
     }
 }
@@ -639,8 +647,8 @@ void isl_roles_at_call(Ctx *c, const KAst *home, const Sig *sig, const Range *ar
     for (size_t k = 0; k < argc && k < sig->n; k++) {
         int x = isl_local_of(c, args[k]);
         if (x < 0) continue;
-        if (roles.p[k] == K_ROLE_INVALIDATES) { own_invalidation(c, isl_tok(a, callee), x, false); invalidate(c, x, false, verb, from); }
-        if (roles.p[k] == K_ROLE_CONSUMES) { own_invalidation(c, isl_tok(a, callee), x, true); invalidate(c, x, true, verb, from); }
+        if (roles.inv[k] == K_ROLE_INVALIDATES) { own_invalidation(c, isl_tok(a, callee), x, false); invalidate(c, x, false, verb, from); }
+        if (roles.inv[k] == K_ROLE_CONSUMES) { own_invalidation(c, isl_tok(a, callee), x, true); invalidate(c, x, true, verb, from); }
     }
     for (size_t k = 0; k < argc && k < sig->n; k++)
         if (roles.p[k] == K_ROLE_CHILD) isl_produce(c, isl_local_of(c, args[k]), parents, np);

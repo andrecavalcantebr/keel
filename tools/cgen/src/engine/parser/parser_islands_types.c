@@ -1947,7 +1947,7 @@ bool isl_proto_param(Ctx *c, size_t i, size_t *next) {
     Param p[K_PARAMS_MAX];
     size_t np = isl_params_of(a, fn, p, K_PARAMS_MAX, NULL);
     if (np == SIZE_MAX || !np || !p[0].is_protocol) return false;
-    size_t base = p[0].role != K_ROLE_NONE ? p[0].first + 1 : p[0].first;
+    size_t base = p[0].lead;
     /* the alias is optional (spec §4.14): `Proto C x`, or `Proto x`, whose type is the
        concrete one with no name for it (`IndexPtr items`, spec §4.14 example) */
     bool alias = base + 3 == p[0].end && isl_ident(a, base + 1) && isl_ident(a, base + 2);

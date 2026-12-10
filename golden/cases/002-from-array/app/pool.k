@@ -6,6 +6,6 @@ import keel.arena as arena types;
    allocation (§4.4). */
 priv alignas(64) array u8 memo[65536];
 
-pub bool start(arena *a) {
+pub bool start(child invalidates arena *a) {
     return arena.from_array(a, memo);
 }

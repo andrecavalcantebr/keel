@@ -590,6 +590,7 @@ typedef struct {
     KRole result_role;                     /* K_ROLE_CHILD when written */
     keel_slice_char returns;               /* the last name of the return type: an associated type, or a C type */
     KRole roles[K_PROTOCOL_MAX_PARAMS];
+    KRole roles_inv[K_PROTOCOL_MAX_PARAMS]; /* the second role of a position, of `invalidates`/`consumes` (rule 19) */
 } KProtocolVerb;
 
 typedef struct {

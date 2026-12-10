@@ -43,7 +43,7 @@ priv inline void check_region(const pool *p) {
 // reserves the three arrays from one arena; no room leaves `p` at capacity
 // zero, like `bitbuffer.make` (spec §5.9, "Casos especiais"). There is no
 // `realloc`: capacity is fixed from here on.
-pub inline bool from_arena(child pool *p, parent arena *a, size_t cap) {
+pub inline bool from_arena(child invalidates pool *p, parent arena *a, size_t cap) {
     *p = (pool){0};
     T   *data  = arena.alloc(a, T,   cap);
     u32 *gen   = arena.alloc(a, u32, cap);

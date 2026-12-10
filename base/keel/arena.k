@@ -26,7 +26,7 @@ pub typedef struct { size_t top, cap, generation; u8 *ptr; } arena;
 // before the `{0}` and write it back, incremented, rather than let the zero
 // initializer reset it to a value a stale snapshot could coincide with.
 
-pub inline bool from_array(child arena *a, parent array u8 storage[size_t n]) {
+pub inline bool from_array(child invalidates arena *a, parent array u8 storage[size_t n]) {
     size_t prior = a->generation;   // not named `generation`: would shadow this module's own verb
     *a = (arena){0};
     a->generation = prior + 1;
@@ -48,7 +48,7 @@ pub inline bool from_memory(arena *a, u8 *ptr, size_t len) {
     return a->cap > 0;
 }
 
-pub inline bool from_parent(child arena *a, parent arena *owner, size_t n) {
+pub inline bool from_parent(child invalidates arena *a, parent arena *owner, size_t n) {
     size_t prior = a->generation;
     *a = (arena){0};
     a->generation = prior + 1;

@@ -6,6 +6,6 @@ import	keel.arena as arena types	app/pool.k:2:1
 decl	priv var	memo	app_pool_memo	app/pool.k:7:1
 decl	pub func	start	app_pool_start	app/pool.k:9:1
 ilha	array	memo [65536]	app/pool.k:7:18
-ilha	type	arena → keel_arena	app/pool.k:9:16
+ilha	type	arena → keel_arena	app/pool.k:9:34
 ilha	call	arena.from_array/2 → keel_arena_from_array dim:2	app/pool.k:10:12
 ilha	name	memo → app_pool_memo	app/pool.k:10:32

@@ -363,10 +363,21 @@ size_t isl_params_of(const KAst *a, const KAstNode *fn, Param *out, size_t cap, 
         if (j > start && !is_ellipsis && !(j == start + 1 && isl_word(a, start, "void"))) {
             if (n == cap) return SIZE_MAX;
             /* a role leads the parameter, and is not its type (spec §4.12) */
-            KRole role = k_token_role(isl_tok(a, start));
+            KRole role = k_token_role(isl_tok(a, start)), inv = K_ROLE_NONE;
             size_t lead = role != K_ROLE_NONE ? start + 1 : start;
+            bool bad = false;
+            KRole second = role != K_ROLE_NONE ? k_token_role(isl_tok(a, lead)) : K_ROLE_NONE;
+            if (second != K_ROLE_NONE) {
+                /* one role of each axis may share a position, in any order (rule 19) */
+                bool first_inv = role == K_ROLE_INVALIDATES || role == K_ROLE_CONSUMES;
+                bool second_inv = second == K_ROLE_INVALIDATES || second == K_ROLE_CONSUMES;
+                if (first_inv == second_inv) bad = true;
+                else if (first_inv) { inv = role; role = second; }
+                else inv = second;
+                lead++;
+            }
             Param p = { .is_type = isl_word(a, lead, "type"), .is_array = isl_word(a, lead, "array"),
-                        .role = role, .first = start, .end = j };
+                        .role = role, .inv = inv, .bad_roles = bad, .lead = lead, .first = start, .end = j };
             for (size_t k = lead; k < j; k++) {
                 if (isl_punct(a, k, "*") || (isl_punct(a, k, "[") && !p.is_array)) p.pointer = true;
                 if (isl_punct(a, k, "(") && k + 1 < j && isl_punct(a, k + 1, "*")) p.is_fnptr = true;
@@ -634,7 +645,7 @@ bool isl_satisfies(Ctx *c, const KAst *own, keel_slice_char receiver, const KPro
         bool written = false, differ = false;
         for (size_t k = 0; k < sig.n && k < K_PROTOCOL_MAX_PARAMS; k++) {
             if (sig.p[k].role != K_ROLE_NONE) written = true;
-            if (sig.p[k].role != v->roles[k]) differ = true;
+            if (sig.p[k].role != v->roles[k] || sig.p[k].inv != v->roles_inv[k]) differ = true;
         }
         if (written && differ)
             isl_diag3(c, K_DIAG_PROTOCOL_ROLE_MISMATCH, at, v->name, pd->name, (keel_slice_char){0});
@@ -1100,7 +1111,9 @@ static void check_signature(Ctx *c, const KAstNode *fn) {
     Param p[K_PARAMS_MAX];
     size_t n = isl_params_of(a, fn, p, K_PARAMS_MAX, NULL);
     for (size_t k = 0; n != SIZE_MAX && k < n; k++) {
-        size_t lead = p[k].role != K_ROLE_NONE ? p[k].first + 1 : p[k].first;
+        size_t lead = p[k].lead;
+        if (p[k].bad_roles)
+            isl_diag3(c, K_DIAG_ROLE_POSITION, isl_tok(a, p[k].first + 1), isl_tok(a, p[k].first + 1), none, none);
         if (isl_word(a, lead, "keel_code") || (isl_word(a, lead, "dim") && lead + 2 == p[k].end && isl_ident(a, lead + 1)))
             isl_diag3(c, K_DIAG_NOT_IN_V0, isl_tok(a, lead), isl_tok(a, lead), none, none);
         if (p[k].role != K_ROLE_NONE && p[k].is_type)

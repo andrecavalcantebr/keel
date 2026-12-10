@@ -24,6 +24,13 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   externa depende do que o retorno `child` dela empresta. Antes o argumento
   que não era símbolo não estabelecia relação, e `matrix.borrow(slice.of(a))`
   perdia a dependência de `a` (achado `matrix/partition_escape` da keel_libs).
+- §4.12, regra 19: uma posição pode escrever dois papéis, um de cada eixo
+  (`child invalidates arena *a`); dois do mesmo eixo são `role-position`. A
+  invalidação vale antes da relação, então refazer um objeto invalida o que já
+  saiu dele. `arena.from_array`, `arena.from_parent` e `pool.from_arena` passam
+  a escrevê-lo. A gramática não muda (já era `{ role }`). Antes, um papel
+  seguinte era lido como parte do tipo, em silêncio (achado `borrow_after_reinit`
+  da keel_libs/coll).
 - §4.14, regra 11: a função sobre protocolo pode escrever papéis no parâmetro
   de protocolo e no retorno, e não herda os dos verbos que o corpo chama.
 - §5.3: `slice.of` passa a `child C.view of(parent Sliceable C x)`. Devolver

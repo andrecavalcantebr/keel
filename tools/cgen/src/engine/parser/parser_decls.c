@@ -472,7 +472,20 @@ static bool scan_verb(KLexer *lexer, KToken tok, keel_slice_char implementer,
                 if (v->arity >= K_PROTOCOL_MAX_PARAMS) return limit_hit("a `protocol` verb with more than 8 parameters: the cgen holds 8; split the verb");
                 KRole role = k_token_role(tok);
                 v->roles[v->arity] = role;
-                if (role != K_ROLE_NONE) tok = k_lexer_next(lexer, pp);
+                if (role != K_ROLE_NONE) {
+                    tok = k_lexer_next(lexer, pp);
+                    /* a second role of the other axis, in any order, as in a function (spec §4.12, rule 19) */
+                    KRole second = k_token_role(tok);
+                    if (second != K_ROLE_NONE) {
+                        bool a_inv = role == K_ROLE_INVALIDATES || role == K_ROLE_CONSUMES;
+                        bool b_inv = second == K_ROLE_INVALIDATES || second == K_ROLE_CONSUMES;
+                        if (a_inv != b_inv) {
+                            v->roles[v->arity] = a_inv ? second : role;
+                            v->roles_inv[v->arity] = a_inv ? role : second;
+                        }
+                        tok = k_lexer_next(lexer, pp);
+                    }
+                }
                 if (k_token_spelled(tok, "void")) {
                     KToken after = k_lexer_next(lexer, pp);
                     if (k_token_is_punct(after, ")") && v->arity == 0) { tok = k_lexer_next(lexer, pp); break; }

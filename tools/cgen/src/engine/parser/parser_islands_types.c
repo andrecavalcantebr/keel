@@ -596,6 +596,32 @@ static int kt_find(Ctx *c, int t, const KModule *m, int depth) {
     return -1;
 }
 
+/* The type argument of instance `inst` that a `get` returns, or a `set` stores, by
+   value when that argument is an instance of a modifier; -1 when there is none
+   (spec §5.3, `element-copy-in-get-set`). The value is the declared return type of
+   `get` and the last parameter of `set`, and it counts only when it IS one of the
+   instance's type arguments: `buffer T` and `slice T` return `T`, while `map K V`
+   returns `outcome V` and takes `K` as a plain key, neither of which is copied as
+   an element. */
+static int isl_copied_modifier_arg(Ctx *c, const KAst *home, const Sig *sig, bool is_get, int inst) {
+    int v = -1;
+    if (is_get) {
+        v = isl_ret_type(c, home, sig->fn, inst);
+        if (v >= 0 && isl_kt(c, v)->pointers) return -1;
+    } else if (sig->n) {
+        v = isl_kt_from_home(c, home, isl_range_text(home, isl_param_type(home, &sig->p[sig->n - 1])), inst);
+        if (v >= 0 && (sig->p[sig->n - 1].pointer || isl_kt(c, v)->pointers)) return -1;
+    }
+    if (v < 0 || isl_kt(c, v)->kind != KT_MODIFIER) return -1;
+    const KType *ik = isl_kt(c, inst);
+    for (int i = 0; i < ik->argc; i++) {
+        int arg = ik->arg[i];
+        if (arg >= 0 && isl_kt(c, arg)->kind == KT_MODIFIER && strcmp(isl_kt_symbol(c, arg), isl_kt_symbol(c, v)) == 0)
+            return arg;
+    }
+    return -1;
+}
+
 /* A field of a struct the file or an import declares: the keel ones are
    registered with their types, the C ones are opaque (spec §4.2). */
 static int scan_fields(Ctx *c, const KAst *ast, size_t first, size_t last, keel_slice_char field) {
@@ -1224,10 +1250,16 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
                     if (solved >= 0) inst = solved;
                 }
                 /* get and set copy an element: an instance of a modifier is not copied by value */
-                if ((k_token_spelled(name, "get") || k_token_spelled(name, "set")) && ok->argc &&
-                    ok->arg[0] >= 0 && isl_kt(c, ok->arg[0])->kind == KT_MODIFIER)
-                    isl_diag3(c, K_DIAG_ELEMENT_COPY_IN_GET_SET, isl_tok(a, callee), written,
-                          (keel_slice_char){ strlen(isl_kt_symbol(c, ok->arg[0])), (char *)isl_kt_symbol(c, ok->arg[0]) }, none);
+                bool is_get = k_token_spelled(name, "get");
+                if ((is_get || k_token_spelled(name, "set")) && sig.found && sig.fn) {
+                    int copied = isl_copied_modifier_arg(c, home, &sig, is_get, inst);
+                    if (copied >= 0) {
+                        /* the sink formats later: the symbol lives in a type slot that is reused */
+                        Text sym = { .ok = true };
+                        isl_put_str(&sym, isl_kt_symbol(c, copied));
+                        isl_diag3(c, K_DIAG_ELEMENT_COPY_IN_GET_SET, isl_tok(a, callee), written, isl_keep(c, &sym), none);
+                    }
+                }
             } else if (nested != SIZE_MAX) {
                 inst = kt_find(c, tk, module, 0);
                 if (inst < 0) return -1;

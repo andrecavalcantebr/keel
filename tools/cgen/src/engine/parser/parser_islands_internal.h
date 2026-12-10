@@ -75,6 +75,16 @@ static inline keel_slice_char isl_kt_spell(const KType *type) {
 }
 
 
+/* What a call, read without effects, says about its result (spec §4.12, rule 18):
+   whether the result is a `child`, and of which symbols (the `parent` arguments,
+   a call among them counted through what it borrows from). */
+typedef struct CallProbe {
+    int parents[K_PARAMS_MAX];
+    int np;
+    bool child;
+    bool seen;
+} CallProbe;
+
 typedef struct {
     KAst *ast;
     KDiagnosticSink *diag;
@@ -86,6 +96,7 @@ typedef struct {
     Local globals[K_LOCALS_MAX];    /* what the file declares at file scope */
     size_t global_count;
     bool quiet;                     /* reading declarations, not printing islands */
+    CallProbe *probe;               /* set: the call under way only reports its roles, it applies none */
     int depth;
     bool failed;
     bool check_draft_uses;       /* a draft reference prevents emitting C */
@@ -286,6 +297,7 @@ bool isl_verb_available(Ctx *c, const KAst *home, const KAstNode *fn, int t, con
 size_t isl_instances_in(Ctx *c, int t, int *out, size_t n, size_t cap, int depth);
 int isl_kt_deep(Ctx *c, const KType *nodes, int t);
 int isl_local_of(const Ctx *c, Range r);
+bool isl_call_probe(Ctx *c, Range r, CallProbe *out);
 void isl_produce(Ctx *c, int p, const int *parents, int np);
 void isl_returned_from(Ctx *c, KToken at, const int *srcs, int ns, bool origin_too);
 void isl_check_return(Ctx *c, size_t i, size_t end);

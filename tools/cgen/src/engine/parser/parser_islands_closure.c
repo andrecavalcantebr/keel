@@ -608,12 +608,30 @@ void isl_check_return(Ctx *c, size_t i, size_t end) {
 void isl_roles_at_call(Ctx *c, const KAst *home, const Sig *sig, const Range *args, size_t argc, size_t callee,
                           keel_slice_char verb) {
     KAst *a = c->ast;
-    if (c->quiet || !sig->found) return;
+    if ((c->quiet && !c->probe) || !sig->found) return;
     Roles roles;
     roles_of(c, home, sig->fn, &roles);
     int parents[K_PARAMS_MAX], np = 0;
-    for (size_t k = 0; k < argc && k < sig->n; k++)
-        if (roles.p[k] == K_ROLE_PARENT) parents[np++] = isl_local_of(c, args[k]);
+    for (size_t k = 0; k < argc && k < sig->n; k++) {
+        if (roles.p[k] != K_ROLE_PARENT) continue;
+        /* a recognized call as the argument stands for a temporary: what the product depends on is what
+           that call's own result borrows from (rule 18); the temporary is never emitted */
+        int sym = isl_local_of(c, args[k]);
+        CallProbe inner;
+        if (sym < 0 && isl_call_probe(c, args[k], &inner)) {
+            if (inner.child)
+                for (int q = 0; q < inner.np && np < K_PARAMS_MAX; q++) parents[np++] = inner.parents[q];
+        } else if (np < K_PARAMS_MAX) {
+            parents[np++] = sym;
+        }
+    }
+    if (c->probe) {                     /* only report: the caller of this call applies what it needs */
+        c->probe->np = np;
+        memcpy(c->probe->parents, parents, sizeof(int) * (size_t)np);
+        c->probe->child = roles.result == K_ROLE_CHILD;
+        c->probe->seen = true;
+        return;
+    }
     /* the invalidation starts after the call's arguments: the token just past the last one */
     size_t from = callee;
     for (size_t k = 0; k < argc; k++)

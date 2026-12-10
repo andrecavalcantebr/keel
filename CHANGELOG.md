@@ -19,6 +19,18 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   e as duas emitiam o mesmo nome C, que o compilador C recusava com
   `conflicting types` (achado `matrix/overload_c_name` da keel_libs).
 
+- §4.12, regra 18 e Reconhecimento: uma chamada reconhecida escrita como
+  argumento `parent` vale como temporário só da análise, e o produto da chamada
+  externa depende do que o retorno `child` dela empresta. Antes o argumento
+  que não era símbolo não estabelecia relação, e `matrix.borrow(slice.of(a))`
+  perdia a dependência de `a` (achado `matrix/partition_escape` da keel_libs).
+- §4.14, regra 11: a função sobre protocolo pode escrever papéis no parâmetro
+  de protocolo e no retorno, e não herda os dos verbos que o corpo chama.
+- §5.3: `slice.of` passa a `child C.view of(parent Sliceable C x)`. Devolver
+  uma vista de `array` local é `region-escape`, e uma função que devolve
+  `slice.of(s)` de um parâmetro passa a precisar de `parent` em `s` e `child`
+  no retorno (`role-missing`, regra 16 da §4.12).
+
 **Ferramenta** (`cgen`)
 
 - A chamada a um verbo cujo parâmetro `parent` escreve os `dim` do próprio

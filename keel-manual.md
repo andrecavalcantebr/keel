@@ -746,6 +746,10 @@ estados: *origem local* e *inválido*.
    `consumes` invalida também o argumento.
 4. Usar um símbolo inválido é `child-region-after-invalidation`; retornar um
    símbolo cuja procedência inclui origem local da função é `region-escape`.
+5. Uma chamada escrita como argumento `parent` vale como um temporário que só
+   existe na análise *(desde 0.6.0)*: `matrix.borrow(slice.of(a))` depende de
+   `a` como se fosse escrito em dois passos. A cópia crua e o alias (`b = a`)
+   continuam fora do que a análise acompanha.
 
 O papel pertence à **posição** na assinatura, não ao símbolo: o mesmo símbolo
 pode ser produto de uma chamada e origem de outra.

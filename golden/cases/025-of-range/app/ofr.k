@@ -15,8 +15,8 @@ pub slice i32 middle(size_t a, size_t b) { return slice.of(v, a, b); }
 pub slice i32 by_range(range r) { return slice.of(v, r); }
 
 /* over a slice and over a buffer: the verb is chosen by arity (§2.1). */
-pub slice i32 same(slice i32 s) { return slice.of(s); }
-pub slice i32 sub(slice i32 s, range r) { return slice.of(s, r); }
+pub child slice i32 same(parent slice i32 s) { return slice.of(s); }
+pub child slice i32 sub(parent slice i32 s, range r) { return slice.of(s, r); }
 pub slice i32 from_buffer(range r) {
     buffer.buffer i32 b = buffer.of(v);
     return slice.of(b, r);

@@ -1629,7 +1629,8 @@ posições e não aparecem no C emitido.
 
 - O papel pertence à declaração da função; na chamada, aplica-se aos
   argumentos que são símbolos conhecidos (§2.3) nas posições correspondentes.
-- Argumento que não é símbolo conhecido não estabelece nem recebe relação.
+- Argumento que não é símbolo conhecido nem chamada reconhecida (regra 18) não
+  estabelece nem recebe relação.
 - Um símbolo pode ser produto de uma chamada e origem de outra: o papel é da
   posição, não do símbolo.
 
@@ -1684,6 +1685,15 @@ Registrar a origem do armazenamento de um símbolo e as operações que o invali
     cada símbolo que aparece como operando (fora de chamadas, e sem `.`, `->`,
     `[` ou `*` aplicados) e que depende de origem local ou de parâmetro sem o
     papel é `return-may-escape`, aviso.
+18. *(desde 0.6.0)* Uma chamada reconhecida escrita como argumento numa posição
+    `parent` vale como um temporário: se o retorno dela é `child`, o produto da
+    chamada externa depende dos símbolos de que esse temporário dependeria, isto
+    é, dos argumentos `parent` da chamada interna, e assim recursivamente em
+    qualquer profundidade; se o retorno dela não é `child`, não há relação. O
+    temporário existe só na análise, e nunca no C emitido nem na fonte. Os efeitos
+    de `invalidates` e `consumes` da chamada interna valem como se ela estivesse
+    escrita à parte, e `view(slice.of(a))` é analisado como
+    `slice.slice T t = slice.of(a); view(t)`.
 
 Referências: [Rationale: papéis e núcleo mínimo](keel-rationale.md#papéis-e-núcleo-mínimo).
 
@@ -1831,6 +1841,10 @@ do argumento, e dá acesso aos tipos associados por `C.nome`.
 10. Num módulo genérico, a função sobre protocolo que não menciona os
     parâmetros da linha `module` pertence ao módulo, e não à instância (§4.3,
     regra 20); cada tipo concreto lhe dá uma instância.
+11. *(desde 0.6.0)* A função sobre protocolo pode escrever papéis (§4.12) no parâmetro
+    de protocolo e no retorno, e eles valem no ponto de chamada como os de
+    qualquer verbo. Ela não herda os papéis dos verbos do protocolo que o corpo
+    chama: sem papéis escritos, a chamada não estabelece relação alguma.
 
 Referências: [Rationale: tipos associados](keel-rationale.md#tipos-associados-em-vez-de-consulta-de-tipo-declarado).
 
@@ -2276,7 +2290,7 @@ O programa não chama `begin`, `has_next`, `next` nem `partition`: quem os chama
 **Reconhecimento**
 
 - A instância vem das declarações ou da origem indicada na §4.4.
-- `buffer.of(v)` exige `array` unidimensional conhecido. `slice.of(x, …)` é função sobre protocolo de `keel.slice` (§4.14): `C.view of(Sliceable C x)`, nas três aridades, chama o `length` e o `as_slice` do tipo de `x`.
+- `buffer.of(v)` exige `array` unidimensional conhecido. `slice.of(x, …)` é função sobre protocolo de `keel.slice` (§4.14): `child C.view of(parent Sliceable C x)` *(papéis desde 0.6.0)*, nas três aridades, chama o `length` e o `as_slice` do tipo de `x`. A vista depende de `x`: devolvê-la, ou devolver o que dela depende, quando `x` é um `array` local, é `region-escape` (§4.12).
 - `a..b` constrói um `range`; `a..<b` é o mesmo, e `a..=b` inclui `b` *(desde 0.4.0)*. Os limites são expressões C; `..` é reconhecido fora de literais, comentários e diretivas. Sem limite superior, o literal só existe dentro de um índice (`open-range-outside-index`).
 - Os verbos de `keel.array` recebem `array` unidimensional, pelo parâmetro `array T v[size_t N]`: a instância vem do tipo do elemento (§4.4), e a extensão, do binder (§4.2).
 

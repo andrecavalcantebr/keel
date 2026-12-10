@@ -394,7 +394,10 @@ A forma por si só não decide se um programa é aceito. O essencial:
   é `child-region-after-invalidation`; devolver da função algo cuja
   procedência inclui armazenamento local dela (um `array` automático) é
   `region-escape`. O rastreio é lexical — segue só chamada reconhecida,
-  nunca `goto`, alias, cópia crua ou chamada opaca — e **não confere o corpo
+  nunca `goto`, alias, cópia crua ou chamada opaca. Uma chamada reconhecida
+  escrita como argumento `parent` vale como temporário (só na análise,
+  *desde 0.6.0*): `view(slice.of(a))` depende de `a`, como se fosse escrito em
+  dois passos. O rastreio **não confere o corpo
   da função contra os papéis que ela declara**: é o programa que garante que
   a implementação cumpre o que o papel promete.
 - **`byref` proíbe passagem por valor e cópia entre instâncias.** `buffer`

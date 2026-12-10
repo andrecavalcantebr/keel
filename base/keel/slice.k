@@ -51,9 +51,9 @@ pub inline slice as_slice(slice s, size_t a, size_t b) {
 // `slice.of` is a function over `Sliceable` (spec §4.14, §5.3): one instance
 // per concrete type. It mentions neither `T` nor `slice`, so it belongs to the
 // module, not to an instance (spec §4.3, rule 20).
-pub inline C.view of(Sliceable C x) { return as_slice(x, 0, length(x)); }
-pub inline C.view of(Sliceable C x, range r) { return as_slice(x, r.first, r.limit); }
-pub inline C.view of(Sliceable C x, size_t a, size_t b) { return as_slice(x, a, b); }
+pub inline child C.view of(parent Sliceable C x) { return as_slice(x, 0, length(x)); }
+pub inline child C.view of(parent Sliceable C x, range r) { return as_slice(x, r.first, r.limit); }
+pub inline child C.view of(parent Sliceable C x, size_t a, size_t b) { return as_slice(x, a, b); }
 
 // allocates in `a`, copies the source's length (spec §5.3); the arena's memory is never const.
 pub inline child outcome slice clone(parent arena *a, slice s) {

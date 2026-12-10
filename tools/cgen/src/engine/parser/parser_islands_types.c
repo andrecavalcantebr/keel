@@ -830,10 +830,37 @@ static bool callee_at(Ctx *c, size_t i, Callee *out) {
 /* the type of a call's result, without printing or refusing anything */
 static int call_result(Ctx *c, size_t callee, size_t verb, size_t open, const KModule *module) {
     bool quiet = c->quiet;
+    CallProbe *probe = c->probe;
     c->quiet = true;
+    c->probe = NULL;                    /* a type asked in passing is not the probed call */
     int t = call_core(c, callee, verb, open, module);
     c->quiet = quiet;
+    c->probe = probe;
     return t;
+}
+
+/* An expression that is exactly one recognized call, read without effects: its
+   roles at the call, for an outer call that takes it as an argument (spec §4.12,
+   rule 18). False when `r` is anything else, or the call is not resolved. */
+bool isl_call_probe(Ctx *c, Range r, CallProbe *out) {
+    const KAst *a = c->ast;
+    while (r.end > r.first + 1 && isl_punct(a, r.first, "(") && isl_close_paren(a, r.first, r.end) == r.end - 1) {
+        r.first++;
+        r.end--;
+    }
+    Callee ce;
+    if (r.first >= r.end || !isl_ident(a, r.first) || !callee_at(c, r.first, &ce)) return false;
+    size_t close = isl_close_paren(a, ce.open, r.end);
+    if (close == SIZE_MAX || close + 1 != r.end) return false;
+    CallProbe *saved = c->probe;
+    bool quiet = c->quiet;
+    *out = (CallProbe){0};
+    c->probe = out;
+    c->quiet = true;
+    call_core(c, r.first, ce.verb, ce.open, ce.module);
+    c->probe = saved;
+    c->quiet = quiet;
+    return out->seen;
 }
 
 /* The type of an expression in container position (spec §2.2, `container`):

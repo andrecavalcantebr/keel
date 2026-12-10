@@ -330,6 +330,31 @@ static bool kt_param_dims_paren(const KAst *home, const Param *p, size_t *open) 
     return false;
 }
 
+/* The module's own modifier `name`, seen from instance `inst` of it: the same
+   dimensions and type arguments, so a bare `index` written in `box` is
+   `index` of the instance's arguments and not `box` itself (spec §4.3, a module
+   may declare several modifiers). Only the modifier's part of the symbol differs. */
+static int kt_sibling(Ctx *c, const KAst *home, int inst, KToken name) {
+    int t = kt_copy(c, inst);
+    if (t < 0) return -1;
+    KType *k = isl_kt(c, t);
+    if (inst < 0 || !k->name.len || k_symtab_same_name(k->name, name)) return t;
+    const KSymbol *from = k_symbol_resolve(home->symbols, k->name), *to = k_symbol_resolve(home->symbols, name);
+    if (!from || !to || from->kind != K_SYM_MODIFIER || to->kind != K_SYM_MODIFIER) return t;
+    char old[K_SYMBOL_MAX], now[K_SYMBOL_MAX];
+    size_t on = k_mangle_symbol(from, (keel_slice_char){ sizeof old, old });
+    size_t nn = k_mangle_symbol(to, (keel_slice_char){ sizeof now, now });
+    size_t len = strlen(k->symbol);
+    if (on >= sizeof old || nn >= sizeof now || on > len || memcmp(k->symbol, old, on) != 0 || nn + (len - on) >= sizeof k->symbol)
+        return t;
+    char buf[K_SYMBOL_MAX];
+    memcpy(buf, now, nn);
+    memcpy(buf + nn, k->symbol + on, len - on);
+    isl_kt_set_symbol(k, buf, nn + (len - on));
+    k->name = name;
+    return t;
+}
+
 /* A local typedef keeps its C name when emitted directly. As a type
  * argument it contributes the identity of the type it aliases. */
 static int kt_argument_from_home(Ctx *c, const KAst *home, keel_slice_char text, int inst) {
@@ -389,7 +414,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
                 if (inst < 0 || p >= (size_t)isl_kt(c, inst)->argc) return -1;
                 return kt_copy(c, isl_kt(c, inst)->arg[p]);
             }
-        if (isl_is_modifier(home, first)) return kt_copy(c, inst);
+        if (isl_is_modifier(home, first)) return kt_sibling(c, home, inst, first);
         /* the module's own type wins over one `types` injected (spec §4.1):
            `cursor` in keel.buffer is keel.buffer's, not keel.slice's */
         for (size_t i = 0; i < home->nodes.len; i++) {

@@ -546,6 +546,58 @@ static bool arg_is_tag_ref(const Emit *e, size_t k) {
            (sp.len > 5 && memcmp(sp.ptr, "enum ", 5) == 0);
 }
 
+/* The other modifiers of the generic that a field of this instance's modifier
+ * names (spec §4.3: a module may declare several), each spelled as the instance
+ * of its own modifier with the same dimensions and arguments. By value (`pass`
+ * 0) its .type.h is included; by pointer (`pass` 1) a declaration ahead is
+ * enough (backend §4.3.2, rule 2). */
+static void sibling_refs(Emit *e, int pass, bool *ahead) {
+    const KAst *ast = e->ast;
+    if (!e->inst->modifier.len || e->inst->proto_fn.len) return;
+    char own[NAME_CAP], me[NAME_CAP];
+    size_t ol = k_mangle_decl(e->inst->module, e->inst->modifier, true, (keel_slice_char){ sizeof own, own });
+    if (ol > sizeof own || ol > e->inst->symbol.len) return;
+    const KAstNode *m = NULL;
+    for (size_t i = 0; i < ast->nodes.len && !m; i++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
+        if (n->kind == K_AST_MODIFIER && n->name_first < n->name_end && same_slice(k_em_tok(ast, n->name_first), e->inst->modifier)) m = n;
+    }
+    if (!m) return;
+    keel_slice_char done[8];
+    size_t ndone = 0;
+    for (size_t j = m->name_end; j + 1 < m->end && e->ok; j++) {
+        KToken t = k_em_tok(ast, j);
+        if (!k_token_is_ident(t) || same_slice(t, e->inst->modifier)) continue;
+        if (j > 0 && (k_em_text_is(k_em_tok(ast, j - 1), ".") || k_em_text_is(k_em_tok(ast, j - 1), "->"))) continue;
+        bool pointer = k_em_text_is(k_em_tok(ast, j + 1), "*");
+        if (!pointer && !k_token_is_ident(k_em_tok(ast, j + 1))) continue;   /* a type is followed by a name or a star */
+        bool sibling = false;
+        for (size_t i = 0; i < ast->nodes.len && !sibling; i++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
+            sibling = n->kind == K_AST_MODIFIER && n->name_first < n->name_end && same_text(k_em_tok(ast, n->name_first), t);
+        }
+        bool seen = false;
+        for (size_t i = 0; i < ndone; i++) seen = seen || (done[i].len == t.len && memcmp(done[i].ptr, t.ptr, t.len) == 0);
+        if (!sibling || seen || ndone == sizeof done / sizeof done[0]) continue;
+        done[ndone++] = (keel_slice_char){ t.len, (char *)t.ptr };
+        size_t nl = k_mangle_decl(e->inst->module, (keel_slice_char){ t.len, (char *)t.ptr }, true, (keel_slice_char){ sizeof me, me });
+        size_t rest = e->inst->symbol.len - ol;
+        if (nl > sizeof me || nl + rest > sizeof me) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+        memcpy(me + nl, e->inst->symbol.ptr + ol, rest);
+        keel_slice_char sym = { nl + rest, me };
+        if (pass == 0 && !pointer) {
+            char path[NAME_CAP];
+            size_t pl = k_mangle_instance_path(e->inst->module, sym, ".type.h", (keel_slice_char){ sizeof path, path });
+            if (pl > sizeof path) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+            raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n");
+        } else if (pass == 1 && pointer) {
+            if (!*ahead) raw(e, "\n");
+            *ahead = true;
+            raw(e, "typedef struct "); raw_slice(e, sym); raw(e, " "); raw_slice(e, sym); raw(e, ";\n");
+        }
+    }
+}
+
 static void emit_type_header(Emit *e) {
     char path_buf[NAME_CAP], guard_buf[NAME_CAP];
     size_t pn = k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".type.h", (keel_slice_char){ NAME_CAP, path_buf });
@@ -568,7 +620,8 @@ static void emit_type_header(Emit *e) {
      * value, a declaration ahead when only by pointer (backend §4.3.2, rule 2) */
     if (e->inst->unit_len) k_em_instance_type_includes(e);
     bool ahead = false;
-    for (int pass = 0; pass < 2; pass++)
+    for (int pass = 0; pass < 2; pass++) {
+        if (!e->inst->unit_len) sibling_refs(e, pass, &ahead);
         for (size_t k = 0; k < e->inst->argc && e->ok && !e->inst->unit_len; k++) {
             if (!e->inst->arg_module[k].len) {
                 /* a plain type of another module (a `typedef` of `box`): its .type.h, when a field
@@ -600,6 +653,7 @@ static void emit_type_header(Emit *e) {
                 raw(e, "typedef struct "); raw_slice(e, e->inst->arg[k]); raw(e, " "); raw_slice(e, e->inst->arg[k]); raw(e, ";\n");
             }
         }
+    }
     /* without a modifier the instance defines no type: the header only
      * includes keel.type.h (backend §5.2, rule 8) */
     if (has_modifier(e->ast) && !e->inst->proto_fn.len && !ahead) raw(e, "\n");

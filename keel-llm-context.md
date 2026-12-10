@@ -397,7 +397,9 @@ A forma por si só não decide se um programa é aceito. O essencial:
   nunca `goto`, alias, cópia crua ou chamada opaca. Uma chamada reconhecida
   escrita como argumento `parent` vale como temporário (só na análise,
   *desde 0.6.0*): `view(slice.of(a))` depende de `a`, como se fosse escrito em
-  dois passos. Uma posição pode ter um papel de cada eixo (`child invalidates
+  dois passos. Uma função sobre protocolo pode escrever papéis no parâmetro
+  de protocolo e no retorno (`slice.of`: `child C.view of(parent Sliceable C x)`;
+  não herda os dos verbos que chama; *desde 0.6.0*). Uma posição pode ter um papel de cada eixo (`child invalidates
   arena *a`: refaz `a` e invalida o que já saiu dele; *desde 0.6.0*); dois do
   mesmo eixo são `role-position`. O rastreio **não confere o corpo
   da função contra os papéis que ela declara**: é o programa que garante que
@@ -822,9 +824,9 @@ pub inline slice as_slice(slice s, size_t a, size_t b) {
 
 // `slice.of` is a function over `Sliceable`: one instance per concrete type
 // (array, buffer, or anything else that declares `length`+`as_slice`).
-pub inline C.view of(Sliceable C x) { return as_slice(x, 0, length(x)); }
-pub inline C.view of(Sliceable C x, range r) { return as_slice(x, r.first, r.limit); }
-pub inline C.view of(Sliceable C x, size_t a, size_t b) { return as_slice(x, a, b); }
+pub inline child C.view of(parent Sliceable C x) { return as_slice(x, 0, length(x)); }
+pub inline child C.view of(parent Sliceable C x, range r) { return as_slice(x, r.first, r.limit); }
+pub inline child C.view of(parent Sliceable C x, size_t a, size_t b) { return as_slice(x, a, b); }
 
 pub inline child outcome slice clone(parent arena *a, slice s) {
     outcome slice r = {0};

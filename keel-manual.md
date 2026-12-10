@@ -732,6 +732,11 @@ Uma posição pode ter um papel de cada eixo, em qualquer ordem *(desde 0.6.0)*:
 `parent`) e que o que já tinha saído dele deixa de valer. Dois do mesmo eixo
 (`child parent`) são `role-position`.
 
+Uma função sobre protocolo (§4.14 da spec) também escreve papéis, no parâmetro
+de protocolo e no retorno, e eles valem no ponto de chamada *(desde 0.6.0)*:
+`slice.of` é `child C.view of(parent Sliceable C x)`. Ela não herda os papéis
+dos verbos que o corpo chama.
+
 `invalidates` e `consumes` são dois papéis porque descartam coisas
 diferentes: resetar uma arena descarta os produtos, mas o descritor segue em
 uso; liberar uma entidade torna inválida também a própria entidade. A

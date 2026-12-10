@@ -2128,7 +2128,7 @@ O núcleo precisa conhecer a relação de procedência, não o nome do alocador.
 `consumes` registram seus efeitos sobre símbolos conhecidos. Assim, arena,
 pool e bibliotecas do programa usam a mesma análise lexical. Os papéis não
 geram campos nem instruções e não provam corpos C. O programa responde pela
-veracidade do contrato declarado; cópias e aliases continuam fora da análise.
+veracidade do contrato declarado; campos, elementos de contêiner e cópias feitas por expressão continuam fora da análise, e a cópia direta de um símbolo entra nela (abaixo).
 
 O contrato, porém, é conferido onde o corpo o mostra. Um papel que ninguém
 confere é um comentário, e a falta dele esconde justamente o erro que o papel
@@ -2154,6 +2154,90 @@ expressa o primeiro caso; `consumes`, o segundo. A distinção é declarada e n�
 deduzida do nome `reset` ou `free`. Uma arena filha já invalidada pelo pai
 não pode ser revalidada por seu próprio reset: essa chamada já usa um símbolo
 inválido. Uma nova construção substitui a relação anterior.
+
+### Por que uma posição aceita dois papéis, um de cada eixo *(desde 0.6.0)*
+
+Refazer um objeto é, ao mesmo tempo, produzir e invalidar: `arena.from_array(a,
+storage)` torna `a` filho de `storage` e deixa sem dono o que já tinha saído de
+`a`. Com uma palavra por posição, a assinatura só podia dizer uma das duas
+coisas, e a outra ficava no ar: o segundo papel era lido como parte do tipo, em
+silêncio, e `p = list.ptr(s, 0); list.init(s, ...); return *p;` passava.
+
+Os papéis já formam dois eixos independentes, a relação (`parent`/`child`) e a
+invalidação (`invalidates`/`consumes`); a união de papéis de protocolo da §5.1
+(regra 10) já os trata assim. Permitir um de cada eixo é só deixar a sintaxe
+dizer o que a união já dizia. Dois do mesmo eixo contradizem a si mesmos ou se
+repetem, e são `role-position`. A ordem escrita não importa. Fixar uma ordem de
+efeitos faz sentido porque o contrário não: primeiro a invalidação, que olha os
+produtos que o argumento *já tinha*, depois a relação, que o torna produto dos
+`parent` da chamada e válido de novo (regra 9). `child consumes` é aceito e
+redundante com `child invalidates`, o que é inofensivo.
+
+A alternativa era invalidar os descendentes anteriores em toda posição `child`,
+sem sintaxe nova. Foi recusada: um parâmetro `child` de saída usado de forma
+cumulativa (`parse(child buffer *out, ...)` chamado várias vezes, com
+ponteiros para `out` guardados) passaria a dar erro por um efeito que o autor da
+função nunca declarou. Com o papel escrito, quem escreve a biblioteca escolhe, e
+quem a usa lê na assinatura. A gramática não muda: `{ role }` já admitia
+repetição. O custo é a regra 16: uma função que embrulha `arena.from_array` sobre
+o próprio parâmetro precisa repetir `invalidates`, como já precisava repetir
+`parent` ao devolver uma fatia.
+
+### Por que a cópia direta herda a procedência *(desde 0.6.0)*
+
+`alias = p;` não muda o armazenamento, só dá outro nome a ele. Tratar `alias`
+como símbolo sem garantia (regra 10) deixava `reset`, `free` e `return` passarem
+em silêncio justo na forma mais comum de aliás. Resolver isso não pede tipar a
+expressão nem uma análise de fluxo: basta que o lado direito seja um símbolo
+conhecido sozinho. Então `alias` é filho de `p` e herda o que `p` depende. Fica
+ligado aos dois, porque cada ligação cobre um erro diferente: a ligação a `p`
+pega `myfree(p)` com o alias vivo, e a herança das dependências de `p` pega
+`reset(S)` da origem.
+
+Reatribuir `p` depois não pode soltar o alias: o nome `p` passa a designar outro
+valor, mas o valor antigo continua com a sua origem. Por isso, na reatribuição,
+quem dependia de `p` passa a depender do que `p` dependia. É o que o NLL do Rust
+faz com um empréstimo que passava pela variável: atribuir à variável mata o
+caminho que passava por ela, e não o empréstimo do referente. Sem isso, `a = p;
+p = outro; myfree(p);` invalidaria `a` por engano.
+
+Ficou de fora, de propósito: `(y)`, `y.campo`, `*y`, o elemento de um contêiner e
+a cópia feita dentro de uma função sem papéis. Cada uma pede o tipo ou o fluxo da
+expressão, e a análise é lexical (§4.12). Isso tem um uso legítimo: o golden do
+`pool` esconde a cópia com parênteses para continuar exercitando, em execução, a
+verificação de geração que a tradução agora pega no caso direto. Um `y` sem
+dependências não transmite nada, para que `i32 m = n;` com `n` parâmetro não vire
+`role-missing`.
+
+Um `move` (`child *move(invalidates parent *p)`) foi considerado e deixado para
+depois. O destino deveria herdar as dependências de `p`, e não depender de `p`, e
+`p` deveria morrer; com `consumes` e `parent` o resultado cairia junto com `p`,
+o contrário do que se quer. Faltaria um papel de transferência, e isso já é
+linearidade: um sistema de propriedade, bem além do rastreio lexical. Também não
+foi preciso um verbo `copy`: `child T *copy(parent T *p)` já é expressável, mas
+seria opcional, e quem escreve `a = p;` continuaria escapando.
+
+### Por que uma chamada como argumento vale como temporário *(desde 0.6.0)*
+
+`mx.borrow(slice.of(local))` é o idioma natural de construir uma matriz sobre um
+`array` local, e escapava: um argumento que não era símbolo não estabelecia
+relação. Quebrar o aninhamento em temporários nomeados resolve, e dá o mesmo
+efeito que a atribuição em dois passos. Mas escrever o temporário no C emitido
+(com `auto`, em C23) mudaria o C por um motivo que só a análise tem: a emissão
+segue o `.k`, e um perfil C11 teria de fingir o mesmo com outra construção. Por
+isso o temporário existe só na análise: a chamada interna é lida sem efeitos
+(onde ela é reconhecida), e o produto da chamada externa depende do que o retorno
+`child` dela depende, em qualquer profundidade. Os efeitos de `invalidates` e
+`consumes` da chamada interna valem como sempre, pela leitura dela própria.
+
+Duas coisas tornaram isso necessário e suficiente. A primeira é que
+`slice.of` é função sobre protocolo, e esta não herda os papéis dos verbos que
+chama, porque o conjunto de verbos de que ela depende varia por tipo concreto e
+podem existir vários protocolos com o mesmo verbo (§5.1, regra 10). Escrever os
+papéis na própria função (`child C.view of(parent Sliceable C x)`) é explícito e
+não depende de qual instância sai. A segunda é que sem o primeiro a regra do
+temporário não teria o que propagar: a chamada interna precisa dizer, na
+assinatura, de quem o retorno depende.
 
 ### Por que não há from_stack
 

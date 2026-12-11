@@ -45,12 +45,12 @@ refused protocol17 'implementation limit: a `protocol` with more than 16 verbs, 
 
 # `defer [now ...]`: 8 entries
 { printf 'module t;\npub void f(void) {\n    int '; seq_ 'a@' 9 ', '; printf ';\n    defer [now '; seq_ 'int a@' 9 ', '; printf '] { }\n}\n'; } | run defer9
-refused defer9 'a `defer [now ...]` with more than 8 entries: the emitter holds 8 (MAX_CAP in engine/emit/defer.c); capture fewer names, or one struct'
+refused defer9 'a `defer [now ...]` with more than 8 entries: the emitter holds 8 (MAX_CAP in engine/emit/defers.k); capture fewer names, or one struct'
 
 # `parallel` captures: 16
 mkpar() { printf 'module t;\nimport keel.buffer as buffer types;\nimport keel.slice as slice;\nimport keel.parallel as parallel;\npub void f(buffer i32 *xs) {\n    i32 '; seq_ 'c@' "$1" ', '; printf ';\n    parallel v ALL (size_t w : 0..4; slice.slice i32 part : xs; ('; seq_ 'c@' "$1" ', '; printf ')) { }\n}\n'; }
 mkpar 17 | run par17
-refused par17 'a `parallel` capture list with more than 16 names: the emitter holds 16 (MAX_CAPS in engine/emit/parallel.c); capture fewer names, or one struct'
+refused par17 'a `parallel` capture list with more than 16 names: the emitter holds 16 (MAX_CAPS in engine/emit/parallels.k); capture fewer names, or one struct'
 
 # the edits of one line (a `match` with many labels is one line): the text says it is the labels, not the line
 { printf 'module t;\nimport keel.tagged as tagged types;\npub tags T ['; seq_ 'Label_with_a_long_name_@' 15 ', '; printf '];\npub i32 f(tagged T void *s) {\n    match (s) {\n'; seq_ '        Label_with_a_long_name_@: return @;' 15 '

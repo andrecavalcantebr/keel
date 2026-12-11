@@ -26,5 +26,8 @@
 #include "engine/emit/emit_roles.h"     /* generated: module emit.roles */
 #include "engine/emit/emit_extents.h"   /* generated: module emit.extents */
 #include "engine/emit/emit_constexpr_block.h" /* generated: module emit.constexpr_block */
+#include "engine/emit/emit_defers.h"    /* generated: module emit.defers */
+#include "engine/emit/emit_matches.h"   /* generated: module emit.matches */
+#include "engine/emit/emit_parallels.h" /* generated: module emit.parallels */
 
 #endif /* CGEN_ENGINE_EMIT_EMIT_INTERNAL_H */

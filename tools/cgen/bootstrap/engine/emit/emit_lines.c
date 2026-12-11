@@ -1,9 +1,11 @@
 /* emit/emit_lines.c — generated from emit/lines.k by cgen, C11 profile. */
 #include "emit/emit_lines.h"
 #include "emit/emit_constexpr_block.h"
+#include "emit/emit_parallels.h"
 #include "emit/emit_shared.h"
 #include "emit/emit_writer.h"
 #line 1 "emit/lines.k"
+
 
 
 
@@ -246,7 +248,7 @@ void emit_lines_emit_line(Emit *e, size_t ln, size_t a, size_t b) {
 
 
 void emit_lines_emit_split(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
-    size_t cut = k_em_parallel_cut(e->ast, a, b);
+    size_t cut = emit_parallels_parallel_cut(e->ast, a, b);
     if (cut) {
         emit_lines_write_line(e, ln, a, cut, file);
         emit_lines_write_line(e, ln, cut, b, file);

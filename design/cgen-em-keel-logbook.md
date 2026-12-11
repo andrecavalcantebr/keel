@@ -449,3 +449,25 @@ terminou em 8 minutos (62 chamadas). Retrato igual, suíte verde.
   registrada. (b) Em C, `put_range` num módulo de base e `constexpr_block` acima dele eram dois `.c`
   que se chamavam sem custo; em keel o grafo de módulos é um desenho que o `cgen` fiscaliza, e o
   emissor tinha dois ciclos escondidos. O porte funciona como auditoria de arquitetura.
+
+## Fase 1 — `defer`, `match` e `parallel` do emissor (0.6.0, 2026-12-11)
+
+Sétimo cartão (`L7-emissor-defer-match-parallel.md`): `defers`, `matches`, `parallels` (2 060 linhas).
+O cartão já trazia as regras aprendidas no L5/L6 (sem cópia privada, macros e tipos locais em
+`emit_types.h`, e uma licença nova: criar `emit.common` se duas das três precisassem de algo em
+comum). O Haiku levou 24 minutos e 64 chamadas e **não precisou da licença**.
+
+- **Ciclo e solução.** `defer_scope` ↔ `match`: o único elo era `jump_target` chamando
+  `match_break_owner`. Mover `match_break_owner` arrastaria 400 linhas da análise do `match`;
+  o Haiku moveu `jump_target` para `matches` e `lowered_exit` para `defers`: nenhuma cópia, nenhuma
+  API muda, e `defer_scope` deixa de importar `matches`. Melhor que a minha sugestão.
+- **Mensagens de diagnóstico.** As mensagens de limite citavam `defer.c` e `parallel.c`; agora citam
+  `defers.k` e `parallels.k`, e `limit_messages.sh` acompanha. (Texto de diagnóstico do cgen que
+  nomeia arquivo de fonte do próprio cgen é acoplamento ruim; não é achado de spec.)
+- **O `Makefile` tinha um bug de dependência**, visto pelo Haiku duas vezes (L6 e L7): depois de um
+  `.k` mudar, o primeiro `make` ligava um objeto velho, e só o segundo consertava. Causa: a regra
+  `$(kgen_c): $(GENKDIR)/.stamp` sem receita; o `make` não relê o mtime dos `.c` que o carimbo acabou
+  de reescrever. Uma receita vazia (`;`) basta. Consertado e testado (um `.k` tocado reconstrói o
+  objeto na primeira passada). **Lição:** o bug estava na infra que eu escrevi; os agentes o
+  reportaram como "dúvida", e dúvida repetida de dois agentes é bug.
+- Um `keel-name-shadowed` (`win`) e um `typedef` renomeado por precaução (`Plan` → `DeferPlan`).

@@ -22,10 +22,5 @@ size_t emit_defer_scope_exit_target(const KAst *ast, const KAstNode *fn, size_t 
 bool emit_defer_scope_at_fn_scope(const KAst *ast, const KAstNode *fn, size_t j);
 #line 137 "emit/defer_scope.k"
 size_t emit_defer_scope_goto_target(const KAst *ast, const KAstNode *fn, size_t g);
-#line 162 "emit/defer_scope.k"
-KEmJump emit_defer_scope_jump_target(const KAst *ast, const KAstNode *fn, size_t token);
-#line 185 "emit/defer_scope.k"
-KEmExit emit_defer_scope_lowered_exit(const KAst *ast, const KAstNode *fn,
-                          const Edit *ed, size_t count, size_t token);
 
 #endif /* EMIT_EMIT_DEFER_SCOPE_H */

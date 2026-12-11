@@ -433,7 +433,7 @@ void k_em_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->anchor < n->first || is->anchor >= n->end) continue;
-        if (k_em_parallel_interrupted(e, is, a, b, ed, cnt)) continue;
+        if (emit_parallels_parallel_interrupted(e, is, a, b, ed, cnt)) continue;
         if (k_em_handles_implicit_init(ast, is)) {
             size_t at = emit_shared_tok_end(ast, is->anchor);
             if (at > a && at <= b)
@@ -802,7 +802,7 @@ void k_em_use_includes(Emit *e) {
     }
     /* the control symbol of a `parallel` block is a type of keel.parallel */
     for (size_t i = 0; i < ast->islands.len && e->ok; i++)
-        if (k_em_handles_parallel(e, keel_buffer_KIsland_ptr(&ast->islands, i)) && !emit_use_paths_add_include(&s, "keel/keel_parallel.h", 20)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (emit_parallels_handles_parallel(e, keel_buffer_KIsland_ptr(&ast->islands, i)) && !emit_use_paths_add_include(&s, "keel/keel_parallel.h", 20)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     /* a module that also places instances: their .h come with it, whether or not its own code uses them */
     for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
         char path[NAME_CAP];

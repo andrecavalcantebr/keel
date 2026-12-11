@@ -15,6 +15,9 @@ import emit.constexpr_block;
 import emit.indexing;
 import emit.shared;
 import emit.subscript;
+import emit.defers;
+import emit.matches;
+import emit.parallels;
 import_c "engine/emit/emit_types.h";
 
 /* whether island `is` sits inside a declaration that is out (its anchor token) */
@@ -46,9 +49,9 @@ priv bool islands_supported(Emit *e) {
              * rename check below does not apply to it */
             if (emit.arrays.handles_array(ast, is) || k_em_handles_foreach(ast, is) ||
                 emit.indexing.handles_index(ast, is) || emit.constexpr_block.handles_constblock(ast, is) ||
-                k_em_handles_defer(e, is) || k_em_handles_implicit_init(ast, is) || k_em_handles_ref(ast, is) ||
-                emit.elses.handles_else(ast, is) || emit.subscript.handles_subscript(ast, is) || k_em_handles_match(ast, is) ||
-                k_em_handles_parallel(e, is) || k_em_handles_worker_exit(ast, is) ||
+                emit.defers.handles_defer(e, is) || k_em_handles_implicit_init(ast, is) || k_em_handles_ref(ast, is) ||
+                emit.elses.handles_else(ast, is) || emit.subscript.handles_subscript(ast, is) || emit.matches.handles_match(ast, is) ||
+                emit.parallels.handles_parallel(e, is) || emit.parallels.handles_worker_exit(ast, is) ||
                 is->kind == K_ISLAND_EXTENT || emit.extents.handles_column(ast, is)) continue;
             return refuse_island(e, is);
         }

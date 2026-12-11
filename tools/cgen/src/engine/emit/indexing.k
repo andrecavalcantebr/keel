@@ -440,7 +440,7 @@ void edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size
 }
 
 /* the decimal value of the name at token t, a constexpr of a decimal literal, seen from
- * token `at` (constexpr_value; parallel.c reads the count of its workers with it) */
+ * token `at` (constexpr_value; parallels.k reads the count of its workers with it) */
 bool constexpr_value(const KAst *ast, const KAstNode *fn, size_t at, size_t t, long *v) {
     return constexpr_of(ast, fn, at, t, v);
 }

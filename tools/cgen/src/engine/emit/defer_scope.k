@@ -1,5 +1,5 @@
 /* engine/emit/defer_scope.k — the scope and jump target of a token inside a
- * function's body (backend §5.5, §4.6 rule 9), the structural analysis `defer.c`
+ * function's body (backend §5.5, §4.6 rule 9), the structural analysis `defers.k`
  * builds its plan and its lowering on: the `{` that opens the block holding a
  * token, the `}` that closes it, the loop or switch a `break`/`continue` leaves,
  * and the block a `goto`'s label is in. keel-spec §2.4's groups count as one
@@ -157,44 +157,4 @@ size_t goto_target(const KAst *ast, const KAstNode *fn, size_t g) {
         if (q == lo) break;
     }
     return o == lo ? lo : NO_TOKEN;
-}
-
-KEmJump jump_target(const KAst *ast, const KAstNode *fn, size_t token) {
-    KEmJump out = { .kind = K_EM_JUMP_INVALID, .target = NO_TOKEN };
-    if (!fn) return out;
-    if (word(ast, token, "return")) {
-        out.kind = K_EM_JUMP_BLOCK;
-        out.target = fn->body_first - 1;
-    } else if (word(ast, token, "goto")) {
-        out.target = goto_target(ast, fn, token);
-        if (out.target != NO_TOKEN) out.kind = K_EM_JUMP_BLOCK;
-    } else if (word(ast, token, "break")) {
-        size_t open = NO_TOKEN;
-        int owner = k_em_match_break_owner(ast, fn, token, &open);
-        if (owner == 1) return (KEmJump){ .kind = K_EM_JUMP_MATCH, .target = open };
-        out.target = exit_target(ast, fn, token, true);
-        if (out.target != NO_TOKEN) out.kind = K_EM_JUMP_BLOCK;
-        else if (owner == 2) out.kind = K_EM_JUMP_LOCAL;
-    } else if (word(ast, token, "continue")) {
-        out.target = exit_target(ast, fn, token, false);
-        if (out.target != NO_TOKEN) out.kind = K_EM_JUMP_BLOCK;
-    }
-    return out;
-}
-
-KEmExit lowered_exit(const KAst *ast, const KAstNode *fn,
-                          const Edit *ed, size_t count, size_t token) {
-    size_t at = emit.shared.tok_off(ast, token);
-    for (size_t i = 0; i < count; i++) {
-        if (ed[i].flow_exit && ed[i].at == at)
-            return (KEmExit){ K_EM_EXIT_GOTO,
-                { .kind = K_EM_JUMP_BLOCK, .target = ed[i].flow_target } };
-    }
-    KEmExitKind kind = K_EM_EXIT_NONE;
-    if (word(ast, token, "return")) kind = K_EM_EXIT_RETURN;
-    else if (word(ast, token, "break")) kind = K_EM_EXIT_BREAK;
-    else if (word(ast, token, "continue")) kind = K_EM_EXIT_CONTINUE;
-    else if (word(ast, token, "goto")) kind = K_EM_EXIT_GOTO;
-    if (kind == K_EM_EXIT_NONE) return (KEmExit){0};
-    return (KEmExit){ kind, jump_target(ast, fn, token) };
 }

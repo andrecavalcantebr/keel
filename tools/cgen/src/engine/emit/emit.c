@@ -24,9 +24,9 @@ typedef void (*Analyzer)(Emit *, const KAstNode *, size_t, size_t, Edit *, size_
  * their edits, so it must run after the edits for match and parallel exist. */
 static const Analyzer fn_analyzers[] = {
     emit_roles_edits_roles, emit_roles_edits_range_check, emit_arrays_edits_array, k_em_edits_foreach,
-    emit_constexpr_block_edits_constblock, emit_indexing_edits_index, emit_elses_edits_else, k_em_edits_match,
-    k_em_edits_parallel, k_em_edits_worker_exit, emit_subscript_edits_subscript, emit_rangelit_edits_rangelit,
-    emit_routine_edits_routine, emit_extents_edits_column, emit_core_edits_core, k_em_edits_defer,
+    emit_constexpr_block_edits_constblock, emit_indexing_edits_index, emit_elses_edits_else, emit_matches_edits_match,
+    emit_parallels_edits_parallel, emit_parallels_edits_worker_exit, emit_subscript_edits_subscript, emit_rangelit_edits_rangelit,
+    emit_routine_edits_routine, emit_extents_edits_column, emit_core_edits_core, emit_defers_edits_defer,
 };
 enum { N_ANALYZERS = sizeof fn_analyzers / sizeof fn_analyzers[0] };
 

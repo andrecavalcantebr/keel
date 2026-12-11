@@ -6,6 +6,7 @@ import_c <string.h>;
 import emit.shared;
 import emit.constexpr_block;
 import emit.writer;
+import emit.parallels;
 import_c "engine/emit/emit_types.h";
 
 /* Comments leave the generated text and their lines stay (backend §6, rule 3):
@@ -240,7 +241,7 @@ pub void emit_line(Emit *e, size_t ln, size_t a, size_t b) {
 /* one source line [a, b) with its .k number; a one-line parallel block is written as two
  * parts (its header, and its body from the cut on), so the body gets its own #line */
 pub void emit_split(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
-    size_t cut = k_em_parallel_cut(e->ast, a, b);
+    size_t cut = emit.parallels.parallel_cut(e->ast, a, b);
     if (cut) {
         write_line(e, ln, a, cut, file);
         write_line(e, ln, cut, b, file);

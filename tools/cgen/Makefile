@@ -70,7 +70,9 @@ kgen: $(GENKDIR)/.stamp
 
 # one stamp for all the modules: the stage 0 writes a file only when its content changes, so a
 # module's object is rebuilt only when its C really changed
-$(kgen_c): $(GENKDIR)/.stamp
+# the empty recipe matters: without one, make keeps the mtime it read before the stamp ran, and the
+# objects of a module the stage 0 just rewrote are not rebuilt until the next `make`
+$(kgen_c): $(GENKDIR)/.stamp ;
 ifeq ($(HAVE_STAGE0),yes)
 $(GENKDIR)/.stamp: $(ksources)
 	@mkdir -p $(GENKDIR)/engine

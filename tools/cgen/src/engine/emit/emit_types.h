@@ -14,7 +14,7 @@
 #define LINE_CAP 1024           /* one changed source line, or one prototype */
 #define MAX_EDITS (LINE_CAP / 2)   /* the edits of one line: an edit takes at least 2 bytes of the source or puts 2 in the line (a TAG, a rename), so a line that fits LINE_CAP never has more */
 #define SCRATCH_CAP 2048        /* the text that the edits of a line point to */
-#define PAR_HEADER_CAP 1000     /* the header of a one-line or multi-line parallel block (parallel.c) */
+#define PAR_HEADER_CAP 1000     /* the header of a one-line or multi-line parallel block (parallels.k) */
 
 typedef enum {
     EDIT_DROP, EDIT_RENAME, EDIT_ASSERT, EDIT_STATIC, EDIT_TAG,
@@ -180,7 +180,7 @@ typedef struct { char path[MAX_INCLUDES][NAME_CAP]; size_t len[MAX_INCLUDES]; si
 bool k_em_own_declaration(const Emit *e, const char *sym, size_t len);
 
 /* defer_scope.k: the scope and jump target of a token inside a function's
- * body (backend §5.5, §4.6 rule 9); shared with defer.c */
+ * body (backend §5.5, §4.6 rule 9); shared with defers.k */
 const KAstNode *emit_defer_scope_fn_of(const KAst *ast, size_t tok);
 /* A source jump's owner. BLOCK names the opening brace of the exited scope;
  * MATCH names the match opening brace; WORKER names the parallel worker's
@@ -196,12 +196,6 @@ typedef enum { K_EM_EXIT_NONE, K_EM_EXIT_RETURN, K_EM_EXIT_BREAK,
                K_EM_EXIT_CONTINUE, K_EM_EXIT_GOTO } KEmExitKind;
 typedef struct { KEmExitKind kind; KEmJump jump; } KEmExit;
 /* The C exit after other constructions have added their lowering edits. */
-/* match.c: 0 no enclosing match, 1 the arm owns this break, 2 a nested
- * construct owns it, -1 an unsupported depth; open receives the match brace. */
-int k_em_match_break_owner(const KAst *ast, const KAstNode *fn, size_t token, size_t *open);
-/* parallel.c: resolve win/fail once and fill the same destination record. */
-bool k_em_parallel_worker_target(const KAst *ast, size_t token, KEmJump *out);
-
 /* ---- the construction files: one file each (codegen design E5) ----
  * edits_X: the edits this construction makes inside the function `fn`, in the
  * source [a, b), appended to `ed` (cnt counts them).
@@ -238,26 +232,9 @@ typedef struct {
 
 /* elses.k: the `else` of a result (spec §4.10, backend §5.12) */
 /* the W(&x, of a default whose value is on a later line: after uses.c, see elses.k */
-/* parallel.c: the `parallel` block, the `win;`/`fail;` of its worker and the interrupted
- * query (backend §5.9). k_em_parallel_interrupted writes the edit for a call island and
- * answers true, or answers false and leaves the island to uses.c. */
-void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-void k_em_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_parallel(Emit *e, const KIsland *is);
-bool k_em_handles_worker_exit(const KAst *ast, const KIsland *is);
-/* the offset where the body of a one-line parallel block begins, when its header lies in [a, b);
- * 0 otherwise. emit_range writes the line in two parts there, so the body gets its own #line. */
-size_t k_em_parallel_cut(const KAst *ast, size_t a, size_t b);
-bool k_em_parallel_interrupted(Emit *e, const KIsland *is, size_t a, size_t b, Edit *ed, size_t *cnt);
-/* match.c: the `match` of a tagged label (backend §5.6) */
-void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_match(const KAst *ast, const KIsland *is);
 
 /* subscript.k: `x[i]` and `x[a..b]` over a modifier instance (backend §5.3) */
 
-/* defer.c: `defer` (backend §5.5) */
-void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_defer(Emit *e, const KIsland *is);
 
 /* core.k: the verbs of the core, which are not calls to a module
  * (`keel.length` over an `array`, backend §5.3 rule 7). */

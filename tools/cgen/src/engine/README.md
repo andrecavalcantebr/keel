@@ -436,7 +436,7 @@ hoje: **54 dos 57 casos do `golden/` saem byte a byte, nos dois perfis**, e a
 base inteira (`test/cgen/base.sh`). Os oráculos são `test/cgen/gen_golden.sh`
 (com a tabela `test/cgen/gen/golden-cases.txt`) e `test/cgen/base.sh`. O caso
 032 (`defer` com `goto` e em bloco interno, backend §5.5.2 r6) foi o último a
-fechar: `goto` deixou de ser recusa geral de `defer.c`, e o `defer` de bloco
+fechar: `goto` deixou de ser recusa geral de `defers.k`, e o `defer` de bloco
 interno saiu da forma de ladder-por-bloco (que não existe sem marca em
 runtime) para inline em toda saída do bloco, com a ladder só do escopo da
 função.

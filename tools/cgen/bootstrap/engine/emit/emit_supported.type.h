@@ -8,7 +8,7 @@
 #include <string.h>
 #include "engine/names.h"
 #include "engine/symtab.h"
-#line 18 "emit/supported.k"
+#line 21 "emit/supported.k"
 #include "engine/emit/emit_types.h"
 
 #endif /* EMIT_EMIT_SUPPORTED_TYPE_H */

@@ -1,6 +1,10 @@
 # cgen em keel — plano de desenvolvimento
 
-**Estado em 2026-12-10:** a 0.5.0 está publicada; a branch `0.6.0` fechou a Fase 0 em
+**Estado em 2026-12-11:** a Fase 1 (porte de nível 1, transliteração) está feita na branch
+`0.6.0`: todo o motor e a ferramenta, menos `main.c`, `build_info.c` e `memory.c`, estão em
+`.k` (58 módulos), com os dois oráculos e `make asan` verdes e o desempenho dentro da linha de
+base; o relato está no logbook. **Estado em 2026-12-10:** a 0.5.0 está publicada; a branch
+`0.6.0` fechou a Fase 0 em
 C, **menos o item 4** (a base real no lugar do `transform`), cuja sondagem está no
 [logbook](cgen-em-keel-logbook.md#item-4--a-base-real-sob-o-cgen-aberto-o-que-a-sondagem-mostrou).
 As fases e versões abaixo são o plano de 2026-11-25, não um relatório de execução; o

@@ -54,6 +54,20 @@ os cabeçalhos de tipos (`args.h`, `cli_limits.h`).
 um cabeçalho do sistema ou do projeto, renomeie o módulo e registre. Em cada `.k`:
 `import_c "tool/tool_types.h";`, **nunca** a fachada (ciclo de inclusão).
 
+## Atualização (segunda tentativa)
+
+Uma primeira tentativa parou numa decisão que agora está tomada; o trabalho dela está salvo em
+`/tmp/l11/` (se a pasta ainda existir): `wip/tool/*.k` (13 módulos + `tool_types.h`),
+`l11-wip.patch`, `conv.py`, `rename_in_fn.py`, e o relatório antigo em `tools/agents/reports/`.
+Reaproveite, conferindo cada arquivo; a tabela de nomes daquele relatório vale.
+
+- **`_POSIX_C_SOURCE`:** o `Makefile`, os testes e o `dist` já compilam com
+  `-D_POSIX_C_SOURCE=200809L`. Os `.k` **não** devem ter `#define _POSIX_C_SOURCE` (num `.k` ele sai
+  depois do `<stdint.h>` do prelúdio e não vale; é o achado G). Se algum `.c` ainda o define, deixe.
+- `loading` exporta `diagnostics` (não `report`, que colide com `import report`).
+- Ao remover `.c`, rode `make -C tools/cgen clean` antes do `verify`, senão sobram `.d` velhos.
+- O Makefile, os testes e o `dist` já estão prontos para a raiz `src/tool`; não os edite.
+
 ## Testes
 
 `test/cgen/unit/tool/*.sh` e `test/cgen/cli/*.sh`: os `SRC=` e as listas de arquivos que citam um

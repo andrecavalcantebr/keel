@@ -517,3 +517,26 @@ Nono cartão (`L9-emissor-entrada.md`): `nodes` (era `emit.c`), `files` e `insta
   de quem conhece a spec, e eu a fiz verificando cada repro no `cgen` antes de aceitar.
 - **O que falta no emissor.** Os comentários dos `.k` ainda citam `emit.c`, `files.c`, `instance.c` e
   outros (prosa, cerca de vinte `.k`).
+
+## Fase 1 — as ilhas do parser (0.6.0, 2026-12-11)
+
+Décimo cartão (`L10-ilhas-do-parser.md`): os seis `parser_islands*.c` (6 900 linhas, a parte
+mais densa do motor) viraram **um** módulo, `parser.islands` (`islands.k`, 7 136 linhas). 14 minutos e
+47 chamadas do Haiku, que escreveu dois scripts (colados no relatório) em vez de ler o arquivo.
+
+- **Por que um módulo só.** Medi antes de escrever o cartão: o grafo de chamadas entre os seis
+  arquivos tem ciclo em quase todos os pares (`parser_islands.c` é a base, chamada ~2 000 vezes
+  pelos outros, e chama de volta `flow`, `types`, `closure` e `checks`). O `cgen` recusa `import`
+  em ciclo, então dividir exigiria redesenho; fundir mantém o comportamento e deixa o desenho do
+  motor como estava: a dívida está nomeada para o nível 2, com a medida do grafo.
+- **Só duas funções saem do módulo** (`collect`, `collect_instance`); as outras 200 são `priv`, mais
+  129 rascunhos (`priv T f(...);`) que fazem o papel dos protótipos de `parser_islands_internal.h`.
+- **Dificuldades.** 26 `keel-name-shadowed` (locais `module`, `type`, `decl`...) e um `reserved-name`
+  (`keel_decl`): resolvidos por renomeação local. O `make -j8` de um build limpo foi de 9,4 s a
+  12,6 s (medida ruidosa; o tempo oficial é o do `gen_golden`).
+- **Lições.** (a) Um módulo grande não é problema para o `cgen` (7 mil linhas passam sem
+  `implementation-limit`). (b) 26 sombreamentos de nome em 7 mil linhas mostram o que o porte
+  de qualquer base C vai achar: variáveis chamadas `module`, `type`, `decl`. São legais em C, e a
+  keel pede outro nome. (c) O "nível 2" é, antes de tudo, desfazer ciclos: o próximo passo do
+  projeto é a camada `emit.put`, a de baixo de `parser.islands`, o que `shared` deve parar de
+  carregar; o grafo de módulos é o desenho que o motor nunca teve.

@@ -177,7 +177,7 @@ pub bool foreign_island(const KAst *ast, const KIsland *is) {
     Detail d;
     if (!emit.common.detail_of(ast, is, &d)) return false;
     /* a generic's tree has islands only as one of its instances reads it: the type
-       and the call carry the instance's symbol (k_collect_instance_islands) */
+       and the call carry the instance's symbol (parser_islands_collect_instance) */
     if (emit.generic.module_is_generic(ast) && (is->kind == K_ISLAND_TYPE || is->kind == K_ISLAND_CALL)) return true;
     if (!declared_here(ast, &d)) return true;
     return is->kind == K_ISLAND_CALL && (own_call_rewritten(&d) || own_protocol_call(ast, &d));

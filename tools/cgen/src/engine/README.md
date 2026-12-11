@@ -25,14 +25,9 @@ Os subdiretórios `lexer/`, `parser/` e `emit/` guardam cada um os seus `.c` e o
 | `parser/keel.k` | ponto de entrada, `parser.keel.dump_tokens(input, output, diagnostics)` (C: `parser_keel_dump_tokens`); por ora, o despejo de tokens do `--stop-after=lex` ([desenho do cgen §5.1](../../../../design/cgen-tool.md#51---stop-afterlex)) |
 | `ast.h`, `ast.c` | AST de nível de arquivo, com spans de tokens e fonte persistente; coleta de `module`, imports e declarações para M2 |
 | `parser/dump.k` | projeta essa AST no formato `--stop-after=parse` (níveis `header`, `decl`, `inst` e `ilha`) |
-| `parser/parser_islands.c`, `islands.h` | passagem 3, entrada `k_collect_islands`, e as seções de locais, protocolos, chamadas, `seeds from calls` e `extern_c and main`: as ilhas `type`, `name`, `call`, `ref` e `implicit-init` ([parser-design §3.2](../../../../design/parser-design.md)) |
-| `parser/parser_islands_internal.h` | interno à passagem 3: tipos, macros e protótipos que os seis `parser_islands*.c` dividem; não é API do motor |
-| `parser/parser_islands_types.c` | passagem 3: tipos de contêiner, nomes e as declarações lidas antes de imprimir as ilhas |
-| `parser/parser_islands_index.c` | passagem 3, etapa 4b: `array`, `array-index`, `index` e `range-index` |
-| `parser/parser_islands_flow.c` | passagem 3, etapas 4c a 4h: `defer`, `foreach`, `walk`, `match`, `parallel`, `win`, `fail`, `extent` e `the else of a result` |
-| `parser/parser_islands_closure.c` | passagem 3, etapa 4i e spec §4.3, §4.12: fechamento das instâncias, proveniência, invalidação e a `instance` de cada verbo |
-| `parser/parser_islands_checks.c` | passagem 3: nomes entre módulos, declarações da passagem 2, declarações de protocolo, parâmetros e `layout` |
-| `parser/` (`parser.h`, `parser_types.h`, os `*.k` portados e `parser_islands*.c`), `symtab.h` | [parser-design.md](../../../../design/parser-design.md) |
+| `parser/islands.k`, `islands.h`, `islands_types.h` | passagem 3, módulo `parser.islands` (um módulo só: o grafo de chamadas das seis partes tem ciclos). Entradas `collect` e `collect_instance` (C `parser_islands_collect` e `parser_islands_collect_instance`); as seções de contêiner e nomes, `array`, `index`, `defer`, `foreach`, `walk`, `match`, `parallel`, `win`, `fail`, `extent`, `the else of a result`, o fechamento das instâncias e a proveniência, e as checagens da passagem 2. `islands.h` é a fachada; `islands_types.h` tem `KIslandInstance` |
+| `parser/islands_internal.h` | interno ao módulo `parser.islands`: tipos e macros que as suas funções dividem; não é API do motor |
+| `parser/` (`parser.h`, `parser_types.h`, os `*.k` portados), `symtab.h` | [parser-design.md](../../../../design/parser-design.md) |
 | `emit/` | [codegen-design.md](../../../../design/codegen-design.md) |
 | `diag.h`, `diag.c` | [diag-design.md](../../../../design/diag-design.md): o sink, que acumula na memória dada por quem chama; a tabela tem por ora só os diagnósticos do lexer |
 
@@ -63,7 +58,7 @@ não foram alterados. `PARSE_LEVEL=inst make check` verifica esse marco.
 
 ## Ilhas, etapas 4a e 4b (2026-09-29)
 
-`k_collect_islands` (`parser_islands.c`) roda depois de `k_collect_instances`,
+`parser_islands_collect` (`parser/islands.k`) roda depois de `k_collect_instances`,
 sobre as declarações `func` e `var` do próprio arquivo, em assinatura e em
 corpo, e preenche `KAst.islands` (ordenado pela âncora) e `KAst.island_text`
 (a coluna de detalhe, já formatada). O módulo genérico não tem ilhas concretas,
@@ -314,7 +309,7 @@ inteiros, e `run.sh` compara o nível `ilha` sem filtro de espécie.
 
 ## Etapa 4i: o fecho das instâncias (2026-10-02)
 
-Depois das ilhas, `close_instances` (`parser_islands.c`) fecha o conjunto: as
+Depois das ilhas, `close_instances` (`parser/islands.k`) fecha o conjunto: as
 sementes são as instâncias que o módulo escreve (`inst`), e cada verbo
 disponível de uma instância acrescenta as instâncias que o seu retorno e os
 seus parâmetros mencionam, com os argumentos substituídos (codegen §7.3), até
@@ -419,7 +414,7 @@ instância).
 Fora: os sete de molde, v1.
 `instance-depth` fechou em 2026-11-07; `specific-format-unavailable` engavetado na mesma data
 (o `#error` já resolve, acima); `indirect-import` fechou em 2026-11-07 também —
-`isl_module_alias` (parser_islands.c) e `emit_use_paths_header_of` (emit/use_paths.k)
+`isl_module_alias` (`parser/islands.k`) e `emit_use_paths_header_of` (emit/use_paths.k)
 agora alcançam o fecho transitivo dos imports diretos do arquivo, cada um com
 sua própria varredura (o segundo não tem acesso ao `Ctx` do primeiro).
 `dim-generates-declaration` saiu do catálogo na mesma data: o caso que o

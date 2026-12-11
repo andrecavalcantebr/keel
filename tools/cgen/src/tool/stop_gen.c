@@ -268,7 +268,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
         /* `generic` is `ast` itself for a function over a protocol that is not inside a
            generic module (the common case): its islands and closure are still its own
            module's, and the body's own calls (`limit(items)`) already have the right
-           ones, from the ordinary parse — k_collect_instance_islands is for resolving a
+           ones, from the ordinary parse — parser_islands_collect_instance is for resolving a
            true generic's binders, wipes the islands outright (not just appends), and
            returns false at once when the module is not generic (k itself tells which
            case this is: found only for a concrete type that is a generic instance) */
@@ -278,7 +278,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
         size_t save_unavailable = generic->unavailable.len;
         char src_buf[8192];
         keel_slice_char src_path = source_path(gen, src_buf, sizeof src_buf - 1);
-        if (k) k_collect_instance_islands(generic, &ii, &scratch, true);
+        if (k) parser_islands_collect_instance(generic, &ii, &scratch, true);
         bool draft_use = report_draft_uses(generic, src_buf, src_path.len, &scratch);
         int rc = 0;
         for (int w = 0; w < 2 && !rc && !draft_use; w++) {
@@ -375,7 +375,7 @@ static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, 
         KDiagnostic scratch_items[256];
         KDiagnosticSink scratch;
         diag_init(&scratch, scratch_items, 256);
-        k_collect_instance_islands(generic, &ii, &scratch, true);
+        parser_islands_collect_instance(generic, &ii, &scratch, true);
         char src_buf[8192];
         keel_slice_char src_path = source_path(gen, src_buf, sizeof src_buf - 1);
         if (report_draft_uses(generic, src_buf, src_path.len, &scratch)) return 1;

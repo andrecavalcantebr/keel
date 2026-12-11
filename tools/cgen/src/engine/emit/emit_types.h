@@ -113,7 +113,7 @@ keel_slice_char emit_instances_closure_file_symbol(const KAst *user, const KClos
 bool emit_instances_is_unit_typedef(const Emit *e, const KAstNode *d);
 bool emit_instances_verb_on_modifier(const Emit *e, const KAstNode *fn);
 /* emit.c: the .h of the instance e->inst, written by the module emitter over the
- * generic's tree and the instance's islands (k_collect_instance_islands) */
+ * generic's tree and the instance's islands (parser_islands_collect_instance) */
 void emit_files_instance_h(Emit *e);
 /* whether the file being written leaves the declaration `n` out (emit.c) */
 /* whether `n` belongs to another modifier of the generic than the instance's: a

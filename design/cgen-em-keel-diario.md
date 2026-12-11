@@ -1,0 +1,63 @@
+# cgen em keel — diário do porte
+
+Documento **não normativo**. Registra, fase por fase, como o `cgen` passa de C
+para keel: o que foi portado, o que tropeçou, o que ganhou e o que vale para
+quem for portar um projeto C médio. É o rascunho do relato de adoção da 1.0.0;
+o plano está em [`cgen-em-keel.md`](cgen-em-keel.md) (§12 define este modelo).
+
+Regras do diário:
+
+- Uma entrada por fase fechada, escrita **no dia em que a fase fecha**, não
+  depois: o que se esquece primeiro é o atrito.
+- O fato vem com o commit ou o achado que o prova. Opinião fica marcada como
+  tal.
+- Dificuldade que virou achado leva o link para `achados/`; dificuldade que
+  era do porte (e não da keel) também entra, porque é o que o leitor vai
+  encontrar.
+- Números são medidos (`wc -l`, `test/cgen/perf-baseline.txt`), nunca estimados.
+
+> © 2026 Faculdade de Engenharia Elétrica e de Computação, Universidade
+> Federal do Amazonas (FEEC/UFAM). Licenciado sob
+> [CC BY-SA 4.0](../LICENSE-DOCS.md) ([tradução](../LICENSE-DOCS.pt.md)).
+
+---
+
+## Modelo de entrada
+
+```
+### Fase N — título (versão, data de fechamento)
+
+- **O que portou.** Módulos; nível do plano §5 (1 transliteração, 2 keel de verdade).
+- **Dificuldades.** O que tropeçou; link para o achado quando virou um.
+- **Ganhos e prejuízos.** Legibilidade; linhas do .k contra o .c; o que
+  outcome/match/defer/foreach substituíram e como ficou.
+- **Métricas.** Linhas antes/depois; gen_golden.sh e pico de arena contra
+  test/cgen/perf-baseline.txt.
+- **Lições.** O que vale fora do cgen.
+```
+
+## Antes do porte (2026-11 a 2026-12)
+
+Antes de portar uma linha, o projeto já ensinou coisas que valem para qualquer
+migração C → keel. Ficam aqui porque são parte da história, e porque foram
+aprendidas **usando** a linguagem em código de verdade, não testando-a.
+
+- **Bibliotecas reais antes do projeto real.** A `keel_libs` (hoje `hull`:
+  `coll`, `str`, `matrix`, `tensor`) foi escrita para depurar a linguagem. Os
+  achados que ela produziu (typedef de outro módulo na instância, `walk` sobre
+  typedef, `dim` em instância, procedência de empréstimos) eram invisíveis ao
+  `golden/`, que é escrito por quem conhece a linguagem. *Lição:* antes de
+  migrar o programa, migre uma biblioteca que ele usaria; os defeitos de
+  fronteira aparecem lá, mais baratos.
+- **O porte começa pela varredura do gerador, não pelo porte.** O ROADMAP §5
+  decidiu (2026-11-27) reduzir os caminhos paralelos do gerador antes de
+  portá-lo, para não levar duplicação para keel. *Lição:* arrumar em C o que é
+  confuso antes de traduzir; keel não conserta estrutura ruim.
+- **Oráculo escrito à mão, independente da ferramenta.** O `golden/` não é
+  capturado do `cgen`; o aceite de cada estágio é gerar o `expected/` byte a
+  byte. *Lição:* um porte sem oráculo externo ao código portado só mede se o
+  porte concorda consigo mesmo.
+
+## Fase 0 — arrumar a casa (em andamento)
+
+*(a preencher quando fechar)*

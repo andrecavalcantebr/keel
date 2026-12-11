@@ -7,7 +7,7 @@
 
 #define EM_DASH "\xE2\x80\x94"  /* U+2014: the dash of every header comment */
 
-#define skip k_em_skip
+#define skip emit_generic_skip
 
 /* .type.h: the typedefs, the opaque C, the import_c lines and the body of
  * `extern_c [type_h]`, each with its own .k line (cgen design §8.3). A line
@@ -27,7 +27,7 @@ static void type_h_body(Emit *e) {
     for (size_t i = 0; i < ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         size_t a, b;
-        if (k_em_generic_out(ast, n)) continue;
+        if (emit_generic_generic_out(ast, n)) continue;
         if (is_directive_opaque(ast, n)) {
             a = emit_shared_line_start(e, emit_shared_first_off(e, n));
             if (a < e->done) a = e->done;
@@ -84,7 +84,7 @@ static void raw(Emit *e, const char *s);
  * `static inline` too, under its own name, never exported (backend §4.3.2,
  * rule 6: privacy is by name, not by linkage). In a generic module this
  * reaches a `priv inline` that names neither `T` nor the modifier: it does
- * not belong to any one instance (k_em_skip keeps it out of those), so it is
+ * not belong to any one instance (emit_generic_skip keeps it out of those), so it is
  * the bare module's own .h that writes it once — the same file a `pub` one
  * of these already shares, never replicated, so two instances in the same
  * translation unit cannot redefine it. */
@@ -142,7 +142,7 @@ static void h_body(Emit *e) {
 static bool type_h_has_content(const Emit *e) {
     for (size_t i = 0; i < e->ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (k_em_generic_out(e->ast, n)) continue;
+        if (emit_generic_generic_out(e->ast, n)) continue;
         KAstKind k = n->kind;
         if (k == K_AST_IMPORT_C || k == K_AST_TYPE || k == K_AST_OPAQUE || k == K_AST_CONSTEXPR || k == K_AST_TAGS) return true;
         if (k == K_AST_EXTERN_C && emit_decls_extern_c_type_h(e->ast, n)) return true;
@@ -216,7 +216,7 @@ static void emit_header(Emit *e, KEmitFile which) {
         if (!e->inst) k_em_type_h_includes(e);
     } else {
         raw(e, "#include \""); raw_slice(e, type_path); raw(e, "\"\n");
-        if (e->inst && k_em_uses_share(e)) { raw(e, "#include \""); raw_slice(e, own_type); raw(e, "\"\n"); }
+        if (e->inst && emit_decls_uses_share(e)) { raw(e, "#include \""); raw_slice(e, own_type); raw(e, "\"\n"); }
         k_em_h_type_includes(e);
     }
     if (block && has_content) raw(e, "\n");
@@ -295,7 +295,7 @@ static void emit_c(Emit *e) {
             if (emit_decls_is_pub_inline(e->ast, n)) empty = true;   /* its body is in the .h */
             /* a function over a protocol (spec §4.14): one instance per concrete type, none of
                them this module's own common translation (backend §5.19) */
-            else if (n->kind == K_AST_FUNCTION && k_em_generic_out(e->ast, n)) empty = true;
+            else if (n->kind == K_AST_FUNCTION && emit_generic_generic_out(e->ast, n)) empty = true;
             else if (n->kind == K_AST_FUNCTION || n->kind == K_AST_VARIABLE) fn = true;
             else if (n->kind == K_AST_EXTERN_C && emit_decls_extern_c_priv(e->ast, n)) {
                 /* a priv extern_c: its text is the .c's (backend §4.3.2, rule 10); its braces are not.
@@ -437,7 +437,7 @@ size_t k_emit_file(const KAst *ast, keel_slice_char module, keel_slice_char src_
     if (which == K_EMIT_ENTRY) {
         emit_entry(&e);
     } else {
-        if (!k_em_supported(&e)) { say_refusal(&e, opt.refusal); return K_EMIT_UNSUPPORTED; }
+        if (!emit_supported_supported(&e)) { say_refusal(&e, opt.refusal); return K_EMIT_UNSUPPORTED; }
         if (which == K_EMIT_C) emit_c(&e);
         else emit_header(&e, which);
     }

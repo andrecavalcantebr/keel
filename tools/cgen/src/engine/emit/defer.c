@@ -399,7 +399,7 @@ static void put_body_bytes(Emit *e, const Defer *d, size_t n, size_t p, size_t q
 /* The body of a defer into e->buf: the tokens of the statement, through its last
  * one (the `;`, or the `}` of a block), with the gaps between them as written and
  * every name renamed as in the C text (put_body_bytes). The verified indices of the
- * body are the index edits of the body's bytes (k_em_edits_index, as put_expr does
+ * body are the index edits of the body's bytes (emit_indexing_edits_index, as put_expr does
  * for an inline return): `v[i]` is `v[keel_index(i, 3)]`, a literal index keeps its
  * bracket. A line break of the body ends the record and starts the next one, mapped
  * to the next .k line (kw is the defer's keyword, on the first). */
@@ -409,7 +409,7 @@ static void put_body(Emit *e, const KAstNode *fn, const Defer *d, size_t n, size
     size_t a = emit_shared_tok_off(ast, d->body), b = emit_shared_tok_end(ast, d->semi), pos = a;
     Edit ix[MAX_EDITS];
     size_t cnt = 0;
-    k_em_edits_index(e, fn, a, b, ix, &cnt);
+    emit_indexing_edits_index(e, fn, a, b, ix, &cnt);
     emit_shared_sort_edits(ix, 0, cnt);
     for (size_t k = 0; k < cnt && e->ok; k++) {
         put_body_bytes(e, d, n, pos, ix[k].at, &ln);
@@ -559,7 +559,7 @@ static void put_span(Emit *e, size_t from, size_t to, size_t p, size_t q) {
 }
 
 /* The expression of an inline `return`, tokens [from, to), written into e->buf as the
- * source has it, with the indices verified (index.c: keel_index around each index
+ * source has it, with the indices verified (indexing.k: keel_index around each index
  * that is not a checked decimal, a comma as `][`) and every name renamed. The index
  * edits are computed here and applied at their token boundaries: the statement is
  * rebuilt whole, so the edits of the line that it spans are dropped (inline_exit). */
@@ -568,7 +568,7 @@ static void put_expr(Emit *e, const KAstNode *fn, size_t from, size_t to) {
     Edit ix[MAX_EDITS];
     size_t n = 0;
     size_t a = emit_shared_tok_off(ast, from), b = emit_shared_tok_end(ast, to - 1), pos = a;
-    k_em_edits_index(e, fn, a, b, ix, &n);
+    emit_indexing_edits_index(e, fn, a, b, ix, &n);
     emit_shared_sort_edits(ix, 0, n);
     for (size_t k = 0; k < n && e->ok; k++) {
         put_span(e, from, to, pos, ix[k].at);

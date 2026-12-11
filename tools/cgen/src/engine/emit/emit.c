@@ -3,8 +3,8 @@
  * the edits a node makes in a source span, in the order the output needs: the
  * declaration (decls.c) and the constructions of a function body (one file
  * each). The files are assembled in files.c, the partition of a generic module
- * is in generic.c, the lines are written in lines.c, and the slice is tested in
- * supported.c. No I/O, no allocation. */
+ * is in generic.k, the lines are written in lines.c, and the slice is tested in
+ * supported.k. No I/O, no allocation. */
 #include <string.h>
 #include "engine/emit/emit_internal.h"
 #include "engine/names.h"
@@ -23,10 +23,10 @@ typedef void (*Analyzer)(Emit *, const KAstNode *, size_t, size_t, Edit *, size_
 /* Lower the other constructions first. Defer consumes the C exits attached to
  * their edits, so it must run after the edits for match and parallel exist. */
 static const Analyzer fn_analyzers[] = {
-    k_em_edits_roles, k_em_edits_range_check, k_em_edits_array, k_em_edits_foreach,
-    k_em_edits_constblock, k_em_edits_index, k_em_edits_else, k_em_edits_match,
-    k_em_edits_parallel, k_em_edits_worker_exit, k_em_edits_subscript, k_em_edits_rangelit,
-    k_em_edits_routine, k_em_edits_column, k_em_edits_core, k_em_edits_defer,
+    k_em_edits_roles, k_em_edits_range_check, emit_arrays_edits_array, k_em_edits_foreach,
+    k_em_edits_constblock, emit_indexing_edits_index, emit_elses_edits_else, k_em_edits_match,
+    k_em_edits_parallel, k_em_edits_worker_exit, emit_subscript_edits_subscript, emit_rangelit_edits_rangelit,
+    k_em_edits_routine, k_em_edits_column, emit_core_edits_core, k_em_edits_defer,
 };
 enum { N_ANALYZERS = sizeof fn_analyzers / sizeof fn_analyzers[0] };
 
@@ -80,10 +80,10 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
         }
         emit_shared_sort_edits(ed, before, *cnt);
     }
-    /* an `array` variable at file scope (array.c) */
+    /* an `array` variable at file scope (arrays.k) */
     if (n->kind == K_AST_VARIABLE) {
         size_t before = *cnt;
-        k_em_edits_array(e, n, a, b, ed, cnt);
+        emit_arrays_edits_array(e, n, a, b, ed, cnt);
         k_em_edits_routine(e, n, a, b, ed, cnt);
         emit_shared_sort_edits(ed, before, *cnt);
     }
@@ -92,12 +92,12 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
     /* a default whose value starts a line of its own: after uses.c, which drops the edits in a call it rewrites */
     if (n->kind == K_AST_FUNCTION) {
         size_t before = *cnt;
-        k_em_edits_else_tail(e, n, a, b, ed, cnt);
+        emit_elses_edits_else_tail(e, n, a, b, ed, cnt);
         emit_shared_sort_edits(ed, before, *cnt);
     }
-    /* the `array` fields of a struct (array.c); an extent's columns are its own (extent.c) */
+    /* the `array` fields of a struct (arrays.k); an extent's columns are its own (extent.c) */
     if (n->kind == K_AST_TYPE && !k_em_is_extent(ast, n)) {
-        k_em_edits_struct_arrays(e, n, a, b, ed, cnt);
+        emit_arrays_edits_struct_arrays(e, n, a, b, ed, cnt);
         emit_shared_sort_edits(ed, entry, *cnt);
     }
     /* the prelude's static_assert in C11 (backend §4.2, §9): only the keyword changes */

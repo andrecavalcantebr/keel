@@ -1263,7 +1263,7 @@ bool k_collect_islands(KAst *a, KDiagnosticSink *diag, bool for_generation) {
 }
 
 /* whether `fn` names one of the module's binders or its modifier: the share of
-   an instance (the rule of k_em_generic_out, codegen design §7) */
+   an instance (the rule of emit_generic_generic_out, codegen design §7) */
 bool isl_names_instance(const KAst *a, const KAstNode *fn) {
     for (size_t i = fn->first; i < fn->end; i++) {
         if (!isl_ident(a, i)) continue;

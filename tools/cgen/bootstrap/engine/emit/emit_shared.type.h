@@ -6,7 +6,7 @@
 
 #line 5 "emit/shared.k"
 #include <string.h>
-#line 7 "emit/shared.k"
+#line 8 "emit/shared.k"
 #include "engine/emit/emit_types.h"
 
 #endif /* EMIT_EMIT_SHARED_TYPE_H */

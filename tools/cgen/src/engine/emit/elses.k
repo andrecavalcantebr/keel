@@ -1,4 +1,4 @@
-/* engine/emit/else.c — the `else` of a result (emit_internal.h; codegen design E5:
+/* engine/emit/elses.k — the `else` of a result (emit_internal.h; codegen design E5:
  * one file per construction; spec §4.10, backend §5.12). The statement goes out as
  * written, and the test follows it on the same line:
  *
@@ -14,18 +14,20 @@
  * A tail on a line after the `else` (backend §5.12 r2) is not joined to it: the
  * edit stops at the end of the `else` line, the line break stays, and the tail is
  * emitted as its own line. The header is then `; if (F(x))`, with no blank after.
- * A default's W(&x, then goes in front of the value on that line (k_em_edits_else_tail),
+ * A default's W(&x, then goes in front of the value on that line (edits_else_tail),
  * with the value's indentation as written; a `;` on a later line gets its `)` there too.
  *
- * Refused (k_em_handles_else answers false, and the module is refused with
+ * Refused (handles_else answers false, and the module is refused with
  * implementation-limit): a detail that does not read as the form above, a win
  * without `&1`, an `else` with no token after it, and a default with no `;` that
  * ends it. */
-#include <string.h>
-#include "engine/emit/emit_internal.h"
+module emit.elses;
+import_c <string.h>;
+import emit.shared;
+import_c "engine/emit/emit_types.h";
 
 #define NO_TOKEN ((size_t)-1)
-#define ARROW "\xE2\x86\x92"
+#define EMIT_ARROW "\xE2\x86\x92"
 
 /* the parts of an `else` detail: `<target> (<type>) exit|default → <F> [<W> [&1]]` */
 typedef struct {
@@ -36,11 +38,11 @@ typedef struct {
     size_t semi;                        /* the end of a default value */
 } ElseParts;
 
-static bool read_parts(const KAst *ast, const KIsland *is, ElseParts *x) {
+priv bool read_parts(const KAst *ast, const KIsland *is, ElseParts *x) {
     const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;
     for (size_t k = 0; k + 3 <= len; k++)
-        if (memcmp(t + k, ARROW, 3) == 0) { arrow = k; break; }
+        if (memcmp(t + k, EMIT_ARROW, 3) == 0) { arrow = k; break; }
     if (arrow == len) return false;
     size_t l = arrow;
     while (l > 0 && t[l - 1] == ' ') l--;
@@ -79,44 +81,44 @@ static bool read_parts(const KAst *ast, const KIsland *is, ElseParts *x) {
 }
 
 /* the `;` that ends the default value after `else` (token at + 1), at depth 0, or NO_TOKEN */
-static size_t value_end(const KAst *ast, size_t at) {
+priv size_t value_end(const KAst *ast, size_t at) {
     size_t depth = 0;
     for (size_t i = at + 1; i < ast->tokens.len; i++) {
-        KToken t = emit_shared_tok(ast, i);
-        if (emit_shared_text_is(t, "(") || emit_shared_text_is(t, "[") || emit_shared_text_is(t, "{")) depth++;
-        else if (emit_shared_text_is(t, ")") || emit_shared_text_is(t, "]") || emit_shared_text_is(t, "}")) {
+        KToken t = emit.shared.tok(ast, i);
+        if (emit.shared.text_is(t, "(") || emit.shared.text_is(t, "[") || emit.shared.text_is(t, "{")) depth++;
+        else if (emit.shared.text_is(t, ")") || emit.shared.text_is(t, "]") || emit.shared.text_is(t, "}")) {
             if (depth == 0) return NO_TOKEN;
             depth--;
-        } else if (depth == 0 && emit_shared_text_is(t, ";")) return i;
+        } else if (depth == 0 && emit.shared.text_is(t, ";")) return i;
     }
     return NO_TOKEN;
 }
 
 /* true when no line break lies between token i and token j (i before j) */
-static bool same_line(const KAst *ast, size_t i, size_t j) {
-    size_t from = emit_shared_tok_end(ast, i), to = emit_shared_tok_off(ast, j);
+priv bool same_line(const KAst *ast, size_t i, size_t j) {
+    size_t from = emit.shared.tok_end(ast, i), to = emit.shared.tok_off(ast, j);
     return memchr(ast->source.ptr + from, '\n', to - from) == NULL;
 }
 
-static bool analyze_else(const KAst *ast, const KIsland *is, ElseParts *x) {
+priv bool analyze_else(const KAst *ast, const KIsland *is, ElseParts *x) {
     if (is->kind != K_ISLAND_ELSE || is->anchor + 1 >= ast->tokens.len) return false;
-    if (!emit_shared_text_is(emit_shared_tok(ast, is->anchor), "else")) return false;
+    if (!emit.shared.text_is(emit.shared.tok(ast, is->anchor), "else")) return false;
     if (!read_parts(ast, is, x)) return false;
     x->semi = x->exit ? NO_TOKEN : value_end(ast, is->anchor);
     return x->exit || x->semi != NO_TOKEN;
 }
 
-bool k_em_handles_else(const KAst *ast, const KIsland *is) {
+bool handles_else(const KAst *ast, const KIsland *is) {
     ElseParts x;
     return analyze_else(ast, is, &x);
 }
 
-static size_t put(char *w, size_t q, const char *s, size_t n) {
+priv size_t put(char *w, size_t q, const char *s, size_t n) {
     memcpy(w + q, s, n);
     return q + n;
 }
 
-void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
+void edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
@@ -124,7 +126,7 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
         if (!analyze_else(ast, is, &x)) continue;
         size_t at = is->anchor;
         if (at < fn->first || at >= fn->end) continue;
-        size_t at_off = emit_shared_tok_off(ast, at), tail_off = emit_shared_tok_off(ast, at + 1);
+        size_t at_off = emit.shared.tok_off(ast, at), tail_off = emit.shared.tok_off(ast, at + 1);
         bool else_here = at_off >= a && at_off < b;
 
         /* the header, on the `else` line: from the end of the token before `else` up to
@@ -133,14 +135,14 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
          * line). The tail's W(&x, goes on the tail's line, below. */
         if (else_here) {
             const char *s = ast->source.ptr;
-            size_t from = emit_shared_tok_end(ast, at - 1), to = tail_off;
+            size_t from = emit.shared.tok_end(ast, at - 1), to = tail_off;
             bool tail_here = to < b;
             if (!tail_here) {
                 to = b;
                 if (s[to - 1] == '\n') to--;
             }
             size_t need = x.fail_len + x.tgt_len + (x.exit ? 0 : x.win_len + x.tgt_len) + 32;
-            char *w = emit_shared_scratch(e, need);
+            char *w = emit.shared.scratch(e, need);
             if (!w) return;
             size_t q = 0;
             q = put(w, q, "; if (", 6);
@@ -155,14 +157,14 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
                 q = put(w, q, x.tgt, x.tgt_len);
                 q = put(w, q, ", ", 2);
             }
-            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from,
+            emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from,
                 .text = w, .text_len = q });
         }
 
         /* the default value ends with the `;` of the statement: W's `)` goes before it,
          * on whichever line the `;` is */
         if (!x.exit) {
-            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, x.semi), .skip = 0,
+            emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, x.semi), .skip = 0,
                 .text = ")", .text_len = 1 });
         }
     }
@@ -172,7 +174,7 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
  * than the `else`): written here, on the tail's line, in front of the value. It is a separate
  * pass, run after uses.c (emit.c): uses.c drops the edits inside a foreign call it rewrites,
  * and an insertion at the call's first token is one of them. */
-void k_em_edits_else_tail(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
+void edits_else_tail(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
@@ -181,16 +183,16 @@ void k_em_edits_else_tail(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
         size_t at = is->anchor;
         if (at < fn->first || at >= fn->end) continue;
         if (x.exit || same_line(ast, at, at + 1)) continue;
-        size_t tail_off = emit_shared_tok_off(ast, at + 1);
+        size_t tail_off = emit.shared.tok_off(ast, at + 1);
         if (tail_off < a || tail_off >= b) continue;
-        char *w = emit_shared_scratch(e, x.win_len + x.tgt_len + 8);
+        char *w = emit.shared.scratch(e, x.win_len + x.tgt_len + 8);
         if (!w) return;
         size_t q = 0;
         q = put(w, q, x.win, x.win_len);
         q = put(w, q, "(&", 2);
         q = put(w, q, x.tgt, x.tgt_len);
         q = put(w, q, ", ", 2);
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = tail_off, .skip = 0,
+        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = tail_off, .skip = 0,
             .text = w, .text_len = q });
     }
 }

@@ -1,10 +1,14 @@
 /* emit/emit_decls.c — generated from emit/decls.k by cgen, C11 profile. */
 #include "emit/emit_decls.h"
+#include "emit/emit_arrays.h"
+#include "emit/emit_generic.h"
 #include "emit/emit_lines.h"
 #include "emit/emit_mangle.h"
 #include "emit/emit_shared.h"
 #include "emit/emit_writer.h"
 #line 1 "emit/decls.k"
+
+
 
 
 
@@ -59,7 +63,7 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
             } else if (value && emit_shared_text_is(emit_shared_tok(ast, n->first), "priv")) {
 
                 emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_STATIC, .at = at, .skip = emit_shared_tok(ast, n->first).len, .name_tok = 0, .is_type = false });
-            } else if (emit_decls_is_pub_inline(ast, n) || (e->inst && e->inst->proto_fn.len && k_em_over_protocol(ast, n))) {
+            } else if (emit_decls_is_pub_inline(ast, n) || (e->inst && e->inst->proto_fn.len && emit_generic_over_protocol(ast, n))) {
 
                 bool word = emit_decls_is_pub_inline(ast, n);
                 bool nodiscard = e->opt.c23 && k_em_nodiscard(ast, n);
@@ -136,7 +140,7 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
                 if (at < a) continue;
                 if (at >= b) break;
                 const KAstNode *d = emit_shared_declared_at(e, i);
-                if (e->inst && k_em_generic_out(ast, n)) {
+                if (e->inst && emit_generic_generic_out(ast, n)) {
                     KToken t = emit_shared_tok(ast, i);
                     bool member = i > 0 && (emit_shared_text_is(emit_shared_tok(ast, i - 1), ".") || emit_shared_text_is(emit_shared_tok(ast, i - 1), "->"));
                     keel_slice_char arg;
@@ -159,7 +163,7 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
                         size_t q = emit_mangle_decl(e->module, (keel_slice_char){ t.len, (char *)t.ptr }, false, (keel_slice_char){ NAME_CAP, w });
                         if (q > NAME_CAP) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return false; }
                         txt = w; tl = q;
-                    } else if (d && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR) && k_em_generic_out(ast, d)) {
+                    } else if (d && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR) && emit_generic_generic_out(ast, d)) {
 
 
                         bool own = k_em_unit_typedef(e, d);
@@ -169,7 +173,7 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
                         memcpy(w, pre.ptr, pre.len);
                         if (!own) { w[pre.len] = '_'; memcpy(w + pre.len + 1, t.ptr, t.len); }
                         txt = w; tl = pre.len + (own ? 0 : 1 + t.len);
-                    } else if (d && d->kind == K_AST_FUNCTION && k_em_generic_out(ast, d)) {
+                    } else if (d && d->kind == K_AST_FUNCTION && emit_generic_generic_out(ast, d)) {
 
                         keel_slice_char rank = {0};
                         bool r = d == n && k_em_rank_suffix(e, d, &rank);
@@ -412,7 +416,7 @@ bool emit_decls_handles_type(const KAst *ast, const KAstNode *n, const KAstNode 
     if (!emit_shared_text_is(emit_shared_tok(ast, k), "typedef") && !emit_shared_text_is(emit_shared_tok(ast, k), "struct") &&
         !emit_shared_text_is(emit_shared_tok(ast, k), "union")) return false;
     if (prev && prev->first == n->first && prev->kind != K_AST_TYPE) return false;
-    return k_em_supported_struct_arrays(ast, n);
+    return emit_arrays_supported_struct_arrays(ast, n);
 }
 
 
@@ -495,4 +499,23 @@ bool emit_decls_handles_function(const Emit *e, const KAstNode *n) {
     if (!emit_shared_text_is(emit_shared_tok(ast, n->body_first - 1), "{") || !emit_shared_text_is(emit_shared_tok(ast, n->body_first - 2), ")"))
         return false;
     return k_em_supported_constblock(e, n);
+}
+
+
+
+
+bool emit_decls_uses_share(const Emit *e) {
+    const KAst *ast = e->ast;
+    for (size_t i = 0; i < ast->nodes.len; i++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
+        if (emit_generic_skip(e, n)) continue;
+        for (size_t j = n->first; j < n->end; j++) {
+            KToken t = emit_shared_tok(ast, j);
+            if (!token_is_ident(t)) continue;
+            const KAstNode *d = emit_shared_declared_at(e, j);
+            if (d && !emit_generic_generic_out(ast, d) && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR || d->kind == K_AST_TAGS))
+                return true;
+        }
+    }
+    return false;
 }

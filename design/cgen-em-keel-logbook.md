@@ -401,3 +401,25 @@ e `decls`, 1 270 linhas de C, 72 funções públicas renomeadas pela regra `k_em
 - **Lições.** (a) Regra de nome por padrão + tabela gerada pelo agente antes de editar é mais
   barata e menos sujeita a erro do que tabela minha. (b) Dependência cíclica de módulos é achado
   de projeto; vale tratar os `import` como um grafo desenhado antes de portar um grupo inteiro.
+
+## Fase 1 — as construções simples do emissor (0.6.0, 2026-12-11)
+
+Quinto cartão (`L5-emissor-construcoes.md`, que só aponta para o L4): `arrays`, `rangelit`, `elses`,
+`indexing`, `subscript`, `core`, `generic`, `supported` (2 100 linhas de C, 25 funções públicas).
+21 minutos e 64 chamadas do Haiku; retrato igual, suíte verde.
+
+- **Dificuldades.**
+  1. **Ciclo outra vez**: `emit.shared` chama `generic` (`put_mangled` → `generic_out`) e `generic`
+     usava `tok` e `declared_at` de `shared`. O Haiku quebrou com uma cópia privada de `tok` em
+     `generic.k` e movendo `uses_share` para `decls.k` (mover `put_mangled` cascatearia para
+     `put_range`, 33 usos). Cópia privada é dívida: fica registrada para a limpeza do nível 2.
+  2. **Achado E** (`achados/README.md`): `f(d->dim)` com `dim` campo-vetor sai `&d->dim`, bug
+     real do `&` implícito, achado pelo porte (era invisível no C, onde o `&` é escrito à mão).
+  3. Um `#define` num `.k` vai para o `.type.h` do módulo (como a spec diz da macro, §2, regra 16:
+     sem namespace), e o facade o inclui em todo o motor: `ARROW redefined`. Renomeada
+     `EMIT_ARROW`. Lição: macro de arquivo vira global na hora que o módulo vira keel.
+  4. `keyword-shadowed` em `module` e `dim` (locais), `duplicate-verb-arity` entre uma `static` e
+     uma `pub` do mesmo nome (o porte dá nomes iguais às duas em C, pelo prefixo).
+- **Lições.** (a) O porte acha bugs do `cgen` onde o C faz à mão o que o `cgen` faria
+  automaticamente (o `&`). (b) Tipos e macros locais de um módulo não têm onde morar além do `.k`;
+  se vazam pelo facade, é sinal de que pertencem a `emit_types.h`.

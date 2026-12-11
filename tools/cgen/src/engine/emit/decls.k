@@ -8,6 +8,8 @@ import emit.lines;
 import emit.mangle;
 import emit.shared;
 import emit.writer;
+import emit.arrays;
+import emit.generic;
 import_c "engine/emit/emit_types.h";
 
 /* a `pub inline` function: its body goes to the .h as `static inline` (backend §4.3.2, rule 3) */
@@ -52,7 +54,7 @@ pub bool decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
             } else if (value && emit.shared.text_is(emit.shared.tok(ast, n->first), "priv")) {
                 /* a priv function or variable is internal linkage in the .c */
                 emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_STATIC, .at = at, .skip = emit.shared.tok(ast, n->first).len, .name_tok = 0, .is_type = false });
-            } else if (is_pub_inline(ast, n) || (e->inst && e->inst->proto_fn.len && k_em_over_protocol(ast, n))) {
+            } else if (is_pub_inline(ast, n) || (e->inst && e->inst->proto_fn.len && emit.generic.over_protocol(ast, n))) {
                 /* a function over a protocol is inline without the word too (spec §4.14, rule 8) */
                 bool word = is_pub_inline(ast, n);
                 bool nodiscard = e->opt.c23 && k_em_nodiscard(ast, n);
@@ -129,7 +131,7 @@ pub bool decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
                 if (at < a) continue;
                 if (at >= b) break;
                 const KAstNode *d = emit.shared.declared_at(e, i);
-                if (e->inst && k_em_generic_out(ast, n)) {
+                if (e->inst && emit.generic.generic_out(ast, n)) {
                     KToken t = emit.shared.tok(ast, i);
                     bool member = i > 0 && (emit.shared.text_is(emit.shared.tok(ast, i - 1), ".") || emit.shared.text_is(emit.shared.tok(ast, i - 1), "->"));
                     keel_slice_char arg;
@@ -152,7 +154,7 @@ pub bool decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
                         size_t q = emit.mangle.decl(e->module, (keel_slice_char){ t.len, (char *)t.ptr }, false, (keel_slice_char){ NAME_CAP, w });
                         if (q > NAME_CAP) { emit.shared.limit(e, K_EMIT_LIMIT_NAME); return false; }
                         txt = w; tl = q;
-                    } else if (d && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR) && k_em_generic_out(ast, d)) {
+                    } else if (d && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR) && emit.generic.generic_out(ast, d)) {
                         /* a type or a constant of the generic: the instance's (backend §4.3, rule 1), the
                          * unit's own typedef by the unit's name alone */
                         bool own = k_em_unit_typedef(e, d);
@@ -162,7 +164,7 @@ pub bool decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
                         memcpy(w, pre.ptr, pre.len);
                         if (!own) { w[pre.len] = '_'; memcpy(w + pre.len + 1, t.ptr, t.len); }
                         txt = w; tl = pre.len + (own ? 0 : 1 + t.len);
-                    } else if (d && d->kind == K_AST_FUNCTION && k_em_generic_out(ast, d)) {
+                    } else if (d && d->kind == K_AST_FUNCTION && emit.generic.generic_out(ast, d)) {
                         /* a verb of the instance: <symbol>_<name>, and the rank suffix */
                         keel_slice_char rank = {0};
                         bool r = d == n && k_em_rank_suffix(e, d, &rank);
@@ -377,8 +379,8 @@ pub void extern_c_text(Emit *e, const KAstNode *n) {
 
 /* ---- supported(): the module-level declarations, each the shape its own
  * emission (above) already assumes. One function per K_AST_* kind of
- * k_em_supported's switch, named like the k_em_handles_* of an island, so
- * the dispatcher in supported.c stays a dispatcher. */
+ * supported's switch, named like the handles_* of an island, so
+ * the dispatcher in supported.k stays a dispatcher. */
 
 /* import_c <x>; (the <...> form, several tokens) or import_c "x"; (one token) */
 pub bool handles_import_c(const KAst *ast, const KAstNode *n) {
@@ -405,7 +407,7 @@ pub bool handles_type(const KAst *ast, const KAstNode *n, const KAstNode *prev) 
     if (!emit.shared.text_is(emit.shared.tok(ast, k), "typedef") && !emit.shared.text_is(emit.shared.tok(ast, k), "struct") &&
         !emit.shared.text_is(emit.shared.tok(ast, k), "union")) return false;
     if (prev && prev->first == n->first && prev->kind != K_AST_TYPE) return false;
-    return k_em_supported_struct_arrays(ast, n);
+    return emit.arrays.supported_struct_arrays(ast, n);
 }
 
 /* [pub|priv] tags N [A, B = 3]; both go to the .type.h (backend §5.6, rule 1);
@@ -433,7 +435,7 @@ pub bool handles_constexpr(const KAst *ast, const KAstNode *n) {
 }
 
 /* several declarators (`pub int x = 1, y = 2;`): one node each, sharing the span;
- * an `array` list takes its declarators after the first as `name[` (array.c reads them) */
+ * an `array` list takes its declarators after the first as `name[` (arrays.k reads them) */
 pub bool handles_variable(const KAst *ast, const KAstNode *n) {
     size_t k = n->first + (emit.shared.is_visibility(emit.shared.tok(ast, n->first)) ? 1 : 0);
     bool arr = k < n->end && emit.shared.text_is(emit.shared.tok(ast, k), "array");
@@ -488,4 +490,23 @@ pub bool handles_function(const Emit *e, const KAstNode *n) {
     if (!emit.shared.text_is(emit.shared.tok(ast, n->body_first - 1), "{") || !emit.shared.text_is(emit.shared.tok(ast, n->body_first - 2), ")"))
         return false;
     return k_em_supported_constblock(e, n);
+}
+
+/* whether a function of the instance names a declaration of the generic's
+ * .type.h (a type, a constant, a set): it reaches it through that header
+ * (backend §4.4.1, rule 4) */
+pub bool uses_share(const Emit *e) {
+    const KAst *ast = e->ast;
+    for (size_t i = 0; i < ast->nodes.len; i++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
+        if (emit.generic.skip(e, n)) continue;
+        for (size_t j = n->first; j < n->end; j++) {
+            KToken t = emit.shared.tok(ast, j);
+            if (!token_is_ident(t)) continue;
+            const KAstNode *d = emit.shared.declared_at(e, j);
+            if (d && !emit.generic.generic_out(ast, d) && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR || d->kind == K_AST_TAGS))
+                return true;
+        }
+    }
+    return false;
 }

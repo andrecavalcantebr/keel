@@ -120,7 +120,7 @@ static bool own_protocol_call(const KAst *ast, const Detail *d) {
         KToken t = emit_shared_tok(ast, n->name_first);
         size_t nm = 0;
         while (nm < d->left_len && d->left[nm] != ' ') nm++;
-        if (t.len == nm && memcmp(t.ptr, d->left, nm) == 0) return k_em_over_protocol(ast, n);
+        if (t.len == nm && memcmp(t.ptr, d->left, nm) == 0) return emit_generic_over_protocol(ast, n);
     }
     return false;
 }
@@ -198,7 +198,7 @@ bool k_em_foreign_island(const KAst *ast, const KIsland *is) {
     if (!detail_of(ast, is, &d)) return false;
     /* a generic's tree has islands only as one of its instances reads it: the type
        and the call carry the instance's symbol (k_collect_instance_islands) */
-    if (k_em_module_is_generic(ast) && (is->kind == K_ISLAND_TYPE || is->kind == K_ISLAND_CALL)) return true;
+    if (emit_generic_module_is_generic(ast) && (is->kind == K_ISLAND_TYPE || is->kind == K_ISLAND_CALL)) return true;
     if (!declared_here(ast, &d)) return true;
     return is->kind == K_ISLAND_CALL && (own_call_rewritten(&d) || own_protocol_call(ast, &d));
 }
@@ -418,7 +418,7 @@ bool k_em_own_declaration(const Emit *e, const char *sym, size_t len) {
     for (size_t k = 0; k < e->ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, k);
         if ((n->kind != K_AST_TYPE && n->kind != K_AST_CONSTEXPR) || n->name_first >= n->name_end) continue;
-        if (!k_em_generic_out(e->ast, n)) continue;
+        if (!emit_generic_generic_out(e->ast, n)) continue;
         KToken t = emit_shared_tok(e->ast, n->name_first);
         char m[NAME_CAP];
         size_t ml = emit_mangle_decl(e->module, (keel_slice_char){ t.len, (char *)t.ptr }, false, (keel_slice_char){ sizeof m, m });
@@ -637,7 +637,7 @@ void k_em_h_forward_decls(Emit *e) {
     const KAst *ast = e->ast;
     for (size_t k = 0; k < ast->nodes.len && e->ok; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (n->kind != K_AST_FUNCTION || !n->is_public || n->body_first == NO_TOKEN || n->body_first < 1 || k_em_skip(e, n)) continue;
+        if (n->kind != K_AST_FUNCTION || !n->is_public || n->body_first == NO_TOKEN || n->body_first < 1 || emit_generic_skip(e, n)) continue;
         for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
             const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
             if (is->kind != K_ISLAND_TYPE || is->anchor < n->first || is->anchor >= n->body_first - 1) continue;
@@ -707,7 +707,7 @@ void k_em_h_type_includes(Emit *e) {
         for (size_t k = 0; k < ast->nodes.len && !sig; k++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
             sig = n->kind == K_AST_FUNCTION && n->is_public && n->body_first != NO_TOKEN && n->body_first >= 1 &&
-                  is->anchor >= n->first && is->anchor < n->body_first - 1 && !k_em_skip(e, n);
+                  is->anchor >= n->first && is->anchor < n->body_first - 1 && !emit_generic_skip(e, n);
         }
         if (!sig) continue;
         Detail d;
@@ -730,7 +730,7 @@ void k_em_h_type_includes(Emit *e) {
      * column accessor. These references have no type island. */
     for (size_t k = 0; e->inst && e->inst->user && !e->inst->proto_fn.len && k < ast->nodes.len && e->ok; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (k_em_skip(e, n)) continue;
+        if (emit_generic_skip(e, n)) continue;
         bool extent = n->kind == K_AST_TYPE && k_em_is_extent(ast, n);
         bool signature = n->kind == K_AST_FUNCTION && n->is_public && n->body_first != NO_TOKEN && n->body_first > 0;
         if (!extent && !signature) continue;
@@ -776,7 +776,7 @@ void k_em_use_includes(Emit *e) {
         if (pl == sl && memcmp(path, self, pl) == 0) continue;
         if (pl && !k_em_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
-    /* a range over an `array` (subscript.c) calls the verbs of the array's instance, which no
+    /* a range over an `array` (subscript.k) calls the verbs of the array's instance, which no
      * closure names: its header is the symbol less `_as_slice` and its arity (`keel_array_i32_as_slice2`
      * -> keel/keel_array_i32.h) */
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
@@ -844,7 +844,7 @@ bool k_em_h_body_includes(Emit *e) {
         for (size_t k = 0; k < ast->nodes.len && !body; k++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
             body = n->kind == K_AST_FUNCTION && n->is_public && (n->is_inline || proto_instance) && n->body_first != NO_TOKEN &&
-                   is->anchor >= n->body_first && is->anchor < n->end && !k_em_skip(e, n);
+                   is->anchor >= n->body_first && is->anchor < n->end && !emit_generic_skip(e, n);
         }
         /* k_em_own_instance treats "this module already declares it" as "already in this
            very file" — true of an ordinary module's one .h, false of a protocol function's
@@ -887,7 +887,7 @@ void k_em_type_h_includes(Emit *e) {
         bool field = false;
         for (size_t k = 0; k < ast->nodes.len && !field; k++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-            field = n->kind == K_AST_TYPE && is->anchor >= n->first && is->anchor < n->end && !k_em_skip(e, n);
+            field = n->kind == K_AST_TYPE && is->anchor >= n->first && is->anchor < n->end && !emit_generic_skip(e, n);
         }
         if (!field) continue;
         Detail d;
@@ -921,7 +921,7 @@ void k_em_instance_type_includes(Emit *e) {
     for (size_t i = 0; i < ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         if ((n->kind != K_AST_TYPE && n->kind != K_AST_MODIFIER) ||
-            !k_em_generic_out(ast, n) || k_em_other_modifier(e, n)) continue;
+            !emit_generic_generic_out(ast, n) || emit_generic_other_modifier(e, n)) continue;
         for (size_t j = n->first; j < n->end && e->ok; j++) {
             char path[NAME_CAP];
             size_t pl = 0;
@@ -931,7 +931,7 @@ void k_em_instance_type_includes(Emit *e) {
             if (!member && token_is_ident(t) && k_em_binder_arg(e, t, &arg)) {
                 if (e->inst->user && !k_em_unqualified(arg).len) continue;
                 if (e->inst->user) pl = k_em_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
-            } else if (!(emit_shared_declared_at(e, j) && k_em_generic_out(ast, emit_shared_declared_at(e, j)))) {
+            } else if (!(emit_shared_declared_at(e, j) && emit_generic_generic_out(ast, emit_shared_declared_at(e, j)))) {
                 for (size_t q = 0; q < ast->islands.len && !pl; q++) {
                     const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, q);
                     Detail d;

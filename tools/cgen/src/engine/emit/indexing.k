@@ -1,4 +1,4 @@
-/* engine/emit/index.c — the verified index of a function body (emit_internal.h;
+/* engine/emit/indexing.k — the verified index of a function body (emit_internal.h;
  * codegen design E5: one file per construction; backend §5.3, rules 4 and 6).
  * An index over an `array` (`v[i]`, `m[i,j]`, `m[1][j]`) passes each index
  * through keel_index(i, d) against the declared dimension d of its position,
@@ -9,11 +9,13 @@
  * from the tokens). A comma between two indices of one bracket becomes `][`.
  * Over a parameter with a binder (`array T v[size_t n]`), dimension 0 is the
  * extent that arrived, keel__n (backend §5.18, rule 4).
- * Refused (k_em_handles_index answers false): a use with no declaration of its
+ * Refused (handles_index answers false): a use with no declaration of its
  * array in the function, more indices than dimensions, or a declaration that
- * array.c does not lower. */
-#include <string.h>
-#include "engine/emit/emit_internal.h"
+ * arrays.k does not lower. */
+module emit.indexing;
+import_c <string.h>;
+import emit.shared;
+import_c "engine/emit/emit_types.h";
 
 #define NO_TOKEN ((size_t)-1)
 #define MAX_RANK 8          /* the indices of one use, and the dimensions of one array */
@@ -41,32 +43,32 @@ typedef struct {
     bool binder;            /* dimension 0 is `T n` of a parameter: it is keel__n (backend §5.18) */
 } Decl;
 
-static bool word(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
+priv bool word(const KAst *ast, size_t i, const char *s) {
+    return i < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, i), s);
 }
 
 /* an identifier or a keyword-like word (not a number, not punctuation) */
-static bool is_word(const KAst *ast, size_t i) {
+priv bool is_word(const KAst *ast, size_t i) {
     if (i >= ast->tokens.len) return false;
-    KToken t = emit_shared_tok(ast, i);
+    KToken t = emit.shared.tok(ast, i);
     char c = t.len ? t.ptr[0] : 0;
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
 }
 
-static bool same_text(KToken a, KToken b) {
+priv bool same_text(KToken a, KToken b) {
     return a.len == b.len && memcmp(a.ptr, b.ptr, a.len) == 0;
 }
 
-static bool opens(const KAst *ast, size_t i) {
+priv bool opens(const KAst *ast, size_t i) {
     return word(ast, i, "(") || word(ast, i, "[") || word(ast, i, "{");
 }
 
-static bool closes(const KAst *ast, size_t i) {
+priv bool closes(const KAst *ast, size_t i) {
     return word(ast, i, ")") || word(ast, i, "]") || word(ast, i, "}");
 }
 
 /* the token that closes the bracket at `open`, before `lim`, or NO_TOKEN */
-static size_t closing_of(const KAst *ast, size_t open, size_t lim) {
+priv size_t closing_of(const KAst *ast, size_t open, size_t lim) {
     size_t depth = 0;
     for (size_t i = open; i < lim && i < ast->tokens.len; i++) {
         if (opens(ast, i)) depth++;
@@ -76,7 +78,7 @@ static size_t closing_of(const KAst *ast, size_t open, size_t lim) {
 }
 
 /* the function node whose tokens hold token `tok`, or NULL */
-static const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
+priv const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->kind == K_AST_FUNCTION && n->first <= tok && tok < n->end) return n;
@@ -85,17 +87,17 @@ static const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
 }
 
 /* the number of blanks (spaces and tabs) that follow token i, up to the next token */
-static size_t blanks_after(const KAst *ast, size_t i) {
-    size_t p = emit_shared_tok_end(ast, i), lim = emit_shared_tok_off(ast, i + 1);
+priv size_t blanks_after(const KAst *ast, size_t i) {
+    size_t p = emit.shared.tok_end(ast, i), lim = emit.shared.tok_off(ast, i + 1);
     const char *s = ast->source.ptr;
     while (p < lim && (s[p] == ' ' || s[p] == '\t')) p++;
-    return p - emit_shared_tok_end(ast, i);
+    return p - emit.shared.tok_end(ast, i);
 }
 
 /* the value of token i when it is a decimal literal (digits only) */
-static bool decimal_token(const KAst *ast, size_t i, long *v) {
+priv bool decimal_token(const KAst *ast, size_t i, long *v) {
     if (i >= ast->tokens.len) return false;
-    KToken t = emit_shared_tok(ast, i);
+    KToken t = emit.shared.tok(ast, i);
     if (t.len == 0 || t.len > DIGITS_MAX) return false;
     long n = 0;
     for (size_t k = 0; k < t.len; k++) {
@@ -106,14 +108,14 @@ static bool decimal_token(const KAst *ast, size_t i, long *v) {
     return true;
 }
 
-static bool single_decimal(const KAst *ast, Span s, long *v) {
+priv bool single_decimal(const KAst *ast, Span s, long *v) {
     return s.end == s.first + 1 && decimal_token(ast, s.first, v);
 }
 
 /* Splits [first, end) at its outer commas into `out` (at most MAX_RANK spans);
  * the commas go to `commas` when it is not NULL. False when a part is empty,
  * there are too many, or the brackets do not balance. */
-static bool split_outer(const KAst *ast, size_t first, size_t end, Span *out, size_t *n,
+priv bool split_outer(const KAst *ast, size_t first, size_t end, Span *out, size_t *n,
                         size_t *commas, size_t *ncommas) {
     size_t st = first, depth = 0;
     *n = 0;
@@ -141,9 +143,9 @@ static bool split_outer(const KAst *ast, size_t first, size_t end, Span *out, si
 
 /* Reads the declarator of the declaration whose word `array` is token `arr` and
  * whose dimension brackets open at token lbr. False when the tokens do not read
- * as `array T name[...]` at all; d->simple says whether array.c lowers it (no
+ * as `array T name[...]` at all; d->simple says whether arrays.k lowers it (no
  * binder in the dimensions). */
-static bool read_decl_at(const KAst *ast, const KAstNode *fn, size_t arr, size_t lbr, Decl *d) {
+priv bool read_decl_at(const KAst *ast, const KAstNode *fn, size_t arr, size_t lbr, Decl *d) {
     if (!word(ast, arr, "array") || lbr < arr + 3 || !word(ast, lbr, "[") || !is_word(ast, lbr - 1))
         return false;                                               /* a type, then the name */
     size_t rbr = closing_of(ast, lbr, fn->end);
@@ -154,7 +156,8 @@ static bool read_decl_at(const KAst *ast, const KAstNode *fn, size_t arr, size_t
     d->simple = rbr != lbr + 1;
     d->binder = false;
     size_t n = 0;
-    if (d->simple && !split_outer(ast, lbr + 1, rbr, d->dim, &n, NULL, NULL)) d->simple = false;
+    /* WORKAROUND: achado L5 (campo-vetor C passado como argumento sai como &d->dim; repro em relatorio) */
+    if (d->simple && !split_outer(ast, lbr + 1, rbr, &d->dim[0], &n, NULL, NULL)) d->simple = false;
     /* a binder (§5.18): two words, in dimension 0 of a parameter, and nowhere else */
     for (size_t k = 0; k < n && d->simple; k++)
         for (size_t i = d->dim[k].first; i + 1 < d->dim[k].end; i++)
@@ -167,7 +170,7 @@ static bool read_decl_at(const KAst *ast, const KAstNode *fn, size_t arr, size_t
 }
 
 /* Reads the first declarator of the declaration whose word `array` is token `arr`. */
-static bool read_decl(const KAst *ast, const KAstNode *fn, size_t arr, Decl *d) {
+priv bool read_decl(const KAst *ast, const KAstNode *fn, size_t arr, Decl *d) {
     if (!word(ast, arr, "array")) return false;
     size_t lbr = arr + 1;
     for (;; lbr++) {
@@ -181,7 +184,7 @@ static bool read_decl(const KAst *ast, const KAstNode *fn, size_t arr, Decl *d) 
 
 /* The token after the declarator that ends at token rbr: its initializer (`= INIT`,
  * with the braces of a list) is skipped, up to the `,` or `;` at depth 0 (or fn->end). */
-static size_t after_declarator(const KAst *ast, const KAstNode *fn, size_t rbr) {
+priv size_t after_declarator(const KAst *ast, const KAstNode *fn, size_t rbr) {
     if (!word(ast, rbr + 1, "=")) return rbr + 1;
     size_t depth = 0;
     for (size_t i = rbr + 2; i < fn->end; i++) {
@@ -196,11 +199,11 @@ static size_t after_declarator(const KAst *ast, const KAstNode *fn, size_t rbr) 
  * declarators are read in order (`array i32 a[3], b[4];`), in a local of a function
  * body and in a module variable; a parameter's `,` separates parameters, and a
  * struct field declares one. */
-static bool declarator_named(const KAst *ast, const KAstNode *fn, size_t arr, size_t name, Decl *out) {
+priv bool declarator_named(const KAst *ast, const KAstNode *fn, size_t arr, size_t name, Decl *out) {
     Decl c;
     if (!read_decl(ast, fn, arr, &c)) return false;
     for (;;) {
-        if (same_text(emit_shared_tok(ast, c.lbr - 1), emit_shared_tok(ast, name))) {
+        if (same_text(emit.shared.tok(ast, c.lbr - 1), emit.shared.tok(ast, name))) {
             *out = c;
             return true;
         }
@@ -213,7 +216,7 @@ static bool declarator_named(const KAst *ast, const KAstNode *fn, size_t arr, si
 
 /* the name token of the first declarator of the `array` at token arr: the token before its
  * first `[` (arr + 1 when there is none, which an element type check refuses) */
-static size_t name_of_first(const KAst *ast, const KAstNode *fn, size_t arr) {
+priv size_t name_of_first(const KAst *ast, const KAstNode *fn, size_t arr) {
     size_t i = arr + 1;
     while (i < fn->end && !word(ast, i, "[")) i++;
     return i > arr + 1 && i < fn->end ? i - 1 : arr + 1;
@@ -221,7 +224,7 @@ static size_t name_of_first(const KAst *ast, const KAstNode *fn, size_t arr) {
 
 /* The name a use spells: `v` in `v[i]`, and `v` in `b->v[i]` or `b.v[i]`, where
  * the island is anchored at the container `b`. */
-static size_t use_name(const KAst *ast, size_t anchor) {
+priv size_t use_name(const KAst *ast, size_t anchor) {
     if (anchor + 2 < ast->tokens.len && (word(ast, anchor + 1, "->") || word(ast, anchor + 1, ".")) &&
         is_word(ast, anchor + 2))
         return anchor + 2;
@@ -229,10 +232,10 @@ static size_t use_name(const KAst *ast, size_t anchor) {
 }
 
 /* The module type (a `typedef struct`, a K_AST_TYPE with a name) that token t spells, or NULL. */
-static const KAstNode *module_type(const KAst *ast, size_t t) {
+priv const KAstNode *module_type(const KAst *ast, size_t t) {
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (n->kind == K_AST_TYPE && n->name_first < n->name_end && same_text(emit_shared_tok(ast, n->name_first), emit_shared_tok(ast, t)))
+        if (n->kind == K_AST_TYPE && n->name_first < n->name_end && same_text(emit.shared.tok(ast, n->name_first), emit.shared.tok(ast, t)))
             return n;
     }
     return NULL;
@@ -241,10 +244,10 @@ static const KAstNode *module_type(const KAst *ast, size_t t) {
 /* The type of the container at token c (`b` in `b->v`): the nearest declaration of
  * the name in the function, a parameter or a local, `T b` or `T *b`, where T is a
  * module type. Its token is *tt. False when there is none. */
-static bool container_type(const KAst *ast, const KAstNode *fn, size_t c, size_t *tt) {
+priv bool container_type(const KAst *ast, const KAstNode *fn, size_t c, size_t *tt) {
     for (size_t j = c; j > fn->first; ) {
         j--;
-        if (j == c || !is_word(ast, j) || !same_text(emit_shared_tok(ast, j), emit_shared_tok(ast, c))) continue;
+        if (j == c || !is_word(ast, j) || !same_text(emit.shared.tok(ast, j), emit.shared.tok(ast, c))) continue;
         size_t t = j;
         if (t > fn->first && word(ast, t - 1, "*")) t--;
         if (t == fn->first || !is_word(ast, t - 1)) continue;
@@ -261,7 +264,7 @@ static bool container_type(const KAst *ast, const KAstNode *fn, size_t c, size_t
 /* The declaration of the field `c->f` (anchor c is the container, f its name): the
  * `array` field named f in the struct of the container's type. Refused when the
  * container's type is not known, or the struct has two fields of that name. */
-static bool field_decl(const KAst *ast, const KAstNode *fn, size_t c, Decl *out) {
+priv bool field_decl(const KAst *ast, const KAstNode *fn, size_t c, Decl *out) {
     size_t f = c + 2, tt;
     if (!container_type(ast, fn, c, &tt)) return false;
     const KAstNode *t = module_type(ast, tt);
@@ -282,7 +285,7 @@ static bool field_decl(const KAst *ast, const KAstNode *fn, size_t c, Decl *out)
  * `array` before it, in this function, with the same name. False when there is
  * none, or the nearest one is not a form this file lowers. A use through a
  * container (`b->v`) names the field of the container's type. */
-static bool find_decl(const KAst *ast, const KAstNode *fn, size_t anchor, Decl *out) {
+priv bool find_decl(const KAst *ast, const KAstNode *fn, size_t anchor, Decl *out) {
     if (use_name(ast, anchor) != anchor) return field_decl(ast, fn, anchor, out);
     size_t u = anchor;
     bool found = false;
@@ -323,11 +326,11 @@ static bool find_decl(const KAst *ast, const KAstNode *fn, size_t anchor, Decl *
 /* 0: the constexpr at token j does not declare the name at token t; 1: it does,
  * with a decimal literal (*v is set); -1: it does, with anything else. Its
  * declaration is `constexpr T N = INIT;`, read up to `lim`. */
-static int constexpr_at(const KAst *ast, size_t j, size_t lim, size_t t, long *v) {
+priv int constexpr_at(const KAst *ast, size_t j, size_t lim, size_t t, long *v) {
     size_t eq = j + 1;
     while (eq < lim && !word(ast, eq, "=") && !word(ast, eq, ";")) eq++;
     if (eq >= lim || eq < j + 3 || !word(ast, eq, "=")) return 0;
-    if (!is_word(ast, eq - 1) || !same_text(emit_shared_tok(ast, eq - 1), emit_shared_tok(ast, t))) return 0;
+    if (!is_word(ast, eq - 1) || !same_text(emit.shared.tok(ast, eq - 1), emit.shared.tok(ast, t))) return 0;
     if (decimal_token(ast, eq + 1, v) && word(ast, eq + 2, ";")) return 1;
     return -1;
 }
@@ -336,7 +339,7 @@ static int constexpr_at(const KAst *ast, size_t j, size_t lim, size_t t, long *v
  * from token `at` (the array's declaration): the nearest block constexpr in the
  * body before it, read as constexpr_block.c reads uses (a sibling block is
  * skipped), and otherwise the module's constexpr of that name. */
-static bool constexpr_value(const KAst *ast, const KAstNode *fn, size_t at, size_t t, long *v) {
+priv bool constexpr_of(const KAst *ast, const KAstNode *fn, size_t at, size_t t, long *v) {
     if (at >= fn->body_first) {
         size_t depth = 0;
         for (size_t j = at; j > fn->body_first; ) {
@@ -352,7 +355,7 @@ static bool constexpr_value(const KAst *ast, const KAstNode *fn, size_t at, size
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->kind != K_AST_CONSTEXPR || n->name_first >= n->name_end) continue;
-        if (!same_text(emit_shared_tok(ast, n->name_first), emit_shared_tok(ast, t))) continue;
+        if (!same_text(emit.shared.tok(ast, n->name_first), emit.shared.tok(ast, t))) continue;
         size_t eq = n->name_first + 1;
         return word(ast, eq, "=") && eq + 1 < n->end && decimal_token(ast, eq + 1, v) &&
                (word(ast, eq + 2, ";") || eq + 2 == n->end);
@@ -361,16 +364,16 @@ static bool constexpr_value(const KAst *ast, const KAstNode *fn, size_t at, size
 }
 
 /* The value of a dimension (a span of the declaration), when it is decimal. */
-static bool dim_value(const KAst *ast, const KAstNode *fn, const Decl *d, Span s, long *v) {
+priv bool dim_value(const KAst *ast, const KAstNode *fn, const Decl *d, Span s, long *v) {
     if (s.end != s.first + 1) return false;
     if (decimal_token(ast, s.first, v)) return true;
     if (!is_word(ast, s.first)) return false;
-    return constexpr_value(ast, fn, d->arr, s.first, v);
+    return constexpr_of(ast, fn, d->arr, s.first, v);
 }
 
 /* Reads the use whose name is token u: the brackets that follow it, while they
  * are brackets (`v[i]`, `m[i,j]`, `m[1][j]`). False when they do not read. */
-static bool read_use(const KAst *ast, size_t u, size_t lim, Use *x) {
+priv bool read_use(const KAst *ast, size_t u, size_t lim, Use *x) {
     x->count = 0;
     x->ncomma = 0;
     size_t o = u + 1;
@@ -389,11 +392,11 @@ static bool read_use(const KAst *ast, size_t u, size_t lim, Use *x) {
 }
 
 /* appends x when its position is in the line [a, b) */
-static void push_in(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) emit_shared_push_edit(e, ed, cnt, x);
+priv void push_in(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
+    if (x.at >= a && x.at < b) emit.shared.push_edit(e, ed, cnt, x);
 }
 
-void k_em_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
+void edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
@@ -410,8 +413,8 @@ void k_em_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             if (single_decimal(ast, x.idx[j], &iv) && dim_value(ast, fn, &d, d.dim[j], &dv) && iv < dv)
                 continue;
             Span ix = x.idx[j];
-            size_t open_at = emit_shared_tok_off(ast, ix.first);
-            size_t close_at = emit_shared_tok_end(ast, ix.end - 1);
+            size_t open_at = emit.shared.tok_off(ast, ix.first);
+            size_t close_at = emit.shared.tok_end(ast, ix.end - 1);
             push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = open_at, .skip = 0,
                 .text = "keel_index(", .text_len = 11 });
             push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = close_at, .skip = 0,
@@ -431,18 +434,18 @@ void k_em_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
         /* the commas between indices of one bracket become `][` (`m[i,j]` is
          * `m[i][j]`), whatever the indices are */
         for (size_t c = 0; c < x.ncomma; c++)
-            push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, x.comma[c]),
+            push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, x.comma[c]),
                 .skip = 1 + blanks_after(ast, x.comma[c]), .text = "][", .text_len = 2 });
     }
 }
 
 /* the decimal value of the name at token t, a constexpr of a decimal literal, seen from
  * token `at` (constexpr_value; parallel.c reads the count of its workers with it) */
-bool k_em_constexpr_value(const KAst *ast, const KAstNode *fn, size_t at, size_t t, long *v) {
-    return constexpr_value(ast, fn, at, t, v);
+bool constexpr_value(const KAst *ast, const KAstNode *fn, size_t at, size_t t, long *v) {
+    return constexpr_of(ast, fn, at, t, v);
 }
 
-bool k_em_handles_index(const KAst *ast, const KIsland *is) {
+bool handles_index(const KAst *ast, const KIsland *is) {
     if (is->kind != K_ISLAND_ARRAY_INDEX || is->anchor >= ast->tokens.len) return false;
     const KAstNode *fn = enclosing_fn(ast, is->anchor);
     if (!fn) return false;
@@ -452,7 +455,7 @@ bool k_em_handles_index(const KAst *ast, const KIsland *is) {
            x.count <= d.ndims;
 }
 
-bool k_em_array_of(const KAst *ast, const KAstNode *fn, size_t name, KArrayRef *out) {
+bool array_of(const KAst *ast, const KAstNode *fn, size_t name, KArrayRef *out) {
     Decl d;
     if (!find_decl(ast, fn, name, &d)) return false;
     out->arr = d.arr;
@@ -471,7 +474,7 @@ bool k_em_array_of(const KAst *ast, const KAstNode *fn, size_t name, KArrayRef *
     return true;
 }
 
-bool k_em_array_dim(const KAst *ast, const KAstNode *fn, const KArrayRef *r, size_t k, long *v) {
+bool array_dim(const KAst *ast, const KAstNode *fn, const KArrayRef *r, size_t k, long *v) {
     if (k >= r->ndims) return false;
     Decl d = { .arr = r->arr };
     Span s = { r->dim_first[k], r->dim_end[k] };

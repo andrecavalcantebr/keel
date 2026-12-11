@@ -4,6 +4,7 @@
 module emit.shared;
 import_c <string.h>;
 import emit.mangle;
+import emit.generic;
 import_c "engine/emit/emit_types.h";
 
 priv size_t off_of(const KAst *ast, const char *p) { return (size_t)(p - ast->source.ptr); }
@@ -84,7 +85,7 @@ pub void put_bytes(Emit *e, const char *p, size_t len) {
 /* the mangled name of a declaration, written at the end of buf */
 pub void put_mangled(Emit *e, size_t name_tok, bool is_type) {
     const KAstNode *decl = e->inst && is_type ? declared_at(e, name_tok) : NULL;
-    if (decl && k_em_is_extent(e->ast, decl) && k_em_generic_out(e->ast, decl)) {
+    if (decl && k_em_is_extent(e->ast, decl) && emit.generic.generic_out(e->ast, decl)) {
         keel_slice_char prefix = e->inst->symbol;
         KToken name = tok(e->ast, name_tok);
         put_bytes(e, prefix.ptr, prefix.len);

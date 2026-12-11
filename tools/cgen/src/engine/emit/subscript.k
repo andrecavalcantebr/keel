@@ -1,4 +1,4 @@
-/* engine/emit/subscript.c — the index sugar over a container (emit_internal.h;
+/* engine/emit/subscript.k — the index sugar over a container (emit_internal.h;
  * codegen design E5: one file per construction; backend §5.3, rules 1 and 7).
  * `x[i]` over a modifier instance is `*ptr(x, i)`, and `x[a..b]` with its open
  * forms is `as_slice(x, a, b)`, the open ends reading `length(x)`. The island's
@@ -15,18 +15,21 @@
  * keel_array_i32_length(v, 6))`, and `v[..]` passes 0 and that length.
  * An array field is the same range over the container's name: `b->v[1..4]` is
  * `keel_array_i32_as_slice2(b->v, 5, 1, 4)`, the 5 the field's dimension 0.
- * Refused (k_em_handles_subscript answers false): a field that is not an array
+ * Refused (handles_subscript answers false): a field that is not an array
  * (`s.f[i]`), a comma between the bounds of a range, a name preceded by
  * `&` (rule 2 collapses `&*`, not lowered yet), a bracket group over two lines,
  * an island outside a function body, and an array range whose dimension is not
  * known. */
-#include <string.h>
-#include "engine/emit/emit_internal.h"
+module emit.subscript;
+import_c <string.h>;
+import emit.indexing;
+import emit.shared;
+import_c "engine/emit/emit_types.h";
 
 #define NO_TOKEN ((size_t)-1)
 #define NO_WORDS ((size_t)-1)
 #define MAX_WORDS 3             /* the detail's words after the arrow: symbol, length, &1 */
-#define ARROW "\xe2\x86\x92"    /* the UTF-8 of the arrow the parser prints */
+#define EMIT_ARROW "\xE2\x86\x92"    /* the UTF-8 of the arrow the parser prints */
 
 /* one word of a detail: the bytes [p, p + n) of island_text */
 typedef struct { const char *p; size_t n; } Word;
@@ -44,20 +47,20 @@ typedef struct {
     Word verb, length;          /* the symbol, and the `length` of an open end */
 } Sugar;
 
-static bool word(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
+priv bool word(const KAst *ast, size_t i, const char *s) {
+    return i < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, i), s);
 }
 
-static bool opens(const KAst *ast, size_t i) {
+priv bool opens(const KAst *ast, size_t i) {
     return word(ast, i, "(") || word(ast, i, "[") || word(ast, i, "{");
 }
 
-static bool closes(const KAst *ast, size_t i) {
+priv bool closes(const KAst *ast, size_t i) {
     return word(ast, i, ")") || word(ast, i, "]") || word(ast, i, "}");
 }
 
 /* the token that closes the bracket at `open`, before `lim`, or NO_TOKEN */
-static size_t closing_of(const KAst *ast, size_t open, size_t lim) {
+priv size_t closing_of(const KAst *ast, size_t open, size_t lim) {
     size_t depth = 0;
     for (size_t i = open; i < lim && i < ast->tokens.len; i++) {
         if (opens(ast, i)) depth++;
@@ -67,7 +70,7 @@ static size_t closing_of(const KAst *ast, size_t open, size_t lim) {
 }
 
 /* the function node whose tokens hold token `tok`, or NULL */
-static const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
+priv const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->kind == K_AST_FUNCTION && n->first <= tok && tok < n->end) return n;
@@ -75,7 +78,7 @@ static const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
     return NULL;
 }
 
-static bool one_line(const KAst *ast, size_t from, size_t to) {
+priv bool one_line(const KAst *ast, size_t from, size_t to) {
     for (size_t p = from; p < to; p++)
         if (ast->source.ptr[p] == '\n') return false;
     return true;
@@ -83,10 +86,10 @@ static bool one_line(const KAst *ast, size_t from, size_t to) {
 
 /* The words after the arrow of the island's detail, into w. Returns their
  * number, or NO_WORDS when there is no arrow or more than MAX_WORDS words. */
-static size_t detail_words(const KAst *ast, const KIsland *is, Word *w) {
+priv size_t detail_words(const KAst *ast, const KIsland *is, Word *w) {
     const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
     size_t len = is->text_len, p = 0, n = 0;
-    while (p + 3 <= len && memcmp(d + p, ARROW, 3) != 0) p++;
+    while (p + 3 <= len && memcmp(d + p, EMIT_ARROW, 3) != 0) p++;
     if (p + 3 > len) return NO_WORDS;
     p += 3;
     while (p < len) {
@@ -100,23 +103,23 @@ static size_t detail_words(const KAst *ast, const KIsland *is, Word *w) {
     return n;
 }
 
-static bool is_addr(Word w) {
+priv bool is_addr(Word w) {
     return w.n == 2 && w.p[0] == '&' && w.p[1] == '1';
 }
 
-static bool is_dim(Word w) {
+priv bool is_dim(Word w) {
     return w.n == 5 && memcmp(w.p, "dim:1", 5) == 0;
 }
 
 /* the open end of an array's detail: `core`, the length of the core (parser_islands_index.c) */
-static bool is_core(Word w) {
+priv bool is_core(Word w) {
     return w.n == 4 && memcmp(w.p, "core", 4) == 0;
 }
 
 /* the length of the prefix of an as_slice symbol, the `_as_slice` excluded:
  * `keel_array_i32_as_slice2` gives 14, for `keel_array_i32`, whose length is
  * `keel_array_i32_length`; NO_WORDS when the symbol has no `_as_slice` */
-static size_t length_prefix(Word verb) {
+priv size_t length_prefix(Word verb) {
     for (size_t k = 0; k + 9 <= verb.n; k++)
         if (memcmp(verb.p + k, "_as_slice", 9) == 0) return k;
     return NO_WORDS;
@@ -125,19 +128,19 @@ static size_t length_prefix(Word verb) {
 /* Reads the island at `is` as one of the two forms this file lowers: an index
  * over a plain name (`x[i]`) or a range-index (`x[a..b]`, `x[a..]`, `x[..b]`,
  * `x[..]`). False for any other island, and for a form this file refuses. */
-static bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
+priv bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
     bool range = is->kind == K_ISLAND_RANGE_INDEX;
     size_t t = is->anchor;
     if (!range && is->kind != K_ISLAND_INDEX) return false;
     /* the bracket follows the name, or the field of it (`b->v[1..4]`: an array's field, see below) */
     bool field = word(ast, t + 1, "->") || word(ast, t + 1, ".");
     size_t lb = field ? t + 3 : t + 1;
-    if (field && !(t + 2 < ast->tokens.len && token_is_ident(emit_shared_tok(ast, t + 2)))) return false;
+    if (field && !(t + 2 < ast->tokens.len && token_is_ident(emit.shared.tok(ast, t + 2)))) return false;
     if (!word(ast, lb, "[") || (t > 0 && word(ast, t - 1, "&"))) return false;
     const KAstNode *fn = enclosing_fn(ast, t);
     if (!fn) return false;
     size_t close = closing_of(ast, lb, fn->end);
-    if (close == NO_TOKEN || !one_line(ast, emit_shared_tok_off(ast, t), emit_shared_tok_end(ast, close))) return false;
+    if (close == NO_TOKEN || !one_line(ast, emit.shared.tok_off(ast, t), emit.shared.tok_end(ast, close))) return false;
 
     /* the `..` of a range-index, and no `..` in an index; the commas of an index
      * count its indices (the full-rank accessor, §5.3.1), and a range-index has none */
@@ -176,8 +179,8 @@ static bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
         /* an array's range: dimension 0 from the declaration, and its open ends read
          * the array's length, which takes the dimension too (backend §5.18) */
         if (!range) return false;
-        if (!k_em_array_of(ast, fn, t, &s->ref) || s->ref.ndims == 0) return false;
-        if (!s->ref.binder && !k_em_array_dim(ast, fn, &s->ref, 0, &s->dimv)) return false;
+        if (!emit.indexing.array_of(ast, fn, t, &s->ref) || s->ref.ndims == 0) return false;
+        if (!s->ref.binder && !emit.indexing.array_dim(ast, fn, &s->ref, 0, &s->dimv)) return false;
         /* an open end of an array is the `core` of the detail, and its length is keel.array's */
         if (!s->high && (!is_core(s->length) || length_prefix(s->verb) == NO_WORDS)) return false;
     }
@@ -187,11 +190,11 @@ static bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
 /* The dimension 0 of the array of a range, as the argument text: its decimal, or
  * keel__ and the binder's name (backend §5.18). NULL (and e->ok false) when the
  * scratch is full. */
-static const char *dim_arg(Emit *e, const KAst *ast, const Sugar *s, size_t *len) {
+priv const char *dim_arg(Emit *e, const KAst *ast, const Sugar *s, size_t *len) {
     char *p;
     if (s->ref.binder) {
-        KToken nm = emit_shared_tok(ast, s->ref.dim_end[0] - 1);
-        p = emit_shared_scratch(e, 6 + nm.len);
+        KToken nm = emit.shared.tok(ast, s->ref.dim_end[0] - 1);
+        p = emit.shared.scratch(e, 6 + nm.len);
         if (!p) return NULL;
         memcpy(p, "keel__", 6);
         memcpy(p + 6, nm.ptr, nm.len);
@@ -199,7 +202,7 @@ static const char *dim_arg(Emit *e, const KAst *ast, const Sugar *s, size_t *len
         return p;
     }
     /* the decimal, written from the last digit (dimv is a token's value: never negative) */
-    p = emit_shared_scratch(e, 24);
+    p = emit.shared.scratch(e, 24);
     if (!p) return NULL;
     char tmp[24];
     size_t n = 0;
@@ -210,22 +213,22 @@ static const char *dim_arg(Emit *e, const KAst *ast, const Sugar *s, size_t *len
     return p;
 }
 
-bool k_em_handles_subscript(const KAst *ast, const KIsland *is) {
+bool handles_subscript(const KAst *ast, const KIsland *is) {
     Sugar s;
     return read_sugar(ast, is, &s);
 }
 
 /* appends x when its position is in the line [a, b) */
-static void push_in(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) emit_shared_push_edit(e, ed, cnt, x);
+priv void push_in(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
+    if (x.at >= a && x.at < b) emit.shared.push_edit(e, ed, cnt, x);
 }
 
-static void put_text(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, size_t at, size_t skip,
+priv void put_text(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, size_t at, size_t skip,
                      const char *text, size_t len) {
     push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = skip, .text = text, .text_len = len });
 }
 
-void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
+void edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
@@ -234,13 +237,13 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
         if (!read_sugar(ast, is, &s)) continue;
 
         size_t t = is->anchor;
-        size_t name = emit_shared_tok_off(ast, t);
-        size_t open = emit_shared_tok_off(ast, s.open), close = emit_shared_tok_off(ast, s.close);
+        size_t name = emit.shared.tok_off(ast, t);
+        size_t open = emit.shared.tok_off(ast, s.open), close = emit.shared.tok_off(ast, s.close);
 
         if (is->kind == K_ISLAND_INDEX && s.indices > 1) {
             /* x[i, j] is *ptr_N(x, (size_t[N]){i, j}): the `[` opens the literal, the `]` closes it and the call;
                the indices stay as written, the commas between them too (backend §5.3.1) */
-            char *lit = emit_shared_scratch(e, 20);
+            char *lit = emit.shared.scratch(e, 20);
             if (!lit) { e->ok = false; return; }
             size_t ll = 0;
             memcpy(lit, ", (size_t[", 10); ll = 10;
@@ -276,7 +279,7 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
             size_t dl = 0;
             const char *dp = dim_arg(e, ast, &s, &dl);
             size_t tl = s.low ? 2 : 3;
-            char *ot = dp ? emit_shared_scratch(e, 2 + dl + tl) : NULL;
+            char *ot = dp ? emit.shared.scratch(e, 2 + dl + tl) : NULL;
             if (!ot) { e->ok = false; return; }
             ot[0] = ','; ot[1] = ' ';
             memcpy(ot + 2, dp, dl);
@@ -284,10 +287,10 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
             put_text(e, ed, cnt, a, b, open, 1, ot, 2 + dl + tl);
         } else if (s.low) put_text(e, ed, cnt, a, b, open, 1, ", ", 2);
         else put_text(e, ed, cnt, a, b, open, 1, ", 0", 3);
-        size_t dots = emit_shared_tok_off(ast, s.dots), dots_end = emit_shared_tok_end(ast, s.dots);
+        size_t dots = emit.shared.tok_off(ast, s.dots), dots_end = emit.shared.tok_end(ast, s.dots);
         /* the dots may carry the marker of the bound (`..<`, `..=`): the token is what is replaced; `..=` with an
            upper bound closes the bound with `keel_inclusive(...)` (spec §4.5), and with an open end is `..` */
-        bool inclusive = s.high && token_is_inclusive_dots(emit_shared_tok(ast, s.dots));
+        bool inclusive = s.high && token_is_inclusive_dots(emit.shared.tok(ast, s.dots));
         put_text(e, ed, cnt, a, b, dots, dots_end - dots, ", ", 2);
         if (inclusive) put_text(e, ed, cnt, a, b, dots_end, 0, "keel_inclusive(", 15);
         if (!s.high) {
@@ -295,7 +298,7 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
             if (s.dim) {
                 /* keel.array's length: the prefix of the as_slice, and `_length` */
                 size_t pre = length_prefix(s.verb);
-                char *L = emit_shared_scratch(e, pre + 7);
+                char *L = emit.shared.scratch(e, pre + 7);
                 if (!L) { e->ok = false; return; }
                 memcpy(L, s.verb.p, pre);
                 memcpy(L + pre, "_length", 7);
@@ -308,7 +311,7 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
                 /* the array's length takes its dimension 0 after the name, as the range does */
                 size_t dl = 0;
                 const char *dp = dim_arg(e, ast, &s, &dl);
-                char *ot = dp ? emit_shared_scratch(e, 2 + dl) : NULL;
+                char *ot = dp ? emit.shared.scratch(e, 2 + dl) : NULL;
                 if (!ot) { e->ok = false; return; }
                 ot[0] = ','; ot[1] = ' ';
                 memcpy(ot + 2, dp, dl);

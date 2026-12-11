@@ -1,7 +1,9 @@
 /* emit/emit_shared.c — generated from emit/shared.k by cgen, C11 profile. */
 #include "emit/emit_shared.h"
+#include "emit/emit_generic.h"
 #include "emit/emit_mangle.h"
 #line 1 "emit/shared.k"
+
 
 
 
@@ -88,7 +90,7 @@ void emit_shared_put_bytes(Emit *e, const char *p, size_t len) {
 
 void emit_shared_put_mangled(Emit *e, size_t name_tok, bool is_type) {
     const KAstNode *decl = e->inst && is_type ? emit_shared_declared_at(e, name_tok) : NULL;
-    if (decl && k_em_is_extent(e->ast, decl) && k_em_generic_out(e->ast, decl)) {
+    if (decl && k_em_is_extent(e->ast, decl) && emit_generic_generic_out(e->ast, decl)) {
         keel_slice_char prefix = e->inst->symbol;
         KToken name = emit_shared_tok(e->ast, name_tok);
         emit_shared_put_bytes(e, prefix.ptr, prefix.len);

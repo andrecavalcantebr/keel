@@ -169,7 +169,7 @@ size_t k_em_header_of_module(const KAst *ast, const KModule *owner, const char *
         self = (KModule){ .name = own, .ast = ast };
         gm = &self;
     }
-    if (gm && k_em_module_is_generic(gm->ast)) {
+    if (gm && emit_generic_module_is_generic(gm->ast)) {
         bool share = false;
         for (size_t k = 0; k < gm->symbol_count && !share; k++) {
             char ms[NAME_CAP];
@@ -178,7 +178,7 @@ size_t k_em_header_of_module(const KAst *ast, const KModule *owner, const char *
         }
         for (size_t k = 0; gm->ast == ast && k < ast->nodes.len && !share; k++) {   /* the module's own share */
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-            if (n->name_first >= n->name_end || k_em_generic_out(ast, n)) continue;
+            if (n->name_first >= n->name_end || emit_generic_generic_out(ast, n)) continue;
             char ms[NAME_CAP];
             KToken t = emit_shared_tok(ast, n->name_first);
             size_t ml = emit_mangle_decl(own, (keel_slice_char){ t.len, (char *)t.ptr }, n->kind == K_AST_TYPE || n->kind == K_AST_TAGS,

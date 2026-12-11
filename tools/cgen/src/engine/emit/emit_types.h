@@ -1,6 +1,6 @@
 /* engine/emit/emit_types.h — internal to engine/emit/: the state of one
  * k_emit_file call, the edits of a line, the helpers that emit.c and the
- * construction files (array.c, foreach.c, constexpr_block.c, index.c) share.
+ * construction files (arrays.k, foreach.c, constexpr_block.c, indexing.k) share.
  * Nothing outside engine/emit/ includes it (emit.h is the API). */
 #ifndef CGEN_ENGINE_EMIT_EMIT_TYPES_H
 #define CGEN_ENGINE_EMIT_EMIT_TYPES_H
@@ -86,10 +86,7 @@ typedef struct {
 
 /* A generic module (`module coll type T;`) keeps in its own headers what names no
  * binder and no modifier; the rest belongs to the instances (backend §4.4.1). */
-bool k_em_module_is_generic(const KAst *ast);
-bool k_em_generic_out(const KAst *ast, const KAstNode *n);
 /* whether `n` is a function with a parameter typed by a protocol (backend §5.19) */
-bool k_em_over_protocol(const KAst *ast, const KAstNode *n);
 
 /* instance.c, for the instance mode of emit.c (e->inst set): the argument a
  * binder token stands for; the rank suffix `_<N>` of a vector accessor */
@@ -113,11 +110,9 @@ bool k_em_verb_on_modifier(const Emit *e, const KAstNode *fn);
  * generic's tree and the instance's islands (k_collect_instance_islands) */
 void k_em_instance_h(Emit *e);
 /* whether the file being written leaves the declaration `n` out (emit.c) */
-bool k_em_skip(const Emit *e, const KAstNode *n);
 /* whether `n` belongs to another modifier of the generic than the instance's: a
  * modifier of another name, or a function whose signature names one (the instance
  * of that modifier writes it). False for a module without modifiers, or a protocol instance. */
-bool k_em_other_modifier(const Emit *e, const KAstNode *n);
 void k_em_instance_c(Emit *e);
 
 /* the start of the line holding `off`, and just past the newline ending it */
@@ -166,18 +161,15 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
  * forms of extern_c with their text (k_em_extern_c_*) */
 /* The first declarator after a named aggregate definition, or SIZE_MAX. */
 
-/* generic.c: whether an instance's .h includes the module's .type.h (backend §4.4.1, rule 4) */
-bool k_em_uses_share(const Emit *e);
+/* generic.k: whether an instance's .h includes the module's .type.h (backend §4.4.1, rule 4) */
 
-/* supported.c: whether the slice of emit.h covers every node of the module */
-bool k_em_supported(Emit *e);
+/* supported.k: whether the slice of emit.h covers every node of the module */
 /* The shared shape check for a declaration in the module or an instance. */
-bool k_em_supported_declaration(const Emit *e, const KAstNode *n, const KAstNode *prev);
 /* Refuse the call at token `tok`, saying what is not covered (`what` may be NULL). The first refusal
  * stays: it is the one the message names. */
 
-/* emit.decls (decls.k): whether k_em_supported's own switch, one function per K_AST_* kind,
- * named like the k_em_handles_* of an island (below) */
+/* emit.decls (decls.k): whether emit_supported_supported's own switch, one function per K_AST_* kind,
+ * named like the handles_* of an island (below) */
 
 /* use_paths.c: the header a symbol another module owns lives in (backend §4.3.2,
  * rules 2, 3 and 4), and the small library around it; shared with uses.c */
@@ -240,20 +232,14 @@ bool k_em_parallel_worker_target(const KAst *ast, size_t token, KEmJump *out);
  * detail: a `foreach` over a container is not the one over `a..b`), so that
  * islands_supported() accepts it. */
 
-void k_em_edits_array(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_array(const KAst *ast, const KIsland *is);
 /* the `array` fields of a struct type n (no island): lowered like a declaration, and whether
  * every one is a form the file lowers (supported() refuses the module when one is not) */
-void k_em_edits_struct_arrays(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_supported_struct_arrays(const KAst *ast, const KAstNode *n);
 
 void k_em_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
 /* what the `foreach` or `walk` island `is` goes over, as pass 3 resolved it */
 const KTraversal *k_em_traversal(const KAst *ast, const KIsland *is);
 bool k_em_handles_foreach(const KAst *ast, const KIsland *is);
 
-void k_em_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_index(const KAst *ast, const KIsland *is);
 /* the `array` declaration a plain name refers to in function fn (its own, a parameter's,
  * or the module's), for the verbs of the core: the token spans of its dimensions. */
 #define K_ARRAY_RANK 8
@@ -265,11 +251,8 @@ typedef struct {
     size_t ndims;
     bool binder;                                        /* dimension 0 is `T n` of a parameter (§5.18) */
 } KArrayRef;
-bool k_em_array_of(const KAst *ast, const KAstNode *fn, size_t name, KArrayRef *out);
 /* dimension k of the array, as a decimal (a literal, or a constexpr of one): *v is set */
-bool k_em_array_dim(const KAst *ast, const KAstNode *fn, const KArrayRef *r, size_t k, long *v);
-/* the name at token t as a constexpr of a decimal literal, seen from token `at` (index.c): *v is set */
-bool k_em_constexpr_value(const KAst *ast, const KAstNode *fn, size_t at, size_t t, long *v);
+/* the name at token t as a constexpr of a decimal literal, seen from token `at` (indexing.k): *v is set */
 
 /* roles.c: the roles, the erased `type T`, the arity suffix of a function's signature.
  * k_em_arity_suffix writes the digits (or nothing) into out[8] and returns their count. */
@@ -282,11 +265,8 @@ size_t k_em_param_count(const KAst *ast, const KAstNode *fn);
 bool k_em_nodiscard(const KAst *ast, const KAstNode *fn);
 void k_em_edits_range_check(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
 
-/* else.c: the `else` of a result (spec §4.10, backend §5.12) */
-void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-/* the W(&x, of a default whose value is on a later line: after uses.c, see else.c */
-void k_em_edits_else_tail(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_else(const KAst *ast, const KIsland *is);
+/* elses.k: the `else` of a result (spec §4.10, backend §5.12) */
+/* the W(&x, of a default whose value is on a later line: after uses.c, see elses.k */
 /* parallel.c: the `parallel` block, the `win;`/`fail;` of its worker and the interrupted
  * query (backend §5.9). k_em_parallel_interrupted writes the edit for a call island and
  * answers true, or answers false and leaves the island to uses.c. */
@@ -302,19 +282,14 @@ bool k_em_parallel_interrupted(Emit *e, const KIsland *is, size_t a, size_t b, E
 void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
 bool k_em_handles_match(const KAst *ast, const KIsland *is);
 
-/* subscript.c: `x[i]` and `x[a..b]` over a modifier instance (backend §5.3) */
-void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_subscript(const KAst *ast, const KIsland *is);
-void k_em_edits_rangelit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+/* subscript.k: `x[i]` and `x[a..b]` over a modifier instance (backend §5.3) */
 
 /* defer.c: `defer` (backend §5.5) */
 void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
 bool k_em_handles_defer(Emit *e, const KIsland *is);
 
-/* core.c: the verbs of the core, which are not calls to a module
+/* core.k: the verbs of the core, which are not calls to a module
  * (`keel.length` over an `array`, backend §5.3 rule 7). */
-void k_em_edits_core(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_core(const KAst *ast, const KIsland *is);
 
 /* extent.c: `extent` (backend §5.15). The declaration's edits; whether a node is
  * one; and the column accessors, written into the .h (pub) or the .c (priv):

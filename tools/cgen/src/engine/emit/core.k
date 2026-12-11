@@ -1,4 +1,4 @@
-/* engine/emit/core.c — the verbs of the core (emit_internal.h; codegen design
+/* engine/emit/core.k — the verbs of the core (emit_internal.h; codegen design
  * E5: one file per construction; backend §5.3, rule 7; §5.18, rule 5; spec §4.2).
  *
  * The verbs over an `array` are the core's, not calls to a module, and come out
@@ -41,33 +41,36 @@
  * is the island the parser left on it. The other forms are written whole, and
  * an edit another construction made inside them is dropped (emit.c, drop_nested).
  *
- * Refused (k_em_handles_core answers false, and the module is refused with
+ * Refused (handles_core answers false, and the module is refused with
  * implementation-limit): `keel.capacity` over a parameter without a binder;
  * `keel.length` over a module array whose dimensions are not decimal (a literal,
  * or a constexpr of one); a `keel.dim` index that is not a decimal literal, or not
  * below the number of dimensions. */
-#include <string.h>
-#include "engine/emit/emit_internal.h"
+module emit.core;
+import_c <string.h>;
+import emit.indexing;
+import emit.shared;
+import_c "engine/emit/emit_types.h";
 
-#define ARROW "\xE2\x86\x92"
+#define EMIT_ARROW "\xE2\x86\x92"
 #define NO_TOKEN ((size_t)-1)
 #define TEXT_CAP 128            /* the whole text a verb is written as: the binder's product */
 
-static bool tok_is(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
+priv bool tok_is(const KAst *ast, size_t i, const char *s) {
+    return i < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, i), s);
 }
 
-static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && token_is_ident(emit_shared_tok(ast, i));
+priv bool ident(const KAst *ast, size_t i) {
+    return i < ast->tokens.len && token_is_ident(emit.shared.tok(ast, i));
 }
 
 /* whether the island's detail is `<verb> → core …` */
-static bool is_core_verb(const KAst *ast, const KIsland *is, const char *verb) {
+priv bool is_core_verb(const KAst *ast, const KIsland *is, const char *verb) {
     if (is->kind != K_ISLAND_CALL) return false;
     const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;
     for (size_t k = 0; k + 3 <= len; k++)
-        if (memcmp(d + k, ARROW, 3) == 0) { arrow = k; break; }
+        if (memcmp(d + k, EMIT_ARROW, 3) == 0) { arrow = k; break; }
     if (arrow == len) return false;
     size_t s = arrow + 3;
     while (s < len && d[s] == ' ') s++;
@@ -77,9 +80,9 @@ static bool is_core_verb(const KAst *ast, const KIsland *is, const char *verb) {
 }
 
 /* the decimal literal at token i, its value in *v */
-static bool decimal_at(const KAst *ast, size_t i, long *v) {
+priv bool decimal_at(const KAst *ast, size_t i, long *v) {
     if (i >= ast->tokens.len) return false;
-    KToken t = emit_shared_tok(ast, i);
+    KToken t = emit.shared.tok(ast, i);
     if (t.len == 0 || t.len > 9) return false;
     long n = 0;
     for (size_t k = 0; k < t.len; k++) {
@@ -91,7 +94,7 @@ static bool decimal_at(const KAst *ast, size_t i, long *v) {
 }
 
 /* the function whose tokens hold token tok, or NULL */
-static const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
+priv const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->kind == K_AST_FUNCTION && n->first <= tok && tok < n->end) return n;
@@ -109,7 +112,7 @@ typedef struct {
 } Call;
 
 /* The call the island is, when it is one of the verbs over an array. */
-static bool read_call(const KAst *ast, const KIsland *is, Call *c) {
+priv bool read_call(const KAst *ast, const KIsland *is, Call *c) {
     static const char *const verbs[] = { "keel.length", "keel.capacity", "keel.dim" };
     c->verb = NULL;
     for (size_t k = 0; k < sizeof verbs / sizeof verbs[0] && !c->verb; k++)
@@ -150,7 +153,7 @@ typedef struct {
 } Plan;
 
 /* appends s to p->text, or fails when the text would not fit */
-static bool put(Plan *p, const char *s, size_t n) {
+priv bool put(Plan *p, const char *s, size_t n) {
     if (p->len + n >= TEXT_CAP) return false;
     memcpy(p->text + p->len, s, n);
     p->len += n;
@@ -158,7 +161,7 @@ static bool put(Plan *p, const char *s, size_t n) {
 }
 
 /* a decimal number, v >= 0 (a dimension of an array) */
-static bool put_number(Plan *p, long v) {
+priv bool put_number(Plan *p, long v) {
     char b[20];
     size_t n = 0;
     do { b[sizeof b - 1 - n++] = (char)('0' + v % 10); v /= 10; } while (v > 0);
@@ -166,25 +169,25 @@ static bool put_number(Plan *p, long v) {
 }
 
 /* Plans the call c, made inside function fn. False when the core does not lower it. */
-static bool plan(const KAst *ast, const KAstNode *fn, const Call *c, Plan *p) {
+priv bool plan(const KAst *ast, const KAstNode *fn, const Call *c, Plan *p) {
     KArrayRef r;
-    if (!k_em_array_of(ast, fn, c->arg, &r)) return false;
-    bool module = r.arr < fn->first;
-    bool param = !module && r.arr < fn->body_first;
+    if (!emit.indexing.array_of(ast, fn, c->arg, &r)) return false;
+    bool in_module = r.arr < fn->first;
+    bool param = !in_module && r.arr < fn->body_first;
     bool capacity = strcmp(c->verb, "keel.capacity") == 0;
-    bool dim = strcmp(c->verb, "keel.dim") == 0;
+    bool is_dim_verb = strcmp(c->verb, "keel.dim") == 0;
     p->whole = false;
     p->len = 0;
     p->type_a = p->type_b = 0;
     if (param && !r.binder && capacity) return false;   /* not lowered yet */
-    if (param && !r.binder && !dim) {
+    if (param && !r.binder && !is_dim_verb) {
         /* backend §5.3, rule 7: the extent of a parameter without a binder is not in its C
          * type (`i32 v[static 2][3]` is a pointer), so its length is the product of the
          * literal dimensions; its dim is the literal dimension below (the common branch) */
         p->whole = true;
         for (size_t k = 0; k < r.ndims; k++) {
             long v;
-            if (!k_em_array_dim(ast, fn, &r, k, &v)) return false;
+            if (!emit.indexing.array_dim(ast, fn, &r, k, &v)) return false;
             if (k > 0 && !put(p, " * ", 3)) return false;
             if (!put_number(p, v)) return false;
         }
@@ -195,38 +198,38 @@ static bool plan(const KAst *ast, const KAstNode *fn, const Call *c, Plan *p) {
          * the same extent as a length */
         size_t nm = r.dim_end[0] - 1;
         p->whole = true;
-        if (dim) {
+        if (is_dim_verb) {
             long k;
             if (!decimal_at(ast, c->index, &k) || k >= (long)r.ndims) return false;
             if (k == 0) {
-                if (!put(p, "keel__", 6) || !put(p, emit_shared_tok(ast, nm).ptr, emit_shared_tok(ast, nm).len)) return false;
+                if (!put(p, "keel__", 6) || !put(p, emit.shared.tok(ast, nm).ptr, emit.shared.tok(ast, nm).len)) return false;
                 return true;
             }
             long v;
-            return k_em_array_dim(ast, fn, &r, (size_t)k, &v) && put_number(p, v);
+            return emit.indexing.array_dim(ast, fn, &r, (size_t)k, &v) && put_number(p, v);
         }
         /* length: keel__n, times the other dimensions (each a decimal) */
         if (r.ndims > 1 && !put(p, "(", 1)) return false;
-        if (!put(p, "keel__", 6) || !put(p, emit_shared_tok(ast, nm).ptr, emit_shared_tok(ast, nm).len)) return false;
+        if (!put(p, "keel__", 6) || !put(p, emit.shared.tok(ast, nm).ptr, emit.shared.tok(ast, nm).len)) return false;
         for (size_t k = 1; k < r.ndims; k++) {
             long v;
-            if (!k_em_array_dim(ast, fn, &r, k, &v) || !put(p, " * ", 3) || !put_number(p, v)) return false;
+            if (!emit.indexing.array_dim(ast, fn, &r, k, &v) || !put(p, " * ", 3) || !put_number(p, v)) return false;
         }
         return !(r.ndims > 1 && !put(p, ")", 1));
     }
-    if (dim) {
+    if (is_dim_verb) {
         long k, v;
         if (!decimal_at(ast, c->index, &k) || k >= (long)r.ndims) return false;
-        if (!k_em_array_dim(ast, fn, &r, (size_t)k, &v)) return false;
+        if (!emit.indexing.array_dim(ast, fn, &r, (size_t)k, &v)) return false;
         p->whole = true;
         return put_number(p, v);
     }
     /* length and capacity: the table's own extent, sizeof over the element type */
-    if (module) {
+    if (in_module) {
         /* a module array's extent is sizeof only when every dimension is decimal (a literal, or a constexpr of one) */
         for (size_t k = 0; k < r.ndims; k++) {
             long v;
-            if (!k_em_array_dim(ast, fn, &r, k, &v)) return false;
+            if (!emit.indexing.array_dim(ast, fn, &r, k, &v)) return false;
         }
     }
     p->type_a = r.arr + 1;
@@ -234,14 +237,14 @@ static bool plan(const KAst *ast, const KAstNode *fn, const Call *c, Plan *p) {
     return p->type_b > p->type_a;
 }
 
-bool k_em_handles_core(const KAst *ast, const KIsland *is) {
+bool handles_core(const KAst *ast, const KIsland *is) {
     const KAstNode *fn = enclosing_fn(ast, is->anchor);
     Call c;
     Plan p;
     return fn && read_call(ast, is, &c) && plan(ast, fn, &c, &p);
 }
 
-void k_em_edits_core(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt) {
+void edits_core(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     for (size_t k = 0; k < ast->islands.len && e->ok; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
@@ -249,29 +252,29 @@ void k_em_edits_core(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
         Call c;
         Plan p;
         if (!read_call(ast, is, &c) || !plan(ast, n, &c, &p)) continue;
-        size_t at = emit_shared_tok_off(ast, is->anchor);
+        size_t at = emit.shared.tok_off(ast, is->anchor);
         if (p.whole) {
             /* the whole call, `keel` to `)`, becomes its text */
             if (at < a || at >= b) continue;
-            char *w = emit_shared_scratch(e, p.len);
+            char *w = emit.shared.scratch(e, p.len);
             if (!w) return;
             memcpy(w, p.text, p.len);
-            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
-                .skip = emit_shared_tok_end(ast, c.close) - at, .text = w, .text_len = p.len });
+            emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
+                .skip = emit.shared.tok_end(ast, c.close) - at, .text = w, .text_len = p.len });
             continue;
         }
         /* `keel.length(` -> `sizeof(` */
         if (at >= a && at < b)
-            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
-                .skip = emit_shared_tok_end(ast, c.open) - at, .text = "sizeof(", .text_len = 7 });
+            emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
+                .skip = emit.shared.tok_end(ast, c.open) - at, .text = "sizeof(", .text_len = 7 });
         /* `)` -> `)/sizeof(<element type>)`: the type's tokens after the `)` (an insertion,
          * so the replacement of the `)` comes first), renamed as in the C text */
-        at = emit_shared_tok_off(ast, c.close);
+        at = emit.shared.tok_off(ast, c.close);
         if (at >= a && at < b) {
-            size_t after = emit_shared_tok_end(ast, c.close);
-            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 1, .text = ")/sizeof(", .text_len = 9 });
-            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = after, .skip = 0, .tok_a = p.type_a, .tok_b = p.type_b });
-            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = after, .skip = 0, .text = ")", .text_len = 1 });
+            size_t after = emit.shared.tok_end(ast, c.close);
+            emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 1, .text = ")/sizeof(", .text_len = 9 });
+            emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = after, .skip = 0, .tok_a = p.type_a, .tok_b = p.type_b });
+            emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = after, .skip = 0, .text = ")", .text_len = 1 });
         }
     }
 }

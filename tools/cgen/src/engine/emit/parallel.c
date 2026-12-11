@@ -115,7 +115,7 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     else if (decimal(pol)) for (size_t i = 0; i < pol.len; i++) p->target = p->target * 10 + (size_t)(pol.ptr[i] - '0');
     else {
         long v = 0;
-        if (!token_is_ident(pol) || !k_em_constexpr_value(ast, fn, p->kw, p->policy, &v) || v < 0) return false;
+        if (!token_is_ident(pol) || !emit_indexing_constexpr_value(ast, fn, p->kw, p->policy, &v) || v < 0) return false;
         p->target = (size_t)v;
     }
 
@@ -132,7 +132,7 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     long k = 0;
     if (decimal(emit_shared_tok(ast, p->count))) {
         for (size_t i = 0; i < emit_shared_tok(ast, p->count).len; i++) k = k * 10 + (emit_shared_tok(ast, p->count).ptr[i] - '0');
-    } else if (!ident(ast, p->count) || !k_em_constexpr_value(ast, fn, p->kw, p->count, &k) || k < 0) {
+    } else if (!ident(ast, p->count) || !emit_indexing_constexpr_value(ast, fn, p->kw, p->count, &k) || k < 0) {
         return false;   /* the workers are a decimal, or a constexpr whose initializer is one */
     }
     if (token_is_inclusive_dots(emit_shared_tok(ast, p->dots))) k++;   /* `0..=3` is four workers (spec §4.5) */

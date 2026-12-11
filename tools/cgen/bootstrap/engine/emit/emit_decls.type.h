@@ -6,7 +6,7 @@
 
 #line 6 "emit/decls.k"
 #include <string.h>
-#line 11 "emit/decls.k"
+#line 13 "emit/decls.k"
 #include "engine/emit/emit_types.h"
 
 #endif /* EMIT_EMIT_DECLS_TYPE_H */

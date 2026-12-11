@@ -1,6 +1,6 @@
 /* engine/emit/instance.c — the headers of an instance of a generic module
  * (codegen design §7; backend §4.3.2, §4.4.1). The instance is the declarations
- * of the generic module that name a binder or a modifier (k_em_generic_out),
+ * of the generic module that name a binder or a modifier (emit_generic_generic_out),
  * copied from the generic source with the binders replaced by the arguments and
  * the module's names by the instance's:
  *
@@ -177,7 +177,7 @@ bool k_em_unit_typedef(const Emit *e, const KAstNode *d) {
 }
 
 size_t k_em_unit_symbol(const KAst *user, const KClosure *c, char *buf, size_t cap) {
-    if (!c->module || !c->module->ast || !c->modifier.len || !k_em_module_is_generic(c->module->ast)) return 0;
+    if (!c->module || !c->module->ast || !c->modifier.len || !emit_generic_module_is_generic(c->module->ast)) return 0;
     const KAst *g = c->module->ast;
     keel_slice_char m = c->module->name;
     size_t last = m.len;
@@ -186,7 +186,7 @@ size_t k_em_unit_symbol(const KAst *user, const KClosure *c, char *buf, size_t c
     bool typedefs = false;
     for (size_t i = 0; i < g->nodes.len && !typedefs; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&g->nodes, i);
-        typedefs = unit_typedef(g, n, m) && k_em_generic_out(g, n);
+        typedefs = unit_typedef(g, n, m) && emit_generic_generic_out(g, n);
     }
     if (!typedefs) return 0;
     size_t n = emit_mangle_module_name(m, (keel_slice_char){ cap, buf });
@@ -217,9 +217,9 @@ static void put_token(Emit *e, size_t i, bool fields) {
         const KAstNode *d = emit_shared_declared_at(e, i);
         if (d && fields && d->kind != K_AST_TYPE && d->kind != K_AST_TAGS) d = NULL;
         if (d) {
-            if (k_em_generic_out(ast, d) && k_em_unit_typedef(e, d)) {
+            if (emit_generic_generic_out(ast, d) && k_em_unit_typedef(e, d)) {
                 put_slice(e, k_emit_unit(e->inst));   /* the unit's own typedef (backend §5.10) */
-            } else if (k_em_generic_out(ast, d)) {
+            } else if (emit_generic_generic_out(ast, d)) {
                 put_slice(e, d->kind == K_AST_FUNCTION && !k_em_verb_on_modifier(e, d) ? k_emit_unit(e->inst) : e->inst->symbol);
                 emit_shared_put_bytes(e, "_", 1);
                 emit_shared_put_bytes(e, t.ptr, t.len);
@@ -278,7 +278,7 @@ static void put_span(Emit *e, const KAstNode *n, size_t a, size_t b, bool vis_st
         /* a name the generic declares for its instances (the typedef) is the unit's, whatever
            island the parser put there */
         const KAstNode *own = emit_shared_declared_at(e, i);
-        size_t x = own && k_em_generic_out(ast, own) ? ned : 0;
+        size_t x = own && emit_generic_generic_out(ast, own) ? ned : 0;
         while (x < ned && !(ed[x].at == off && ed[x].kind == EDIT_TEXT && ed[x].skip > 0)) x++;
         if (x < ned) {
             put_gap(e, pos, off);
@@ -427,7 +427,7 @@ static bool is_static_assert(const KAst *ast, const KAstNode *n) {
 }
 
 static bool type_h_node(const KAst *ast, const KAstNode *n) {
-    return k_em_generic_out(ast, n) && (n->kind == K_AST_TYPE || n->kind == K_AST_CONSTEXPR || is_static_assert(ast, n));
+    return emit_generic_generic_out(ast, n) && (n->kind == K_AST_TYPE || n->kind == K_AST_CONSTEXPR || is_static_assert(ast, n));
 }
 
 /* whether an earlier node of the tree shares the span of `n` (the declarators of
@@ -486,14 +486,14 @@ static bool instance_supported(const Emit *e) {
     bool modifier = false;
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        if (n->first >= n->end || !k_em_generic_out(ast, n) || k_em_other_modifier(e, n)) continue;
+        if (n->first >= n->end || !emit_generic_generic_out(ast, n) || emit_generic_other_modifier(e, n)) continue;
         if (!carried(e, n)) return false;
         /* Both ordinary and instantiated declarations must satisfy the shape
          * assumed by their emitter. Modifiers and checks have instance-only
          * forms; the other kinds use the same validation as a module. */
         if (n->kind != K_AST_MODIFIER && !is_static_assert(ast, n)) {
             const KAstNode *prev = i > 0 ? keel_buffer_KAstNode_ptr(&ast->nodes, i - 1) : NULL;
-            if (!k_em_supported_declaration(e, n, prev)) return false;
+            if (!emit_supported_supported_declaration(e, n, prev)) return false;
         }
         if (n->kind == K_AST_MODIFIER) {
             if (!same_slice(emit_shared_tok(ast, n->name_first), e->inst->modifier)) return false;
@@ -523,8 +523,8 @@ int k_em_binder_use(const Emit *e, size_t k) {
     int use = 0;
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        bool fields = n->kind == K_AST_MODIFIER || (k_em_is_extent(ast, n) && k_em_generic_out(ast, n));
-        if (!fields || k_em_other_modifier(e, n)) continue;
+        bool fields = n->kind == K_AST_MODIFIER || (k_em_is_extent(ast, n) && emit_generic_generic_out(ast, n));
+        if (!fields || emit_generic_other_modifier(e, n)) continue;
         for (size_t j = n->name_first + 1; j < n->end; j++)
             if (same_text(emit_shared_tok(ast, j), name)) {
                 if (j + 1 < n->end && emit_shared_text_is(emit_shared_tok(ast, j + 1), "*")) { if (use < 1) use = 1; }
@@ -659,7 +659,7 @@ static void emit_type_header(Emit *e) {
     if (has_modifier(e->ast) && !e->inst->proto_fn.len && !ahead) raw(e, "\n");
     for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (n->kind == K_AST_MODIFIER && !e->inst->proto_fn.len && !k_em_other_modifier(e, n)) emit_modifier(e, n);
+        if (n->kind == K_AST_MODIFIER && !e->inst->proto_fn.len && !emit_generic_other_modifier(e, n)) emit_modifier(e, n);
         else if (type_h_node(e->ast, n) && !shares_earlier_span(e->ast, n)) {
             if (n->kind == K_AST_CONSTEXPR) emit_constexpr(e, n);
             else if (k_em_is_extent(e->ast, n))
@@ -833,7 +833,7 @@ void k_em_placement_bodies(Emit *e) {
         for (size_t k = 0; k < g.ast->nodes.len && g.ok; k++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&g.ast->nodes, k);
             /* a `pub` body loses its visibility word; a `priv` one is `static` (backend §4.4) */
-            if (k_em_generic_out(g.ast, n) && n->kind == K_AST_FUNCTION && !n->is_inline && !k_em_other_modifier(&g, n))
+            if (emit_generic_generic_out(g.ast, n) && n->kind == K_AST_FUNCTION && !n->is_inline && !emit_generic_other_modifier(&g, n))
                 emit_body(&g, n, !n->is_public);
         }
         g.w.src_path = e->w.src_path;
@@ -869,7 +869,7 @@ size_t k_emit_instance(const KAst *generic, const KEmitInstance *inst, keel_slic
     /* a function over a protocol (spec §4.14) is an instance of its own declaring module even
        when that module is not generic (no binders at all, the common case): only an ordinary
        instance (no `proto_fn`) requires one */
-    if (!inst->proto_fn.len && (!k_em_module_is_generic(generic) || !instance_supported(&e))) return K_EMIT_UNSUPPORTED;
+    if (!inst->proto_fn.len && (!emit_generic_module_is_generic(generic) || !instance_supported(&e))) return K_EMIT_UNSUPPORTED;
     if (which == K_EMIT_H) k_em_instance_h(&e);
     else if (which == K_EMIT_C) k_em_instance_c(&e);
     else emit_type_header(&e);
@@ -880,16 +880,16 @@ size_t k_emit_instance(const KAst *generic, const KEmitInstance *inst, keel_slic
 bool k_emit_instance_redundant(const KAst *generic) {
     for (size_t i = 0; i < generic->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&generic->nodes, i);
-        if (k_em_generic_out(generic, n) && n->kind == K_AST_FUNCTION && !n->is_inline) return false;
+        if (emit_generic_generic_out(generic, n) && n->kind == K_AST_FUNCTION && !n->is_inline) return false;
     }
     return true;
 }
 
 bool k_emit_generic_without_modifier(const KAst *generic, keel_slice_char *verb) {
-    if (!k_em_module_is_generic(generic) || has_modifier(generic)) return false;
+    if (!emit_generic_module_is_generic(generic) || has_modifier(generic)) return false;
     for (size_t i = 0; i < generic->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&generic->nodes, i);
-        if (n->kind != K_AST_FUNCTION || !n->is_public || !k_em_generic_out(generic, n)) continue;
+        if (n->kind != K_AST_FUNCTION || !n->is_public || !emit_generic_generic_out(generic, n)) continue;
         if (k_em_param_count(generic, n) != 1) continue;
         KToken t = emit_shared_tok(generic, n->name_first);
         *verb = (keel_slice_char){ t.len, (char *)t.ptr };
@@ -898,14 +898,14 @@ bool k_emit_generic_without_modifier(const KAst *generic, keel_slice_char *verb)
     return false;
 }
 
-bool k_emit_module_is_generic(const KAst *ast) { return k_em_module_is_generic(ast); }
+bool k_emit_module_is_generic(const KAst *ast) { return emit_generic_module_is_generic(ast); }
 
 bool k_emit_protocol_function(const KAst *ast, keel_slice_char name) {
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end || !k_em_generic_out(ast, n)) continue;
+        if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end || !emit_generic_generic_out(ast, n)) continue;
         KToken t = emit_shared_tok(ast, n->name_first);
-        if (t.len == name.len && memcmp(t.ptr, name.ptr, t.len) == 0 && k_em_over_protocol(ast, n)) return true;
+        if (t.len == name.len && memcmp(t.ptr, name.ptr, t.len) == 0 && emit_generic_over_protocol(ast, n)) return true;
     }
     return false;
 }

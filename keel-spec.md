@@ -658,7 +658,7 @@ Referências: [Rationale: módulos e identidade](keel-rationale.md#módulos-e-id
 
 O [exemplo 1 do README](README.md#1-módulo-completo-e-chamada-c) mostra `module`, `import_c` e o wrapper de entrada.
 
-*(desde 0.4.0)* `pub import` (regra 7a), com nomes de `keel_libs/matrix`:
+*(desde 0.4.0)* `pub import` (regra 7a), com os nomes de uma biblioteca de suporte de matrizes:
 
 ```keel
 // matrix/matrix.k — a fachada do pacote

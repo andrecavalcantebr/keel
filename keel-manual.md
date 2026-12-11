@@ -1212,7 +1212,7 @@ isso há três situações, e cada uma tem o seu caminho.
 árvore de `.k`; quem a usa a põe numa raiz de busca e a importa.
 
 ```sh
-cgen -I src -I ../keel_libs/coll/src app.k -o app      # (verificado)
+cgen -I src -I ../hull/coll/src app.k -o app      # (verificado)
 ```
 
 ```keel
@@ -1222,8 +1222,8 @@ import coll.stack as stack types;      // `types` traz o tipo `stack`; os verbos
 Não há nada a instalar nem a ligar: *importar não é compilar* (§7.1). Os
 módulos genéricos são `inline` e seguem no `.h` de quem os instancia; os não
 genéricos compilam junto com o programa, ou num `.o` à parte, como no §7.5. As
-bibliotecas mantidas pelo projeto estão em `keel_libs`, uma pasta por biblioteca
-(`coll`, `maths`, ...), e as de terceiros ficam no repositório de cada autor.
+bibliotecas de suporte mantidas pelo projeto estão no repositório `hull`, uma pasta
+por biblioteca (`coll`, `str`, `matrix`, `tensor`), e as de terceiros ficam no repositório de cada autor.
 
 **2. Uma biblioteca C dentro de um programa keel: `import_c` e `-l`.** O header
 entra por `import_c`, e a ligação é a do `cc`: o que o cgen não reconhece

@@ -5,6 +5,8 @@ import diag;
 import lexer;
 import token;
 import names;
+import parser.scan;
+import parser.declarator;
 /* engine/instances.k — the generic instances a module uses directly (`outcome i32`), and the C
  * symbol of a concrete type as written (spec_symbol). Level 1: the C bodies are the same, the names
  * are the module's. */
@@ -52,11 +54,11 @@ priv bool type_name(keel_slice_char source,const KSymbolTable *symbols,Name *nam
         if(!primitive)return false;
         next=first;lx=look;
     } else {
-    qualified=k_scan_qualified_name(&look,first,&next,&pp);
+    qualified=parser.scan.qualified_name(&look,first,&next,&pp);
     sym=names.resolve(symbols,qualified);
     primitive=names.primitive(qualified);
     if(sym&&sym->kind==K_SYM_MODIFIER) {
-        if(!k_scan_known_type(&lx,first,symbols,&spec,&next,&pp))return false;
+        if(!parser.declarator.known_type(&lx,first,symbols,&spec,&next,&pp))return false;
     } else lx=look;
     }
     while(qualifier(next)){quals|=qualifier(next);next=lexer.next(&lx,&pp);}
@@ -112,7 +114,7 @@ pub bool collect(KAst *a,KDiagnosticSink *sink) {
         keel_slice_char rest={(size_t)(a->source.ptr+a->source.len-first.ptr),first.ptr};
         KLexer lx;lexer.init(&lx,rest,NULL);TKPpKind pp;first=lexer.next(&lx,&pp);
         KSpecifier spec;KToken next={0};bool too_deep=false;
-        if(!k_scan_known_type_checked(&lx,first,a->symbols,&spec,&too_deep,&next,&pp)||spec.kind!=K_SPEC_MODIFIER) {
+        if(!parser.declarator.known_type_checked(&lx,first,a->symbols,&spec,&too_deep,&next,&pp)||spec.kind!=K_SPEC_MODIFIER) {
             if(too_deep){diag.emit(sink,K_DIAG_INSTANCE_DEPTH,first,(KDiagArgs){{first}});return false;}
             continue;
         }

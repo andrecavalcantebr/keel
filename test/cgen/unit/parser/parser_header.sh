@@ -1,7 +1,7 @@
 #!/bin/sh
 # Minimal oracle for the m2-parser-header task. Not model-generated.
 set -u
-SRC=tools/cgen/src/engine/parser/parser_header.c
+SRC=tools/cgen/gen-k/engine/parser/parser_header.c
 TESTMAIN=test/cgen/unit/parser/parser_header_main.c
 # Every engine source except the one(s) under test. A hand-written list
 # is not what this oracle checks — it only mirrors the call graph, and it

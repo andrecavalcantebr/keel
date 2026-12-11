@@ -1,29 +1,35 @@
-#include "engine/parser/parser.h"
-#include "engine/names.h"
+module parser.declarator;
+import_c "engine/parser/parser_types.h";
+import_c "engine/names.h";
+import lexer;
+import token;
+import names;
+import parser.scan;
 
-/* ---- k_scan_declarator ---- */
+
+/* ---- scan ---- */
 
 /* qual-c (keel-spec §2.2). All but `ref` are C words, so they are not
    idents for token_is_ident's purposes and need token_is_c_word_named. */
-static bool k_token_is_qual_c(KToken t) {
-    return token_is_c_word_named(t, "const") ||
-           token_is_c_word_named(t, "volatile") ||
-           token_is_c_word_named(t, "restrict") ||
-           token_is_c_word_named(t, "_Atomic") ||
-           token_is_ident_named(t, "ref");
+priv bool is_qual_c(KToken t) {
+    return token.is_c_word_named(t, "const") ||
+           token.is_c_word_named(t, "volatile") ||
+           token.is_c_word_named(t, "restrict") ||
+           token.is_c_word_named(t, "_Atomic") ||
+           token.is_ident_named(t, "ref");
 }
 
 /* Skips a whole `suffix` body, from just after its opener through its
    matching `closer`, and returns the token after it — or the empty token
    if the source ended first. */
-static KToken skip_suffix(KLexer *lexer, const char *closer, TKPpKind *pp) {
+priv child KToken skip_suffix(parent KLexer *lx, const char *closer, TKPpKind *pp) {
     const char *const terminators[1] = { closer };
     size_t which;
-    KToken inside = lexer_next(lexer, pp);
+    KToken inside = lexer.next(lx, pp);
     KToken end;
-    k_scan_opaque_until(lexer, inside, terminators, 1, &which, &end, pp);
+    parser.scan.opaque_until(lx, inside, terminators, 1, &which, &end, pp);
     if (end.len == 0) return end;
-    return lexer_next(lexer, pp);
+    return lexer.next(lx, pp);
 }
 
 /* One level of `declarator`. Only the outermost level (depth 0) fills the
@@ -31,7 +37,7 @@ static KToken skip_suffix(KLexer *lexer, const char *closer, TKPpKind *pp) {
    for, not the one nested inside its parentheses. `out->name`, in
    contrast, is written by whichever level reaches the IDENT — the
    innermost one, which is the declared name (keel-spec §2.2). */
-static bool scan(KLexer *lexer, KToken first, KDeclarator *out, int depth,
+priv bool level(KLexer *lx, KToken first, KDeclarator *out, int depth,
                  KToken *next_out, TKPpKind *pp) {
     /* A declarator nests only through '(' declarator ')', so this bound is
        reached only by pathological input; without it a long run of '('
@@ -40,26 +46,26 @@ static bool scan(KLexer *lexer, KToken first, KDeclarator *out, int depth,
 
     KToken tok = first;
     int stars = 0;
-    while (token_is_punct(tok, "*")) {
+    while (token.is_punct(tok, "*")) {
         stars++;
-        tok = lexer_next(lexer, pp);
-        while (k_token_is_qual_c(tok)) tok = lexer_next(lexer, pp);
+        tok = lexer.next(lx, pp);
+        while (is_qual_c(tok)) tok = lexer.next(lx, pp);
     }
     if (depth == 0) out->pointer_depth = stars;
 
     /* direct-declarator ::= IDENT { suffix } | '(' declarator ')' { suffix }
        At the start of a direct-declarator a '(' can only open a nested
        declarator: a suffix's '(' is never first, it always follows one. */
-    if (token_is_punct(tok, "(")) {
+    if (token.is_punct(tok, "(")) {
         if (depth == 0) out->parenthesized = true;
-        KToken inner = lexer_next(lexer, pp);
+        KToken inner = lexer.next(lx, pp);
         KToken after;
-        if (!scan(lexer, inner, out, depth + 1, &after, pp)) return false;
-        if (!token_is_punct(after, ")")) return false;
-        tok = lexer_next(lexer, pp);
-    } else if (token_is_ident(tok)) {
+        if (!level(lx, inner, out, depth + 1, &after, pp)) return false;
+        if (!token.is_punct(after, ")")) return false;
+        tok = lexer.next(lx, pp);
+    } else if (token.is_ident(tok)) {
         out->name = tok;
-        tok = lexer_next(lexer, pp);
+        tok = lexer.next(lx, pp);
     } else {
         /* No IDENT: an abstract-declarator, or malformed. Either way this
            production does not apply, and nothing was named. */
@@ -67,12 +73,12 @@ static bool scan(KLexer *lexer, KToken first, KDeclarator *out, int depth,
     }
 
     for (;;) {
-        if (token_is_punct(tok, "[")) {
+        if (token.is_punct(tok, "[")) {
             if (depth == 0) out->has_array_suffix = true;
-            tok = skip_suffix(lexer, "]", pp);
-        } else if (token_is_punct(tok, "(")) {
+            tok = skip_suffix(lx, "]", pp);
+        } else if (token.is_punct(tok, "(")) {
             if (depth == 0) out->has_function_suffix = true;
-            tok = skip_suffix(lexer, ")", pp);
+            tok = skip_suffix(lx, ")", pp);
         } else {
             break;
         }
@@ -83,54 +89,75 @@ static bool scan(KLexer *lexer, KToken first, KDeclarator *out, int depth,
     return true;
 }
 
-bool k_scan_declarator(KLexer *lexer, KToken first, KDeclarator *out,
+pub bool scan(KLexer *lx, KToken first, KDeclarator *out,
                         KToken *next_out, TKPpKind *next_pp_kind_out) {
     out->pointer_depth = 0;
     out->name = (keel_slice_char){ 0, NULL };
     out->parenthesized = false;
     out->has_array_suffix = false;
     out->has_function_suffix = false;
-    return scan(lexer, first, out, 0, next_out, next_pp_kind_out);
+    return level(lx, first, out, 0, next_out, next_pp_kind_out);
 }
 
 /* Whether a `declarator` starting at `from` parses, names something, and
    stops on a token that can follow one in a declaration. */
 /* `byref ;` after a typedef's single declarator (keel-spec §2.2): `t` is the
-   token after the declarator, and `lexer` stands right after it. */
-static bool byref_tail(const KLexer *lexer, KToken t) {
-    if (!token_spelled(t, "byref")) return false;
-    KLexer peek = *lexer;
+   token after the declarator, and `lx` stands right after it. */
+priv bool byref_tail(const KLexer *lx, KToken t) {
+    if (!token.spelled(t, "byref")) return false;
+    KLexer peek = *lx;
     TKPpKind pp;
-    return token_is_punct(lexer_next(&peek, &pp), ";");
+    return token.is_punct(lexer.next(&peek, &pp), ";");
 }
 
-static bool parses_as_declarator(const KLexer *lexer, KToken from) {
+priv bool parses_as_declarator(const KLexer *lx, KToken from) {
     keel_slice_char rest = {
-        (size_t)((lexer->source.ptr + lexer->source.len) - from.ptr), from.ptr
+        (size_t)((lx->source.ptr + lx->source.len) - from.ptr), from.ptr
     };
     KLexer scout;
     TKPpKind pp;
-    lexer_init(&scout, rest, NULL);
+    lexer.init(&scout, rest, NULL);
 
     KDeclarator declarator;
     KToken next;
-    if (!k_scan_declarator(&scout, lexer_next(&scout, &pp), &declarator, &next, &pp))
+    if (!scan(&scout, lexer.next(&scout, &pp), &declarator, &next, &pp))
         return false;
     if (declarator.name.len == 0) return false;
-    return token_is_punct(next, ";") || token_is_punct(next, ",") ||
-           token_is_punct(next, "=") || token_is_punct(next, "{") ||
+    return token.is_punct(next, ";") || token.is_punct(next, ",") ||
+           token.is_punct(next, "=") || token.is_punct(next, "{") ||
            byref_tail(&scout, next);
 }
 
-KToken k_find_declarator_start(const KLexer *lexer, KToken first, const char *limit) {
+/* Where the `declarator` of a declaration begins — the one thing no
+ * token marks. Every declaration of keel-spec §2.2 that has a declarator
+ * (`decl-typedef`, `decl-function`, `decl-keel`) puts a specifier in
+ * front of it, and the specifier's own end is what this finds. `first`
+ * is the declaration's first token after any `pub`/`priv`/`inline`, and
+ * `limit` bounds the search (NULL: to the end of the source); the search
+ * also stops at the first top-level ';', ',' or '='.
+ *
+ * The rule is the grammar's: the specifier is maximal, so of two starts
+ * that both parse as a declarator reaching a ';', ',', '=' or '{', the
+ * declarator is the later one. That single rule separates the two shapes
+ * a first '(' can have, which is what nothing simpler manages:
+ *
+ *   T foo(void);      `foo(void)` parses, `(void)` does not — foo wins,
+ *                     and the '(' is foo's own parameter-group suffix
+ *   T (*fp)(void);    `(*fp)(void)` parses and is later than `T` (which
+ *                     also parses, reading the two groups as suffixes)
+ *                     — fp wins, and the '(' opens a nested declarator
+ *
+ * Returns the empty token when nothing in range parses; the caller then
+ * has a declaration this production does not describe. */
+pub KToken find_start(const KLexer *lx, KToken first, const char *limit) {
     keel_slice_char rest = {
-        (size_t)((lexer->source.ptr + lexer->source.len) - first.ptr), first.ptr
+        (size_t)((lx->source.ptr + lx->source.len) - first.ptr), first.ptr
     };
     KLexer scout;
     TKPpKind pp;
-    lexer_init(&scout, rest, NULL);
+    lexer.init(&scout, rest, NULL);
 
-    KToken tok = lexer_next(&scout, &pp);
+    KToken tok = lexer.next(&scout, &pp);
     KToken best = { 0, NULL };
     int depth = 0;
 
@@ -141,31 +168,31 @@ KToken k_find_declarator_start(const KLexer *lexer, KToken first, const char *li
                declarator, and the '=' opens an initializer — whose own
                identifiers would otherwise look like later candidates
                (`int x = y;` must name x, not y). */
-            if (token_is_punct(tok, ";") || token_is_punct(tok, ",") ||
-                token_is_punct(tok, "=") || byref_tail(&scout, tok)) break;
+            if (token.is_punct(tok, ";") || token.is_punct(tok, ",") ||
+                token.is_punct(tok, "=") || byref_tail(&scout, tok)) break;
             /* Latest wins: the specifier is maximal, so of two starts
                that both parse, the declarator is the later one. */
-            if (parses_as_declarator(lexer, tok)) best = tok;
+            if (parses_as_declarator(lx, tok)) best = tok;
         }
-        if (token_is_punct(tok, "(") || token_is_punct(tok, "[") ||
-            token_is_punct(tok, "{")) depth++;
-        else if (token_is_punct(tok, ")") || token_is_punct(tok, "]") ||
-                 token_is_punct(tok, "}")) depth--;
-        tok = lexer_next(&scout, &pp);
+        if (token.is_punct(tok, "(") || token.is_punct(tok, "[") ||
+            token.is_punct(tok, "{")) depth++;
+        else if (token.is_punct(tok, ")") || token.is_punct(tok, "]") ||
+                 token.is_punct(tok, "}")) depth--;
+        tok = lexer.next(&scout, &pp);
     }
     return best;
 }
 
-/* ---- k_scan_known_type ---- */
+/* ---- known_type ---- */
 
 /* qual-arg (keel-spec §2.2). All three are C words. */
-static bool is_qual_arg(KToken t) {
-    return token_is_c_word_named(t, "const") ||
-           token_is_c_word_named(t, "volatile") ||
-           token_is_c_word_named(t, "_Atomic");
+priv bool is_qual_arg(KToken t) {
+    return token.is_c_word_named(t, "const") ||
+           token.is_c_word_named(t, "volatile") ||
+           token.is_c_word_named(t, "_Atomic");
 }
 
-static bool scan_known_type(KLexer *lexer, KToken first, const KSymbolTable *symtab,
+priv bool scan_known_type(KLexer *lx, KToken first, const KSymbolTable *symtab,
                              KSpecifier *out, int depth, bool *too_deep,
                              KToken *next_out, TKPpKind *pp);
 
@@ -190,7 +217,7 @@ static bool scan_known_type(KLexer *lexer, KToken first, const KSymbolTable *sym
    this call fails specifically because `depth` ran past
    K_SPEC_MAX_DEPTH — distinct from failing because the text simply isn't
    a known type. */
-static bool scan_argument(KLexer *lexer, const KSymbolTable *symtab, int depth,
+priv bool scan_argument(KLexer *lx, const KSymbolTable *symtab, int depth,
                            bool *too_deep,
                            KToken *tok, keel_slice_char *out, TKPpKind *pp) {
     if (depth > K_SPEC_MAX_DEPTH) { if (too_deep) *too_deep = true; return false; }
@@ -200,49 +227,49 @@ static bool scan_argument(KLexer *lexer, const KSymbolTable *symtab, int depth,
     const char *to;
 
     while (is_qual_arg(*tok)) {
-        *tok = lexer_next(lexer, pp);
+        *tok = lexer.next(lx, pp);
         if (tok->len == 0) return false;
     }
 
-    if (token_is_c_word_named(*tok, "struct") ||
-        token_is_c_word_named(*tok, "union") ||
-        token_is_c_word_named(*tok, "enum")) {
-        *tok = lexer_next(lexer, pp);
-        if (!token_is_ident(*tok)) return false;
-        keel_slice_char name = k_scan_qualified_name(lexer, *tok, tok, pp);
+    if (token.is_c_word_named(*tok, "struct") ||
+        token.is_c_word_named(*tok, "union") ||
+        token.is_c_word_named(*tok, "enum")) {
+        *tok = lexer.next(lx, pp);
+        if (!token.is_ident(*tok)) return false;
+        keel_slice_char name = parser.scan.qualified_name(lx, *tok, tok, pp);
         to = name.ptr + name.len;
-    } else if (names_c_arith_word(*tok) || token_is_c_word_named(*tok, "char")) {
+    } else if (names.c_arith_word(*tok) || token.is_c_word_named(*tok, "char")) {
         /* base-type: the C words that make one type, `unsigned char`, `long long` (a run with no keel type,
            like `long`, is no argument) */
         KToken run[8];
         size_t n = 0;
         to = tok->ptr;
-        while (n < 8 && (names_c_arith_word(*tok) || token_is_c_word_named(*tok, "char"))) {
+        while (n < 8 && (names.c_arith_word(*tok) || token.is_c_word_named(*tok, "char"))) {
             run[n++] = *tok;
             to = tok->ptr + tok->len;
-            *tok = lexer_next(lexer, pp);
+            *tok = lexer.next(lx, pp);
         }
-        if (!names_c_words_primitive(run, n)) return false;
-    } else if (token_is_c_word_named(*tok, "bool") ||
-               token_is_c_word_named(*tok, "void")) {
+        if (!names.c_words_primitive(run, n)) return false;
+    } else if (token.is_c_word_named(*tok, "bool") ||
+               token.is_c_word_named(*tok, "void")) {
         to = tok->ptr + tok->len;
-        *tok = lexer_next(lexer, pp);
-    } else if (token_is_ident(*tok)) {
-        KLexer look=*lexer; KToken after; TKPpKind look_pp;
-        keel_slice_char qualified=k_scan_qualified_name(&look,*tok,&after,&look_pp);
-        const KSymbol *sym = names_resolve(symtab, qualified);
-        const char *primitive=names_primitive(qualified);
-        if (!sym && primitive) { *lexer=look; *tok=after; *pp=look_pp;
+        *tok = lexer.next(lx, pp);
+    } else if (token.is_ident(*tok)) {
+        KLexer look=*lx; KToken after; TKPpKind look_pp;
+        keel_slice_char qualified=parser.scan.qualified_name(&look,*tok,&after,&look_pp);
+        const KSymbol *sym = names.resolve(symtab, qualified);
+        const char *primitive=names.primitive(qualified);
+        if (!sym && primitive) { *lx=look; *tok=after; *pp=look_pp;
             to=qualified.ptr+qualified.len; goto trailing; }
         if (sym == NULL) return false;   /* not a keel argument */
         if (sym->kind == K_SYM_MODIFIER) {
             KSpecifier inner;
-            if (!scan_known_type(lexer, *tok, symtab, &inner, depth + 1, too_deep, tok, pp))
+            if (!scan_known_type(lx, *tok, symtab, &inner, depth + 1, too_deep, tok, pp))
                 return false;
             if (inner.kind != K_SPEC_MODIFIER) return false;
             to = inner.text.ptr + inner.text.len;
         } else if (sym->kind == K_SYM_TYPE || sym->kind == K_SYM_TAGS) {
-            keel_slice_char name = k_scan_qualified_name(lexer, *tok, tok, pp);
+            keel_slice_char name = parser.scan.qualified_name(lx, *tok, tok, pp);
             to = name.ptr + name.len;
         } else {
             return false;
@@ -254,14 +281,14 @@ static bool scan_argument(KLexer *lexer, const KSymbolTable *symtab, int depth,
 trailing:
     while (is_qual_arg(*tok)) {
         to = tok->ptr + tok->len;
-        *tok = lexer_next(lexer, pp);
+        *tok = lexer.next(lx, pp);
     }
 
     *out = (keel_slice_char){ (size_t)(to - from), (char *)from };
     return true;
 }
 
-static bool scan_known_type(KLexer *lexer, KToken first, const KSymbolTable *symtab,
+priv bool scan_known_type(KLexer *lx, KToken first, const KSymbolTable *symtab,
                              KSpecifier *out, int depth, bool *too_deep,
                              KToken *next_out, TKPpKind *pp) {
     if (depth > K_SPEC_MAX_DEPTH) { if (too_deep) *too_deep = true; return false; }
@@ -271,16 +298,16 @@ static bool scan_known_type(KLexer *lexer, KToken first, const KSymbolTable *sym
     out->dim_count = 0;
     out->text = (keel_slice_char){ 0, NULL };
 
-    KLexer look=*lexer; KToken after; TKPpKind look_pp;
-    keel_slice_char qualified=k_scan_qualified_name(&look,first,&after,&look_pp);
-    const KSymbol *sym = names_resolve(symtab, qualified);
+    KLexer look=*lx; KToken after; TKPpKind look_pp;
+    keel_slice_char qualified=parser.scan.qualified_name(&look,first,&after,&look_pp);
+    const KSymbol *sym = names.resolve(symtab, qualified);
     if (sym == NULL) return true;   /* nothing consumed; *next_out untouched */
 
     if (sym->kind == K_SYM_TYPE || sym->kind == K_SYM_TAGS) {
         out->kind = K_SPEC_NAMED_TYPE;
         out->type_name = qualified;
         out->text = qualified;
-        *lexer=look; *next_out=after; *pp=look_pp;
+        *lx=look; *next_out=after; *pp=look_pp;
         return true;
     }
     if (sym->kind != K_SYM_MODIFIER) return true;
@@ -288,31 +315,31 @@ static bool scan_known_type(KLexer *lexer, KToken first, const KSymbolTable *sym
     out->kind = K_SPEC_MODIFIER;
     out->modifier_name = qualified;
     const char *to = qualified.ptr + qualified.len;
-    *lexer=look; *pp=look_pp;
+    *lx=look; *pp=look_pp;
     KToken tok = after;
 
     /* modifier ::= qualified-name [ '(' dim-value { ',' dim-value } ')' ]
        dim-value ::= NUM | qualified-name */
-    if (token_is_punct(tok, "(")) {
+    if (token.is_punct(tok, "(")) {
         for (;;) {
-            tok = lexer_next(lexer, pp);
+            tok = lexer.next(lx, pp);
             if (tok.len == 0) return false;
             if (out->dim_count >= K_SPEC_MAX_DIMS) return false;
-            if (token_is_number(tok)) {
+            if (token.is_number(tok)) {
                 out->dims[out->dim_count++] = tok;
-                tok = lexer_next(lexer, pp);
-            } else if (token_is_ident(tok)) {
+                tok = lexer.next(lx, pp);
+            } else if (token.is_ident(tok)) {
                 out->dims[out->dim_count++] =
-                    k_scan_qualified_name(lexer, tok, &tok, pp);
+                    parser.scan.qualified_name(lx, tok, &tok, pp);
             } else {
                 return false;
             }
-            if (token_is_punct(tok, ",")) continue;
-            if (token_is_punct(tok, ")")) break;
+            if (token.is_punct(tok, ",")) continue;
+            if (token.is_punct(tok, ")")) break;
             return false;
         }
         to = tok.ptr + tok.len;             /* through the ')' */
-        tok = lexer_next(lexer, pp);
+        tok = lexer.next(lx, pp);
     }
 
     /* known-type ::= modifier argument { argument } — the count is the
@@ -327,7 +354,7 @@ static bool scan_known_type(KLexer *lexer, KToken first, const KSymbolTable *sym
            inside it (above, where scan_argument re-enters scan_known_type)
            charges a level. Charging here too counted every level twice,
            capping real usable nesting at K_SPEC_MAX_DEPTH/2. */
-        if (!scan_argument(lexer, symtab, depth, too_deep, &tok, &arg, pp)) return false;
+        if (!scan_argument(lx, symtab, depth, too_deep, &tok, &arg, pp)) return false;
         out->args[out->arg_count++] = arg;
         to = arg.ptr + arg.len;
     }
@@ -337,22 +364,35 @@ static bool scan_known_type(KLexer *lexer, KToken first, const KSymbolTable *sym
     return true;
 }
 
-bool k_scan_known_type(KLexer *lexer, KToken first, const KSymbolTable *symtab,
+pub bool known_type(KLexer *lx, KToken first, const KSymbolTable *symtab,
                         KSpecifier *out, KToken *next_out, TKPpKind *next_pp_kind_out) {
-    return scan_known_type(lexer, first, symtab, out, 0, NULL, next_out, next_pp_kind_out);
+    return scan_known_type(lx, first, symtab, out, 0, NULL, next_out, next_pp_kind_out);
 }
 
-bool k_scan_known_type_checked(KLexer *lexer, KToken first, const KSymbolTable *symtab,
+/* Same as parser.declarator.known_type, but on a failure caused specifically by
+ * nesting past K_SPEC_MAX_DEPTH, sets `*too_deep` to true (it is never
+ * set to false: initialize it before the call). Callers that must tell
+ * "too deep" apart from "not a known type at all" — to emit
+ * `instance-depth` (keel-spec §4.4 regra 16, §4.14) instead of silently
+ * treating the text as not an instance — use this instead. */
+pub bool known_type_checked(KLexer *lx, KToken first, const KSymbolTable *symtab,
                                 KSpecifier *out, bool *too_deep,
                                 KToken *next_out, TKPpKind *next_pp_kind_out) {
-    return scan_known_type(lexer, first, symtab, out, 0, too_deep, next_out, next_pp_kind_out);
+    return scan_known_type(lx, first, symtab, out, 0, too_deep, next_out, next_pp_kind_out);
 }
 
-bool k_scan_argument(KLexer *lexer, KToken first, const KSymbolTable *symtab,
+/* One `argument` of keel-spec §2.2, on its own — the same production
+ * parser.declarator.known_type reads after a modifier, exported because
+ * `decl-array` needs exactly one of them after the `array` marker:
+ *   decl-array ::= { spec-c } 'array' argument decl-array-1 { ',' ... } ';'
+ * `first` is the argument's first token, already read. `*out` is the
+ * argument exactly as written, leading and trailing `qual-arg`
+ * included. Returns false when what follows is not an argument. */
+pub bool argument(KLexer *lx, KToken first, const KSymbolTable *symtab,
                       keel_slice_char *out, KToken *next_out,
                       TKPpKind *next_pp_kind_out) {
     KToken tok = first;
-    if (!scan_argument(lexer, symtab, 0, NULL, &tok, out, next_pp_kind_out)) return false;
+    if (!scan_argument(lx, symtab, 0, NULL, &tok, out, next_pp_kind_out)) return false;
     *next_out = tok;
     return true;
 }

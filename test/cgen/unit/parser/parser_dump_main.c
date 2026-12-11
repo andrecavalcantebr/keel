@@ -58,10 +58,10 @@ int main(void) {
         fprintf(stderr, "FAIL: AST kinds or token spans\n");
         return 1;
     }
-    size_t needed = k_dump_ast(&ast, NULL, (keel_slice_char){0});
+    size_t needed = parser_dump_tree(&ast, NULL, (keel_slice_char){0});
     char *buf = malloc(needed + 1);
     if (!buf) { fprintf(stderr, "FAIL: malloc\n"); return 1; }
-    size_t written = k_dump_ast(&ast, NULL, (keel_slice_char){ needed, buf });
+    size_t written = parser_dump_tree(&ast, NULL, (keel_slice_char){ needed, buf });
 
     int failures = 0;
     if (written != needed) {

@@ -102,7 +102,7 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
         if (kw) { isl_kt(c, t)->spell = (keel_slice_char){0}; isl_kt(c, t)->tag = kw; }
     }
     if (!first.len || !token_is_ident(first) ||
-        !k_scan_known_type(&lexer, first, symbols, &spec, &next, &pp) || spec.kind == K_SPEC_NONE) {
+        !parser_declarator_known_type(&lexer, first, symbols, &spec, &next, &pp) || spec.kind == K_SPEC_NONE) {
         isl_kt(c, t)->kind = n != SIZE_MAX ? KT_PRIM : KT_NONE;       /* `char`, `struct S`, ... */
         if (n != SIZE_MAX) kt_own_spell(isl_kt(c, t));
         return t;
@@ -390,7 +390,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
         KToken rest;
         TKPpKind lpp;
         KToken head = isl_enter_text(body, &look, &lpp);
-        keel_slice_char qualified = k_scan_qualified_name(&look, head, &rest, &lpp);
+        keel_slice_char qualified = parser_scan_qualified_name(&look, head, &rest, &lpp);
         const KSymbol *s = rest.len ? NULL : names_resolve(home->symbols, qualified);
         if (s && s->kind == K_SYM_MODIFIER && s->origin) {
             int t = isl_kt_new(c);
@@ -458,7 +458,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
     KSpecifier spec;
     KToken next = {0};
     KToken head = isl_enter_text(body, &again, &pp);
-    if (!token_is_ident(head) || !k_scan_known_type(&again, head, home->symbols, &spec, &next, &pp) ||
+    if (!token_is_ident(head) || !parser_declarator_known_type(&again, head, home->symbols, &spec, &next, &pp) ||
         spec.kind != K_SPEC_MODIFIER) {
         /* `outcome buffer` in keel.buffer: a one-argument modifier over the
            module's own modifier, written bare, which the scanner does not take */
@@ -592,7 +592,7 @@ int isl_ret_type(Ctx *c, const KAst *home, const KAstNode *fn, int inst) {
     size_t s = fn->first;
     while (s < fn->name_first && (isl_word(home, s, "pub") || isl_word(home, s, "priv") || isl_word(home, s, "inline") ||
                                   isl_word(home, s, "static") || isl_word(home, s, "extern") ||
-                                  k_token_role(isl_tok(home, s)) == K_ROLE_CHILD))
+                                  parser_decls_token_role(isl_tok(home, s)) == K_ROLE_CHILD))
         s++;
     size_t e = fn->name_first;
     int pointers = 0;
@@ -667,12 +667,12 @@ static int scan_fields(Ctx *c, const KAst *ast, size_t first, size_t last, keel_
         if (k < e && isl_word(ast, k, "array")) {
             KToken next = {0}, head = isl_enter(ast, k + 1, &lexer, &pp);
             keel_slice_char element;
-            if (k_scan_argument(&lexer, head, ast->symbols, &element, &next, &pp))
+            if (parser_declarator_argument(&lexer, head, ast->symbols, &element, &next, &pp))
                 for (KToken d = next; d.len; ) {
                     KDeclarator decl;
                     KToken after;
                     if (!(token_is_punct(d, "*") || token_is_ident(d))) break;
-                    if (!k_scan_declarator(&lexer, d, &decl, &after, &pp) || !decl.name.len || !decl.has_array_suffix) break;
+                    if (!parser_declarator_scan(&lexer, d, &decl, &after, &pp) || !decl.name.len || !decl.has_array_suffix) break;
                     if (k_symtab_same_name(decl.name, field)) {
                         const char *dims = decl.name.ptr + decl.name.len, *end = after.len ? after.ptr : dims;
                         int t = isl_kt_new(c);
@@ -690,12 +690,12 @@ static int scan_fields(Ctx *c, const KAst *ast, size_t first, size_t last, keel_
         } else if (k < e && isl_ident(ast, k)) {
             KSpecifier spec;
             KToken next = {0}, head = isl_enter(ast, k, &lexer, &pp);
-            if (k_scan_known_type(&lexer, head, ast->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE)
+            if (parser_declarator_known_type(&lexer, head, ast->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE)
                 for (KToken d = next; d.len; ) {
                     KDeclarator decl;
                     KToken after;
                     if (!(token_is_punct(d, "*") || token_is_ident(d))) break;
-                    if (!k_scan_declarator(&lexer, d, &decl, &after, &pp) || !decl.name.len) break;
+                    if (!parser_declarator_scan(&lexer, d, &decl, &after, &pp) || !decl.name.len) break;
                     if (k_symtab_same_name(decl.name, field)) {
                         int t = isl_kt_from_text(c, ast->symbols, spec.text);
                         if (t >= 0) { isl_kt(c, t)->pointers = decl.pointer_depth; isl_kt(c, t)->lvalue = true; }
@@ -1355,13 +1355,13 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
             } else if (callee >= 1 && isl_word(a, callee - 1, "return") && c->fn) {
                 size_t s0 = c->fn->first;
                 while (s0 < c->fn->name_first && (isl_word(a, s0, "pub") || isl_word(a, s0, "priv") || isl_word(a, s0, "inline") ||
-                                                   isl_word(a, s0, "static") || k_token_role(isl_tok(a, s0)) != K_ROLE_NONE))
+                                                   isl_word(a, s0, "static") || parser_decls_token_role(isl_tok(a, s0)) != K_ROLE_NONE))
                     s0++;
                 KLexer lexer;
                 TKPpKind pp;
                 KToken next = {0};
                 KToken first = isl_enter(a, s0, &lexer, &pp);
-                target = s0 < c->fn->name_first && k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) &&
+                target = s0 < c->fn->name_first && parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp) &&
                          target_is_instance(a, &spec);
             }
             if (!target) {
@@ -1898,7 +1898,7 @@ size_t isl_declaration(Ctx *c, size_t i, const KSpecifier *spec, KLexer *lexer, 
         KDeclarator decl;
         KToken after;
         if (!(token_is_punct(d, "*") || token_is_punct(d, "(") || token_is_ident(d))) break;
-        if (!k_scan_declarator(lexer, d, &decl, &after, &pp) || !decl.name.len) break;
+        if (!parser_declarator_scan(lexer, d, &decl, &after, &pp) || !decl.name.len) break;
         if (decl.has_function_suffix && !decl.parenthesized) break;   /* a prototype */
         size_t at = isl_index_at(a, i, decl.name.ptr);
         if (!signature && c->depth > 0) isl_check_name(c, decl.name, false, false);
@@ -1919,7 +1919,7 @@ size_t isl_declaration(Ctx *c, size_t i, const KSpecifier *spec, KLexer *lexer, 
             size_t which;
             if (!c->has_target) { c->has_target = true; c->target = *spec; }
             KToken value = lexer_next(lexer, &pp);
-            k_scan_opaque_until(lexer, value, stops, 2, &which, &after, &pp);
+            parser_scan_opaque_until(lexer, value, stops, 2, &which, &after, &pp);
         }
         /* in `(T *e, M.cursor c : x)` the comma separates binders, not declarators */
         size_t before = i;     /* past the qualifiers: `(const T *e, M.cursor c : x)` */

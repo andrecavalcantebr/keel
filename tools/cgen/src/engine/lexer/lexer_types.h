@@ -37,7 +37,7 @@ typedef struct {
 /* The depth of a delimiter kind as a scanner counts it, with the conditional
  * groups of keel-spec §2.4: an alternative is counted from the depth the group
  * began at, and the group leaves the depth its first alternative left (all of
- * them agree, which k_check_delimiters has already told). A scanner that adds
+ * them agree, which parser_delimiters_check has already told). A scanner that adds
  * up the tokens of every alternative reads `#if X { #else { #endif` as two
  * openings. `kind` selects which delimiter the depth answers for — the other
  * two kinds are tracked too (every `open`/`close` pair nests correctly inside

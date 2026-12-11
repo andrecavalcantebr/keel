@@ -24,7 +24,7 @@ int cgen_stop_after_lex(keel_arena *arena, const char *path, const char *out) {
     /* the first pass only sizes: the dump, and how many diagnostics */
     KDiagnosticSink counter;
     diag_init(&counter, NULL, 0);
-    size_t need = k_parser_keel(input, none, &counter);
+    size_t need = parser_keel_dump_tokens(input, none, &counter);
     size_t ndiag = counter.count[K_INFO] + counter.count[K_WARNING] + counter.count[K_ERROR];
 
     char *dump = cgen_alloc(arena,need ? need : 1,1,1,false,"token dump");
@@ -35,7 +35,7 @@ int cgen_stop_after_lex(keel_arena *arena, const char *path, const char *out) {
     KDiagnosticSink sink;
     diag_init(&sink, items, ndiag);
     keel_slice_char output = { need, dump };
-    k_parser_keel(input, output, &sink);
+    parser_keel_dump_tokens(input, output, &sink);
 
     /* the engine does not know the file name: each line gets it here */
     size_t lines = 0, plen = strlen(path);

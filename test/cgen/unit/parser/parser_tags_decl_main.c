@@ -1,4 +1,4 @@
-/* Oracle for k_scan_tags_decl (keel-spec §2.2, §4.9). Expected values are
+/* Oracle for parser_decls_tags_decl (keel-spec §2.2, §4.9). Expected values are
  * hand-derived from the grammar, not from running a solving
  * implementation (.claude/skills/haiku-task, "The oracle comes first
  * and is written by hand"). Not model-generated.
@@ -8,7 +8,7 @@
  *   tag-value ::= [ '-' ] ( NUM | qualified-name )
  *
  * The valued forms are the ones the first version got wrong: it scanned
- * the list with k_scan_ident_list, which stops at the first '=', and
+ * the list with parser_scan_ident_list, which stops at the first '=', and
  * then assumed the two tokens after it were ']' and ';'. On
  * `[SUCCESS = -1, ...]` that left item_count at 1 and next_out pointing
  * at the '1' of '-1', inside the brackets.
@@ -42,7 +42,7 @@ static void ok_case(const char *label, const char *src, const char *want_name,
 
     KTagsDecl td;
     KToken next;
-    if (!k_scan_tags_decl(&lexer, kw, &symtab, &td, &next, &pp)) {
+    if (!parser_decls_tags_decl(&lexer, kw, &symtab, &td, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned false\n", label);
         failures++;
         return;
@@ -100,7 +100,7 @@ static void reject_case(const char *label, const char *src) {
     k_symtab_init(&symtab, storage, 4);
     KTagsDecl td;
     KToken next;
-    if (k_scan_tags_decl(&lexer, kw, &symtab, &td, &next, &pp)) {
+    if (parser_decls_tags_decl(&lexer, kw, &symtab, &td, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned true, want false\n", label);
         failures++;
     }

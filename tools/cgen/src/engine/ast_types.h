@@ -39,18 +39,5 @@ typedef struct KAst {
 /* Both passes return the required count. A NULL/zero output only counts. */
 size_t k_lexemes(keel_slice_char source, KLexeme *out, size_t cap,
                  KDiagnosticSink *diagnostics);
-/* Passage 1 (parser-design §3): resolves the file's imports — the
-   implicit `import keel types;` first — into `symtab`, by calling back
-   through `loader`. Emits `circular-import` at the offending `import`;
-   emits module-not-found at the import when no root contains the module.
-   Returns false if any import did not resolve. */
-bool k_resolve_imports(const KAst *ast, KLoader *loader,
-                       KSymbolTable *symtab, KDiagnosticSink *diag);
-/* keel-spec §2.4: `()`, `[]` and `{}` pair in every alternative of a
-   conditional group, and the alternatives agree (unmatched-delimiter,
-   delimiter-mismatch-across-branches). */
-bool k_check_delimiters(const KAst *ast, KDiagnosticSink *diag);
-/* Writes at most output.len bytes, returns the required length. */
-size_t k_dump_ast(const KAst *ast, const char *path, keel_slice_char output);
 
 #endif

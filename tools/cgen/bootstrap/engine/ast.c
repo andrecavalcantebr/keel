@@ -2,8 +2,16 @@
 #include "ast.h"
 #include "group_depth.h"
 #include "lexer.h"
+#include "parser/parser_declarator.h"
+#include "parser/parser_decls.h"
+#include "parser/parser_header.h"
+#include "parser/parser_scan.h"
 #include "token.h"
 #line 1 "ast.k"
+
+
+
+
 
 
 
@@ -148,7 +156,7 @@ static bool ast_scan_file(KAst *a,
     KToken next;
     TKPpKind next_pp;
     bool capacity_hit;
-    if (!k_scan_module_decl(&lx, &header, &next, &next_pp, &capacity_hit)) {
+    if (!parser_header_module_decl(&lx, &header, &next, &next_pp, &capacity_hit)) {
         a->error_token = i;
         a->error_is_capacity = capacity_hit;
         return false;
@@ -224,13 +232,13 @@ static bool ast_scan_file(KAst *a,
             ast_reenter(a, i, &lx, &pp);
             if (c) {
                 KImportCDecl imp;
-                if (!k_scan_import_c(&lx, &imp, &next, &next_pp)) return false;
+                if (!parser_header_import_c_decl(&lx, &imp, &next, &next_pp)) return false;
                 node.kind = K_AST_IMPORT_C;
                 node.name_first = ast_index_at(a, i, imp.header.ptr);
                 node.name_end = ast_index_at(a, node.name_first, imp.header.ptr + imp.header.len);
             } else {
                 KImportDecl imp;
-                if (!k_scan_import(&lx, &imp, &next, &next_pp)) return false;
+                if (!parser_header_import_decl(&lx, &imp, &next, &next_pp)) return false;
                 if (ast_named(a, start, "priv") || node.is_inline) return false;
                 node.kind = K_AST_IMPORT;
                 node.is_public = ast_named(a, start, "pub");
@@ -248,7 +256,7 @@ static bool ast_scan_file(KAst *a,
         } else if (ast_named(a, i, "extern_c")) {
             ast_reenter(a, i, &lx, &pp);
             KExternCDecl ext;
-            k_scan_extern_c(&lx, &ext, &next, &next_pp);
+            parser_decls_extern_c_decl(&lx, &ext, &next, &next_pp);
             node.kind = K_AST_EXTERN_C;
             node.body_first = ast_index_at(a, i, ext.body.ptr);
             node.body_end = ast_index_at(a, node.body_first, ext.body.ptr + ext.body.len);
@@ -256,7 +264,7 @@ static bool ast_scan_file(KAst *a,
         } else if (ast_named(a, i, "modifier")) {
             ast_reenter(a, i, &lx, &pp);
             KModifierDecl mdef;
-            if (!k_scan_modifier_decl(&lx, module_arity, symtab, &mdef, &next, &next_pp))
+            if (!parser_decls_modifier_decl(&lx, module_arity, symtab, &mdef, &next, &next_pp))
                 return false;
             keel_buffer_KSymbol_ptr(symtab, symtab->len-1)->dim_arity=(int)header.dim_count;
             node.kind = K_AST_MODIFIER;
@@ -275,7 +283,7 @@ static bool ast_scan_file(KAst *a,
         } else if (ast_named(a, i, "tags")) {
             KToken kw = ast_reenter(a, i, &lx, &pp);
             KTagsDecl tdef;
-            if (!k_scan_tags_decl(&lx, kw, symtab, &tdef, &next, &next_pp)) {
+            if (!parser_decls_tags_decl(&lx, kw, symtab, &tdef, &next, &next_pp)) {
                 if (tdef.over_limit) { a->error_token = i + 1; a->error_is_tags_limit = true; }
                 return false;
             }
@@ -287,7 +295,7 @@ static bool ast_scan_file(KAst *a,
                    (ast_punct(a,i+1,"{") || ast_punct(a,i+2,"{"))) {
             KToken kw = ast_reenter(a, i, &lx, &pp);
             KStructDecl sdef;
-            if (!k_scan_struct_decl(&lx, kw, symtab, &sdef, &next, &next_pp)) return false;
+            if (!parser_decls_struct_decl(&lx, kw, symtab, &sdef, &next, &next_pp)) return false;
             size_t after_name = i;
             if (sdef.tag_name.len != 0) {
                 node.kind = K_AST_TYPE;
@@ -309,7 +317,7 @@ static bool ast_scan_file(KAst *a,
         } else if (ast_named(a, i, "array") && symbols) {
             KToken kw=ast_reenter(a,i,&lx,&pp);
             KArrayDecl decl;
-            if(!k_scan_decl_array(&lx,kw,symtab,&decl,&next,&next_pp))return false;
+            if(!parser_decls_decl_array(&lx,kw,symtab,&decl,&next,&next_pp))return false;
             node.kind=K_AST_VARIABLE;
             node.end=ast_index_at(a,i,next.ptr);
             for(size_t k=0;k<decl.name_count;k++) {
@@ -323,7 +331,7 @@ static bool ast_scan_file(KAst *a,
             ast_reenter(a, i, &lx, &pp);
             KConstexprDecl cdef;
             node.kind = K_AST_CONSTEXPR;
-            if (!k_scan_decl_constexpr(&lx, symtab, &cdef, &next, &next_pp)) {
+            if (!parser_decls_decl_constexpr(&lx, symtab, &cdef, &next, &next_pp)) {
 
 
                 node.end = ast_declaration_end(a, i, &node.body_first, &node.body_end);
@@ -339,7 +347,7 @@ static bool ast_scan_file(KAst *a,
         } else if (ast_named(a, i, "extent")) {
             KToken kw = ast_reenter(a, i, &lx, &pp);
             KExtentDecl edef;
-            if (k_scan_extent_decl(&lx, kw, symtab, &edef, &next, &next_pp)) {
+            if (parser_decls_extent_decl(&lx, kw, symtab, &edef, &next, &next_pp)) {
 
 
 
@@ -366,7 +374,7 @@ static bool ast_scan_file(KAst *a,
 
             KToken kw = ast_reenter(a, i, &lx, &pp);
             KProtocolDecl pdef;
-            if (!k_scan_decl_protocol(&lx, kw, symtab, &pdef, &next, &next_pp)) return false;
+            if (!parser_decls_decl_protocol(&lx, kw, symtab, &pdef, &next, &next_pp)) return false;
             node.kind = K_AST_PROTOCOL;
             node.name_first = ast_index_at(a, i, pdef.name.ptr);
             node.name_end = ast_index_at(a, node.name_first, pdef.name.ptr + pdef.name.len);
@@ -384,7 +392,7 @@ static bool ast_scan_file(KAst *a,
         } else if (ast_named(a, i, "typedef")) {
             KToken kw = ast_reenter(a, i, &lx, &pp);
             KTypedefDecl tdef;
-            if (k_scan_decl_typedef(&lx, kw, symtab, &tdef, &next, &next_pp) &&
+            if (parser_decls_decl_typedef(&lx, kw, symtab, &tdef, &next, &next_pp) &&
                 tdef.name_count > 0) {
                 node.kind = K_AST_TYPE;
                 node.end = ast_index_at(a, i, next.ptr);
@@ -425,7 +433,7 @@ static bool ast_scan_file(KAst *a,
             KToken kw = ast_reenter(a, i, &lx, &pp);
             const char *limit = node.end < n ? keel_buffer_KLexeme_ptr(&a->tokens, node.end)->token.ptr
                                              : a->source.ptr + a->source.len;
-            KToken begin = k_find_declarator_start(&lx, kw, limit);
+            KToken begin = parser_declarator_find_start(&lx, kw, limit);
 
 
             KLexer typed=lx; KToken type_first=kw,type_next={0};
@@ -433,7 +441,7 @@ static bool ast_scan_file(KAst *a,
                   token_spelled(type_first,"static")||token_spelled(type_first,"extern"))
                 type_first=lexer_next(&typed,&pp);
             KSpecifier spec;
-            bool type_ok=k_scan_known_type(&typed,type_first,symtab,&spec,&type_next,&pp);
+            bool type_ok=parser_declarator_known_type(&typed,type_first,symtab,&spec,&type_next,&pp);
 
 
             if(type_ok && spec.kind!=K_SPEC_NONE)begin=type_next;
@@ -443,7 +451,7 @@ static bool ast_scan_file(KAst *a,
                     tok = lexer_next(&lx, &pp);
                 KDeclarator declarator;
                 while (tok.len != 0 &&
-                    k_scan_declarator(&lx, tok, &declarator, &next, &next_pp) &&
+                    parser_declarator_scan(&lx, tok, &declarator, &next, &next_pp) &&
                     declarator.name.len != 0) {
                     size_t name_first = ast_index_at(a, i, declarator.name.ptr);
                     size_t name_end = ast_index_at(a, name_first,
@@ -459,7 +467,7 @@ static bool ast_scan_file(KAst *a,
                     if(token_is_punct(next,"=")) {
                         static const char *const terms[]={",",";"}; size_t which;
                         KToken value=lexer_next(&lx,&next_pp);
-                        k_scan_opaque_until(&lx,value,terms,2,&which,&next,&next_pp);
+                        parser_scan_opaque_until(&lx,value,terms,2,&which,&next,&next_pp);
                     }
                     if(!token_is_punct(next,","))break;
                     if(!ast_append(a,node))return false;

@@ -41,7 +41,7 @@ int main(void) {
 
     /* balanced skip past a nested comma */
     KToken first1 = first_token("f(a,b) ; ok\n", &lexer);
-    k_scan_opaque_until(&lexer, first1, terms, 2, &idx, &next, &pp);
+    parser_scan_opaque_until(&lexer, first1, terms, 2, &idx, &next, &pp);
     if (idx != 1) { fprintf(stderr, "FAIL: case1 — terminator_index = %zu, want 1 (';')\n", idx); failures++; }
     if (!EQ(next, ";")) { fprintf(stderr, "FAIL: case1 — next_out = \"%.*s\", want \";\"\n", (int)next.len, next.ptr); failures++; }
     KToken after1 = lexer_next(&lexer, &pp);
@@ -49,7 +49,7 @@ int main(void) {
 
     /* first token is itself the terminator */
     KToken first2 = first_token(", rest\n", &lexer);
-    k_scan_opaque_until(&lexer, first2, terms, 2, &idx, &next, &pp);
+    parser_scan_opaque_until(&lexer, first2, terms, 2, &idx, &next, &pp);
     if (idx != 0) { fprintf(stderr, "FAIL: case2 — terminator_index = %zu, want 0 (',')\n", idx); failures++; }
     if (!EQ(next, ",")) { fprintf(stderr, "FAIL: case2 — next_out = \"%.*s\", want \",\"\n", (int)next.len, next.ptr); failures++; }
     KToken after2 = lexer_next(&lexer, &pp);

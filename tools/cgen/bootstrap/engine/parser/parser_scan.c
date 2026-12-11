@@ -1,14 +1,42 @@
-#include "engine/parser/parser.h"
+/* parser/parser_scan.c — generated from parser/scan.k by cgen, C11 profile. */
+#include "parser/parser_scan.h"
+#include "group_depth.h"
+#include "lexer.h"
+#include "token.h"
+#line 1 "parser/scan.k"
 
-/* ---- k_scan_opaque_until ---- */
 
-void k_scan_opaque_until(KLexer *lexer, KToken first, const char *const *terminators,
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+void parser_scan_opaque_until(KLexer *lx, KToken first, const char *const *terminators,
                           size_t terminator_count, size_t *terminator_index_out,
                           KToken *next_out, TKPpKind *next_pp_kind_out) {
     KToken tok = first;
     KGroupDepth gd;
     group_depth_init(&gd, K_GROUP_KIND_ANY);
-    TKPpKind pp = TK_PP_OTHER;      /* of `tok`: `first` is a token already read */
+    TKPpKind pp = TK_PP_OTHER;
     (void)pp;
 
     for (;;) {
@@ -29,14 +57,34 @@ void k_scan_opaque_until(KLexer *lexer, KToken first, const char *const *termina
         }
 
         group_depth_feed(&gd, tok, pp);
-        tok = lexer_next(lexer, next_pp_kind_out);
+        tok = lexer_next(lx, next_pp_kind_out);
         pp = *next_pp_kind_out;
     }
 }
 
-/* ---- k_scan_braced_opaque ---- */
 
-keel_slice_char k_scan_braced_opaque(KLexer *lexer, KToken open,
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+keel_slice_char parser_scan_braced_opaque(KLexer *lx, KToken open,
                                       KToken *next_out, TKPpKind *next_pp_kind_out) {
     KToken first;
     KToken last;
@@ -47,13 +95,13 @@ keel_slice_char k_scan_braced_opaque(KLexer *lexer, KToken open,
 
     while (true) {
         TKPpKind pp;
-        KToken tok = lexer_next(lexer, &pp);
+        KToken tok = lexer_next(lx, &pp);
         *next_pp_kind_out = pp;
-        if (tok.len == 0) { *next_out = tok; break; }       /* end of file: the delimiter pass has told */
+        if (tok.len == 0) { *next_out = tok; break; }
         group_depth_feed(&gd, tok, pp);
-        /* the body ends at the `}` that leaves no depth and no group open */
+
         if (token_is_punct(tok, "}") && gd.depth == 0 && gd.groups == 0) {
-            *next_out = lexer_next(lexer, next_pp_kind_out);
+            *next_out = lexer_next(lx, next_pp_kind_out);
             break;
         }
         if (!seen_content) {
@@ -70,40 +118,58 @@ keel_slice_char k_scan_braced_opaque(KLexer *lexer, KToken open,
     return (keel_slice_char){ .ptr = first.ptr, .len = (size_t)((last.ptr + last.len) - first.ptr) };
 }
 
-/* ---- k_scan_qualified_name ---- */
 
-keel_slice_char k_scan_qualified_name(KLexer *lexer, KToken first,
+
+
+
+
+
+
+
+
+
+
+keel_slice_char parser_scan_qualified_name(KLexer *lx, KToken first,
                                        KToken *next_out, TKPpKind *next_pp_kind_out) {
     KToken last = first;
     KToken tok;
 
     while (true) {
-        tok = lexer_next(lexer, next_pp_kind_out);
+        tok = lexer_next(lx, next_pp_kind_out);
         if (!token_is_punct(tok, ".")) {
             *next_out = tok;
             break;
         }
-        last = lexer_next(lexer, next_pp_kind_out);
+        last = lexer_next(lx, next_pp_kind_out);
     }
 
     return (keel_slice_char){ .ptr = first.ptr, .len = (last.ptr + last.len) - first.ptr };
 }
 
-/* ---- k_scan_ident_list ---- */
 
-bool k_scan_ident_list(KLexer *lexer, KToken first, KToken *out, size_t cap,
+
+
+
+
+
+
+
+
+
+
+bool parser_scan_ident_list(KLexer *lx, KToken first, KToken *out, size_t cap,
                         size_t *count_out, KToken *next_out, TKPpKind *next_pp_kind_out) {
     size_t count = 0;
     out[count++] = first;
 
     while (true) {
-        KToken tok = lexer_next(lexer, next_pp_kind_out);
+        KToken tok = lexer_next(lx, next_pp_kind_out);
         if (!token_is_punct(tok, ",")) {
             *next_out = tok;
             break;
         }
 
-        KToken ident = lexer_next(lexer, next_pp_kind_out);
+        KToken ident = lexer_next(lx, next_pp_kind_out);
         if (count == cap) {
             *count_out = count;
             return false;

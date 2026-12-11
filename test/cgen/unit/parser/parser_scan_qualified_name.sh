@@ -4,7 +4,7 @@
 # path to the generated C file by loop.py.
 set -u
 
-SRC=tools/cgen/src/engine/parser/parser_scan.c
+SRC=tools/cgen/gen-k/engine/parser/parser_scan.c
 TESTMAIN=test/cgen/unit/parser/parser_scan_qualified_name_main.c
 # Every engine source except the one(s) under test. A hand-written list
 # is not what this oracle checks — it only mirrors the call graph, and it

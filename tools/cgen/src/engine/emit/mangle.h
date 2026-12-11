@@ -4,7 +4,7 @@
  * arguments, arity suffixes, `_Atomic`) are M5 and are not here.
  *
  * Every function writes into `out` and returns the length the result needs;
- * bytes past out.len are dropped (the convention of `k_dump_ast`). Nothing is
+ * bytes past out.len are dropped (the convention of `parser_dump_tree`). Nothing is
  * NUL-terminated. `module` is the declared name with dots: "app.cfg". */
 #ifndef CGEN_ENGINE_EMIT_MANGLE_H
 #define CGEN_ENGINE_EMIT_MANGLE_H

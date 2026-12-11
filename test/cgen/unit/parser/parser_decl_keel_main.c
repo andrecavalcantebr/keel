@@ -1,25 +1,25 @@
 /* Minimal oracle for the m2-parser-decl-keel task. Expected values
- * hand-derived by tracing the composition of k_scan_known_type +
- * k_scan_declarator + k_scan_opaque_until. Not model-generated.
+ * hand-derived by tracing the composition of parser_declarator_known_type +
+ * parser_declarator_scan + parser_scan_opaque_until. Not model-generated.
  *
  * Trace for "buffer i32 xs; ok" (symtab: "buffer" = MODIFIER, arity 1):
- *   k_scan_known_type("buffer") -> MODIFIER, arg[0]="i32", next="xs"
- *   k_scan_declarator("xs") -> name="xs", next=";"
+ *   parser_declarator_known_type("buffer") -> MODIFIER, arg[0]="i32", next="xs"
+ *   parser_declarator_scan("xs") -> name="xs", next=";"
  *   register "xs" as VARIABLE; ';' is not '=' and not ',' -> done
  *   one more read past ';' -> next_out = "ok"
  *
  * Trace for "arena a = f(1,2), b; ok2" (symtab: "arena" = TYPE):
- *   k_scan_known_type("arena") -> NAMED_TYPE, next="a"
- *   k_scan_declarator("a") -> name="a", next="="
+ *   parser_declarator_known_type("arena") -> NAMED_TYPE, next="a"
+ *   parser_declarator_scan("a") -> name="a", next="="
  *   register "a"; sees '=' -> read initializer's first token "f", then
- *     k_scan_opaque_until("f", {",",";"}) skips "(1,2)" as one balanced
+ *     parser_scan_opaque_until("f", {",",";"}) skips "(1,2)" as one balanced
  *     unit (the comma inside it is at depth 1, not a match) and stops at
  *     the SECOND ',' (depth 0) -> that ',' means another init-decl follows
- *   k_scan_declarator("b") -> name="b", next=";"
+ *   parser_declarator_scan("b") -> name="b", next=";"
  *   register "b"; ';' ends it -> one more read past ';' -> next_out = "ok2"
  *
  * Trace for "unregistered rest" (not in symtab at all):
- *   k_scan_known_type -> K_SPEC_NONE -> k_scan_decl_keel returns false,
+ *   parser_declarator_known_type -> K_SPEC_NONE -> parser_decls_decl_keel returns false,
  *   nothing else touched.
  */
 #include <stdio.h>
@@ -60,7 +60,7 @@ int main(void) {
     /* case 1: modifier specifier, single name, no initializer */
     KToken first1 = first_token("buffer i32 xs; ok\n", &lexer);
     KKeelDecl kd1;
-    bool ok1 = k_scan_decl_keel(&lexer, first1, &symtab, &kd1, &next, &pp);
+    bool ok1 = parser_decls_decl_keel(&lexer, first1, &symtab, &kd1, &next, &pp);
     if (!ok1) { fprintf(stderr, "FAIL: case1 — returned false\n"); failures++; }
     if (kd1.spec.kind != K_SPEC_MODIFIER) { fprintf(stderr, "FAIL: case1 — spec.kind = %d, want K_SPEC_MODIFIER\n", kd1.spec.kind); failures++; }
     if (kd1.name_count != 1) { fprintf(stderr, "FAIL: case1 — name_count = %zu, want 1\n", kd1.name_count); failures++; }
@@ -73,7 +73,7 @@ int main(void) {
        init-decl separator */
     KToken first2 = first_token("arena a = f(1,2), b; ok2\n", &lexer);
     KKeelDecl kd2;
-    bool ok2 = k_scan_decl_keel(&lexer, first2, &symtab, &kd2, &next, &pp);
+    bool ok2 = parser_decls_decl_keel(&lexer, first2, &symtab, &kd2, &next, &pp);
     if (!ok2) { fprintf(stderr, "FAIL: case2 — returned false\n"); failures++; }
     if (kd2.spec.kind != K_SPEC_NAMED_TYPE) { fprintf(stderr, "FAIL: case2 — spec.kind = %d, want K_SPEC_NAMED_TYPE\n", kd2.spec.kind); failures++; }
     if (kd2.name_count != 2) { fprintf(stderr, "FAIL: case2 — name_count = %zu, want 2\n", kd2.name_count); failures++; }
@@ -87,7 +87,7 @@ int main(void) {
     /* case 3: not a keel specifier at all */
     KToken first3 = first_token("unregistered rest\n", &lexer);
     KKeelDecl kd3;
-    bool ok3 = k_scan_decl_keel(&lexer, first3, &symtab, &kd3, &next, &pp);
+    bool ok3 = parser_decls_decl_keel(&lexer, first3, &symtab, &kd3, &next, &pp);
     if (ok3) { fprintf(stderr, "FAIL: case3 — returned true, want false\n"); failures++; }
     if (symtab.len != 6) { fprintf(stderr, "FAIL: case3 — must not register anything, symtab.len = %zu, want 6\n", symtab.len); failures++; }
 
@@ -97,7 +97,7 @@ int main(void) {
        reason this case exists. */
     KToken first4 = first_token("arena a[4]; ok4\n", &lexer);
     KKeelDecl kd4;
-    bool ok4 = k_scan_decl_keel(&lexer, first4, &symtab, &kd4, &next, &pp);
+    bool ok4 = parser_decls_decl_keel(&lexer, first4, &symtab, &kd4, &next, &pp);
     if (!ok4) { fprintf(stderr, "FAIL: case4 — returned false\n"); failures++; }
     if (kd4.name_count != 1 || !EQ(kd4.names[0].name, "a")) { fprintf(stderr, "FAIL: case4 — names wrong\n"); failures++; }
     if (!EQ(next, "ok4")) { fprintf(stderr, "FAIL: case4 — next_out = \"%.*s\", want \"ok4\"\n", (int)next.len, next.ptr); failures++; }
@@ -105,7 +105,7 @@ int main(void) {
     /* case 5: pointer and suffix in the same comma list */
     KToken first5 = first_token("arena *p, q[2]; ok5\n", &lexer);
     KKeelDecl kd5;
-    bool ok5 = k_scan_decl_keel(&lexer, first5, &symtab, &kd5, &next, &pp);
+    bool ok5 = parser_decls_decl_keel(&lexer, first5, &symtab, &kd5, &next, &pp);
     if (!ok5) { fprintf(stderr, "FAIL: case5 — returned false\n"); failures++; }
     if (kd5.name_count != 2 || !EQ(kd5.names[0].name, "p") || !EQ(kd5.names[1].name, "q")) {
         fprintf(stderr, "FAIL: case5 — names wrong\n"); failures++;

@@ -1,4 +1,4 @@
-/* Oracle for k_scan_extent_decl (keel-spec §2.2, §4.11). Expected values
+/* Oracle for parser_decls_extent_decl (keel-spec §2.2, §4.11). Expected values
  * are hand-derived from the grammar, not from running a solving
  * implementation (.claude/skills/haiku-task, "The oracle comes first
  * and is written by hand"). Not model-generated.
@@ -38,7 +38,7 @@ static void ok_case(const char *label, const char *src, const char *want_name,
 
     KExtentDecl ed;
     KToken next;
-    if (!k_scan_extent_decl(&lexer, kw, &symtab, &ed, &next, &pp)) {
+    if (!parser_decls_extent_decl(&lexer, kw, &symtab, &ed, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned false\n", label);
         failures++;
         return;
@@ -96,7 +96,7 @@ static void reject_case(const char *label, const char *src) {
     k_symtab_init(&symtab, storage, 4);
     KExtentDecl ed;
     KToken next;
-    if (k_scan_extent_decl(&lexer, kw, &symtab, &ed, &next, &pp)) {
+    if (parser_decls_extent_decl(&lexer, kw, &symtab, &ed, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned true, want false\n", label);
         failures++;
     }

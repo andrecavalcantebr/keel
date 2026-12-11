@@ -204,7 +204,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
     e->ast.tokens.len=count;
     k_lexemes(e->ast.source,e->ast.tokens.ptr,count,t->diag);
     if(diag_count(t->diag,K_ERROR)>before)return failure(t,e,K_DIAG_LOAD_FAILED,before);
-    if(!k_check_delimiters(&e->ast,t->diag))return failure(t,e,K_DIAG_LOAD_FAILED,before);
+    if(!parser_delimiters_check(&e->ast,t->diag))return failure(t,e,K_DIAG_LOAD_FAILED,before);
     {
         keel_slice_char at=e->ast.source.len?(keel_slice_char){1,e->ast.source.ptr}:e->module.name;
         if(!given&&!check_stem(t,str_cstr(e->path),at))return failure(t,e,K_DIAG_LOAD_FAILED,before);
@@ -264,7 +264,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
         if(x==K_LOAD_OK||x==K_LOAD_ALREADY)capacity+=m->symbol_count+1;
     }
     /* From here on, the errors that count are this module's own. The imports are loaded: one that could not be
-       used makes k_resolve_imports fail, and the analysis diagnostics of one that loaded (role-missing, say)
+       used makes parser_header_resolve_imports fail, and the analysis diagnostics of one that loaded (role-missing, say)
        say nothing about its interface, so they must not stop this module's analysis. */
     size_t own=diag_count(t->diag,K_ERROR);
     if(capacity>SIZE_MAX/sizeof(KSymbol)) {t->active=parent;return limit(t,e,before,"the symbol table of this module and its imports is too large to allocate: import fewer modules");}
@@ -272,14 +272,14 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
     if(!storage) {t->active=parent;return limit(t,e,own,"the arena has no room for the symbol table of this module and its imports: import fewer modules, or raise CGEN_ARENA_CAPACITY and rebuild the cgen");}
     k_symtab_init(&e->symbols,storage,capacity);
     KLoader loader={cgen_load,t};
-    bool ok=storage && k_resolve_imports(&e->ast,&loader,&e->symbols,t->diag);
+    bool ok=storage && parser_header_resolve_imports(&e->ast,&loader,&e->symbols,t->diag);
     t->active=parent;
     if(!ok||diag_count(t->diag,K_ERROR)>own)return failure(t,e,K_DIAG_LOAD_FAILED,before);   /* an import that failed already said why */
     /* Bind generic parameters before collecting declarations. */
     for(size_t i=mod->type_first;i<mod->type_end;i++)
         if(token_is_ident(keel_buffer_KLexeme_ptr(&e->ast.tokens, i)->token))
             if(!k_symtab_insert(&e->symbols,keel_buffer_KLexeme_ptr(&e->ast.tokens, i)->token,K_SYM_TYPE,0))return limit(t,e,own,"the symbol table of this module is full: split the module");
-    (void)k_scan_limit_hit();
+    (void)parser_decls_limit_hit();
     if(!ast_collect(&e->ast,&e->symbols)) {
         if(e->ast.error_is_tags_limit) {
             keel_slice_char at=keel_buffer_KLexeme_ptr(&e->ast.tokens,e->ast.error_token)->token;
@@ -291,7 +291,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
             diag_emit(t->diag,K_DIAG_EXTENT_LIMIT_EXCEEDED,at,(KDiagArgs){{at,diag_text(K_EXTENT_MAX_DIMS_TEXT)}});
             return failure(t,e,K_DIAG_LOAD_FAILED,own);
         }
-        {   const char *what=k_scan_limit_hit();
+        {   const char *what=parser_decls_limit_hit();
             if(what)return limit(t,e,own,what);   }
         return failure(t,e,K_DIAG_PARSE_FAILED,own);
     }

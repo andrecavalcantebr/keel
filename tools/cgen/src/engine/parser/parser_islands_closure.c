@@ -411,7 +411,7 @@ static void roles_of(Ctx *c, const KAst *home, const KAstNode *fn, Roles *out) {
     }
     out->n = np;
     for (size_t j = fn->first; j < fn->name_first; j++)
-        if (k_token_role(isl_tok(home, j)) == K_ROLE_CHILD) out->result = K_ROLE_CHILD;
+        if (parser_decls_token_role(isl_tok(home, j)) == K_ROLE_CHILD) out->result = K_ROLE_CHILD;
     if (over_protocol) return;
 
     RoleMask pmask[K_PARAMS_MAX], rmask;
@@ -447,7 +447,7 @@ void isl_check_protocol_roles(Ctx *c, const KAstNode *fn) {
     for (size_t k = 0; k < np; k++) if (!p[k].is_type) arity++;
     KRole written_result = K_ROLE_NONE;
     for (size_t j = fn->first; j < fn->name_first; j++)
-        if (k_token_role(isl_tok(a, j)) == K_ROLE_CHILD) written_result = K_ROLE_CHILD;
+        if (parser_decls_token_role(isl_tok(a, j)) == K_ROLE_CHILD) written_result = K_ROLE_CHILD;
     RoleMask pmask[K_PARAMS_MAX], rmask;
     keel_slice_char names[ROLE_UNION_NAMES_MAX];
     size_t matches = verb_role_union(c, a, isl_tok(a, fn->name_first), arity, pmask, np, &rmask, names);
@@ -677,7 +677,7 @@ void isl_instance_decl(Ctx *c, const KAstNode *n) {
     KSpecifier spec;
     KToken next = {0};
     KToken first = isl_enter(a, n->name_first, &lexer, &pp);
-    if (!k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) || spec.kind != K_SPEC_MODIFIER ||
+    if (!parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp) || spec.kind != K_SPEC_MODIFIER ||
         (next.len && next.ptr < text.ptr + text.len)) {
         isl_diag3(c, K_DIAG_INSTANCE_NOT_MODIFIER, isl_tok(a, n->name_first), text, none, none);
         return;

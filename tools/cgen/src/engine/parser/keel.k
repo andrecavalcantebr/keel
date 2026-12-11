@@ -1,23 +1,28 @@
-/* engine/parser/parser_keel.c — the engine's entry point. For now, the token dump
- * of `--stop-after=lex` (cgen design §5.1). */
-#include <string.h>
-#include "engine/lexer/lexer.h"
+/* engine/parser/keel.k — the engine's entry point. For now, the token dump of `--stop-after=lex`
+ * (cgen design §5.1). */
+module parser.keel;
+import_c "engine/lexer/lexer_types.h";
+import_c <string.h>;
+import lexer;
+import lexer.peek;
+import token;
+
 
 typedef struct {
     keel_slice_char out;
     size_t n;                            /* bytes the dump needs so far */
 } KOut;
 
-static void put_c(KOut *o, char c) {
+priv void put_c(KOut *o, char c) {
     if (o->n < o->out.len) o->out.ptr[o->n] = c;
     o->n++;
 }
 
-static void put_s(KOut *o, const char *s) {
+priv void put_s(KOut *o, const char *s) {
     while (*s) put_c(o, *s++);
 }
 
-static void put_uint(KOut *o, size_t v) {
+priv void put_uint(KOut *o, size_t v) {
     char digits[24];
     size_t k = 0;
     do { digits[k++] = (char)('0' + v % 10); v /= 10; } while (v > 0);
@@ -25,7 +30,7 @@ static void put_uint(KOut *o, size_t v) {
 }
 
 /* the physical spelling, escaped as a C literal (cgen design §5.1) */
-static void put_escaped(KOut *o, KToken t) {
+priv void put_escaped(KOut *o, KToken t) {
     static const char hex[] = "0123456789abcdef";
     for (size_t i = 0; i < t.len; ++i) {
         unsigned char c = (unsigned char)t.ptr[i];
@@ -47,13 +52,13 @@ static void put_escaped(KOut *o, KToken t) {
     }
 }
 
-static bool is_punct_byte(int c) {
+priv bool is_punct_byte(int c) {
     return c > 0 && strchr("[](){}.&*+-~!/%<>^|?:;=,#", c) != NULL;
 }
 
 /* The class is computed on the logical spelling [D7], in the order of cgen
    design §5.1. */
-static const char *token_class(KToken t, bool directive, TKPpKind kind) {
+priv const char *token_class(KToken t, bool directive, TKPpKind kind) {
     if (directive) {
         switch (kind) {
             case TK_PP_IF:    return "pp-if";
@@ -62,25 +67,32 @@ static const char *token_class(KToken t, bool directive, TKPpKind kind) {
             default:          return "pp-other";
         }
     }
-    if (token_is_c_word(t)) return "cword";
-    if (token_is_ident(t))  return "ident";
-    if (token_is_number(t)) return "number";
-    if (token_is_string(t)) return "string";
-    if (token_is_char(t))   return "char";
-    if (is_punct_byte(lexer_peek_at(t, 0, NULL))) return "punct";
+    if (token.is_c_word(t)) return "cword";
+    if (token.is_ident(t))  return "ident";
+    if (token.is_number(t)) return "number";
+    if (token.is_string(t)) return "string";
+    if (token.is_char(t))   return "char";
+    if (is_punct_byte(lexer.peek.at(t, 0, NULL))) return "punct";
     return "other";
 }
 
-size_t k_parser_keel(keel_slice_char input, keel_slice_char output,
+/* The engine's entry point. For now it runs up to `--stop-after=lex`: it
+ * writes every token of `input` to `output`, one per line, as
+ * "<line>:<col>: <class> \"<spelling>\"\n" and a last "<line>:<col>: eof\n"
+ * (cgen design §5.1, without the file name, which is the tool's). It writes
+ * at most output.len bytes and returns how many the whole dump needs — call
+ * it with an empty output to size the buffer. Lexical diagnostics go to
+ * `diagnostics`, which may be NULL. */
+pub size_t dump_tokens(keel_slice_char input, keel_slice_char output,
                      KDiagnosticSink *diagnostics) {
     KOut o = { output, 0 };
-    KLexer lexer;
-    lexer_init(&lexer, input, diagnostics);
+    KLexer lx;
+    lexer.init(&lx, input, diagnostics);
 
     size_t line = 1, col = 1, at = 0;
     for (;;) {
         TKPpKind kind;
-        KToken t = lexer_next(&lexer, &kind);
+        KToken t = lexer.next(&lx, &kind);
         size_t off = input.len == 0 ? 0 : (size_t)(t.ptr - input.ptr);
 
         /* physical position: CRLF and a lone CR are one line break */
@@ -102,7 +114,7 @@ size_t k_parser_keel(keel_slice_char input, keel_slice_char output,
             put_s(&o, "eof\n");
             break;
         }
-        put_s(&o, token_class(t, lexer.directive, kind));
+        put_s(&o, token_class(t, lx.directive, kind));
         put_s(&o, " \"");
         put_escaped(&o, t);
         put_s(&o, "\"\n");

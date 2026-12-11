@@ -20,7 +20,7 @@ int main(void) {
     KToken first = lexer_next(&lexer, &pp);
 
     KToken out[8]; size_t count; KToken next; TKPpKind npp;
-    bool ok = k_scan_ident_list(&lexer, first, out, 8, &count, &next, &npp);
+    bool ok = parser_scan_ident_list(&lexer, first, out, 8, &count, &next, &npp);
 
     if (!ok) { fprintf(stderr, "FAIL: returned false\n"); failures++; }
     if (count != 3) { fprintf(stderr, "FAIL: count = %zu, want 3\n", count); failures++; }

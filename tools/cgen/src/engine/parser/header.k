@@ -1,102 +1,111 @@
-#include "engine/ast.h"
-#include "engine/loader.h"
-#include "engine/parser/parser.h"
-#include <string.h>
+module parser.header;
+import_c "engine/ast_types.h";
+import_c "engine/loader.h";
+import_c "engine/parser/parser_types.h";
+import_c <string.h>;
+import lexer;
+import token;
+import diag;
+import parser.scan;
 
-/* ---- k_scan_module_decl ---- */
 
-bool k_scan_module_decl(KLexer *lexer, KModuleHeader *out,
+/* ---- module_decl ---- */
+
+/* `*capacity_out` is true when a `dim`/`tags`/`type` list has more than the
+ * 8 binders `KModuleHeader` stores (an implementation-limit, not a syntax
+ * error) — the only reason this returns false past the module's name. */
+pub bool module_decl(KLexer *lx, KModuleHeader *out,
                         KToken *next_out, TKPpKind *next_pp_kind_out,
                         bool *capacity_out) {
     *capacity_out = false;
-    KToken name_first = lexer_next(lexer, next_pp_kind_out);
-    if (!token_is_ident(name_first)) return false;
-    out->module_name = k_scan_qualified_name(lexer, name_first, next_out, next_pp_kind_out);
+    KToken name_first = lexer.next(lx, next_pp_kind_out);
+    if (!token.is_ident(name_first)) return false;
+    out->module_name = parser.scan.qualified_name(lx, name_first, next_out, next_pp_kind_out);
     out->dim_count = out->tag_count = out->type_count = 0;
 
-    /* k_scan_ident_list returns false only when the list has more binders
+    /* parser_scan_ident_list returns false only when the list has more binders
        than the 8 this header stores — never for a syntax reason (parser_scan.c).
        Checked here (the caller used to ignore it: a list past 8 fell through
        to `malformed or truncated declaration`, naming the wrong problem —
        design/analise-qualidade-codigo-compilador-02.md, B4). */
-    if (token_is_ident_named(*next_out, "dim")) {
-        KToken first = lexer_next(lexer, next_pp_kind_out);
-        if (!k_scan_ident_list(lexer, first, out->dims, 8, &out->dim_count, next_out, next_pp_kind_out))
+    if (token.is_ident_named(*next_out, "dim")) {
+        KToken first = lexer.next(lx, next_pp_kind_out);
+        if (!parser.scan.ident_list(lx, first, out->dims, 8, &out->dim_count, next_out, next_pp_kind_out))
             { *capacity_out = true; return false; }
     }
-    if (token_is_ident_named(*next_out, "tags")) {
-        KToken first = lexer_next(lexer, next_pp_kind_out);
-        if (!k_scan_ident_list(lexer, first, out->tags, 8, &out->tag_count, next_out, next_pp_kind_out))
+    if (token.is_ident_named(*next_out, "tags")) {
+        KToken first = lexer.next(lx, next_pp_kind_out);
+        if (!parser.scan.ident_list(lx, first, out->tags, 8, &out->tag_count, next_out, next_pp_kind_out))
             { *capacity_out = true; return false; }
     }
-    if (token_is_ident_named(*next_out, "type")) {
-        KToken first = lexer_next(lexer, next_pp_kind_out);
-        if (!k_scan_ident_list(lexer, first, out->types, 8, &out->type_count, next_out, next_pp_kind_out))
+    if (token.is_ident_named(*next_out, "type")) {
+        KToken first = lexer.next(lx, next_pp_kind_out);
+        if (!parser.scan.ident_list(lx, first, out->types, 8, &out->type_count, next_out, next_pp_kind_out))
             { *capacity_out = true; return false; }
     }
 
-    if (!token_is_punct(*next_out, ";")) return false;
-    *next_out = lexer_next(lexer, next_pp_kind_out);
+    if (!token.is_punct(*next_out, ";")) return false;
+    *next_out = lexer.next(lx, next_pp_kind_out);
     return true;
 }
 
-bool k_scan_import(KLexer *lexer, KImportDecl *out,
+pub bool import_decl(KLexer *lx, KImportDecl *out,
                    KToken *next_out, TKPpKind *next_pp_kind_out) {
-    KToken name_first = lexer_next(lexer, next_pp_kind_out);
-    if (!token_is_ident(name_first)) return false;
-    out->module_name = k_scan_qualified_name(lexer, name_first, next_out, next_pp_kind_out);
+    KToken name_first = lexer.next(lx, next_pp_kind_out);
+    if (!token.is_ident(name_first)) return false;
+    out->module_name = parser.scan.qualified_name(lx, name_first, next_out, next_pp_kind_out);
     out->alias = (keel_slice_char){0};
     out->has_types = false;
 
-    if (token_is_ident_named(*next_out, "as")) {
-        out->alias = lexer_next(lexer, next_pp_kind_out);
-        if (!token_is_ident(out->alias)) return false;
-        *next_out = lexer_next(lexer, next_pp_kind_out);
+    if (token.is_ident_named(*next_out, "as")) {
+        out->alias = lexer.next(lx, next_pp_kind_out);
+        if (!token.is_ident(out->alias)) return false;
+        *next_out = lexer.next(lx, next_pp_kind_out);
     }
 
     out->swapped = false;
-    if (token_is_ident_named(*next_out, "types")) {
+    if (token.is_ident_named(*next_out, "types")) {
         out->has_types = true;
-        *next_out = lexer_next(lexer, next_pp_kind_out);
+        *next_out = lexer.next(lx, next_pp_kind_out);
         /* `import M types as A;` is the clauses out of order: read it whole,
            and import-clause-order gives the right form */
-        if (!out->alias.len && token_is_ident_named(*next_out, "as")) {
-            out->alias = lexer_next(lexer, next_pp_kind_out);
-            if (!token_is_ident(out->alias)) return false;
+        if (!out->alias.len && token.is_ident_named(*next_out, "as")) {
+            out->alias = lexer.next(lx, next_pp_kind_out);
+            if (!token.is_ident(out->alias)) return false;
             out->swapped = true;
-            *next_out = lexer_next(lexer, next_pp_kind_out);
+            *next_out = lexer.next(lx, next_pp_kind_out);
         }
     }
 
-    if (!token_is_punct(*next_out, ";")) return false;
-    *next_out = lexer_next(lexer, next_pp_kind_out);
+    if (!token.is_punct(*next_out, ";")) return false;
+    *next_out = lexer.next(lx, next_pp_kind_out);
     return true;
 }
 
-bool k_scan_import_c(KLexer *lexer, KImportCDecl *out,
+pub bool import_c_decl(KLexer *lx, KImportCDecl *out,
                      KToken *next_out, TKPpKind *next_pp_kind_out) {
-    KToken tok = lexer_next(lexer, next_pp_kind_out);
+    KToken tok = lexer.next(lx, next_pp_kind_out);
 
-    if (token_is_string(tok)) {
+    if (token.is_string(tok)) {
         out->header = tok;
     } else {
-        if (!token_is_punct(tok, "<")) return false;
+        if (!token.is_punct(tok, "<")) return false;
         KToken first = tok;
         KToken last = tok;
-        while (!token_is_punct(last, ">")) {
-            last = lexer_next(lexer, next_pp_kind_out);
+        while (!token.is_punct(last, ">")) {
+            last = lexer.next(lx, next_pp_kind_out);
             if (!last.len) return false;
         }
         out->header = (keel_slice_char){ .ptr = first.ptr, .len = (size_t)((last.ptr + last.len) - first.ptr) };
     }
 
-    KToken semicolon = lexer_next(lexer, next_pp_kind_out);
-    if (!token_is_punct(semicolon, ";")) return false;
-    *next_out = lexer_next(lexer, next_pp_kind_out);
+    KToken semicolon = lexer.next(lx, next_pp_kind_out);
+    if (!token.is_punct(semicolon, ";")) return false;
+    *next_out = lexer.next(lx, next_pp_kind_out);
     return true;
 }
 
-/* ---- k_resolve_imports ---- */
+/* ---- resolve_imports ---- */
 
 /* Passage 1's second half (parser-design §3, [P3]): the file's imports,
    resolved into the symbol table before any declaration is collected.
@@ -107,7 +116,7 @@ bool k_scan_import_c(KLexer *lexer, KImportCDecl *out,
 /* The name as written, from the first token of the path to the last:
    `keel.slice` is one slice of the source, dots included, and no
    allocation is needed for it. */
-static keel_slice_char spelled(const KAst *a, size_t first, size_t end) {
+priv keel_slice_char spelled(const KAst *a, size_t first, size_t end) {
     if (first >= end) return (keel_slice_char){ 0, NULL };
     KToken lead = keel_buffer_KLexeme_ptr(&a->tokens, first)->token;
     KToken last = keel_buffer_KLexeme_ptr(&a->tokens, end - 1)->token;
@@ -121,10 +130,10 @@ static keel_slice_char spelled(const KAst *a, size_t first, size_t end) {
    the rule text catches up *(desde 0.3.0)*). Arity travels with a
    modifier, because that is what decides how many arguments its uses
    read. */
-static bool inject_types(KSymbolTable *symtab, const KModule *module, KDiagnosticSink *diag, keel_slice_char at,
+priv bool inject_types(KSymbolTable *symtab, const KModule *imported, KDiagnosticSink *sink, keel_slice_char at,
                          bool *clash) {
-    for (size_t i = 0; i < module->symbol_count; i++) {
-        const KSymbol *sym = &module->symbols[i];
+    for (size_t i = 0; i < imported->symbol_count; i++) {
+        const KSymbol *sym = &imported->symbols[i];
         if (sym->kind != K_SYM_TYPE && sym->kind != K_SYM_MODIFIER && sym->kind != K_SYM_PROTOCOL &&
             sym->kind != K_SYM_TAGS) continue;
         /* two imports with `types` inject the same bare name (keel-spec §4.1):
@@ -133,9 +142,9 @@ static bool inject_types(KSymbolTable *symtab, const KModule *module, KDiagnosti
             const KSymbol *old = keel_buffer_KSymbol_ptr(symtab, j);
             if ((old->kind == K_SYM_TYPE || old->kind == K_SYM_MODIFIER || old->kind == K_SYM_PROTOCOL ||
                  old->kind == K_SYM_TAGS) &&
-                old->origin && old->origin != module && k_symtab_same_name(old->name, sym->name)) {
-                diag_emit(diag, K_DIAG_DUPLICATE_INJECTED_NAME, at,
-                            (KDiagArgs){{ sym->name, module->name, old->origin->name }});
+                old->origin && old->origin != imported && k_symtab_same_name(old->name, sym->name)) {
+                diag.emit(sink, K_DIAG_DUPLICATE_INJECTED_NAME, at,
+                            (KDiagArgs){{ sym->name, imported->name, old->origin->name }});
                 *clash = true;
                 break;
             }
@@ -147,28 +156,28 @@ static bool inject_types(KSymbolTable *symtab, const KModule *module, KDiagnosti
 }
 
 /* One import. `at` is what a diagnostic points at. */
-static bool resolve_one(KLoader *loader, KSymbolTable *symtab, KDiagnosticSink *diag,
+priv bool resolve_one(KLoader *loader, KSymbolTable *symtab, KDiagnosticSink *sink,
                         keel_slice_char module_name, bool has_types, bool publish,
                         keel_slice_char alias, keel_slice_char at) {
-    KModule *module = NULL;
-    KLoadResult result = loader->load(loader->tool, module_name, &module);
+    KModule *imported = NULL;
+    KLoadResult result = loader->load(loader->tool, module_name, &imported);
 
     if (result == K_LOAD_CYCLE) {
         /* the chain comes from the tool's load stack, the position from
            here — neither half has both (cgen-tool §3.1) */
         KDiagArgs args = { { module_name } };
-        diag_emit(diag, K_DIAG_CIRCULAR_IMPORT, at, args);
+        diag.emit(sink, K_DIAG_CIRCULAR_IMPORT, at, args);
         return false;
     }
     if (result == K_LOAD_NOT_FOUND) {
-        diag_emit(diag, K_DIAG_MODULE_NOT_FOUND, at, (KDiagArgs){{module_name}});
+        diag.emit(sink, K_DIAG_MODULE_NOT_FOUND, at, (KDiagArgs){{module_name}});
         return false;
     }
     if (result != K_LOAD_OK && result != K_LOAD_ALREADY) return false;
-    if (module == NULL) return false;
+    if (imported == NULL) return false;
 
     bool clash = false;
-    if (has_types && !inject_types(symtab, module, diag, at, &clash)) return false;
+    if (has_types && !inject_types(symtab, imported, sink, at, &clash)) return false;
     if (clash) return false;
     /* the names `types` brought, at the import that wrote it (injected-names,
        info: it comes out by default). The prelude's are left out: its import
@@ -177,8 +186,8 @@ static bool resolve_one(KLoader *loader, KSymbolTable *symtab, KDiagnosticSink *
         static char store[32768];
         static size_t used;
         size_t start = used;
-        for (size_t i = 0; i < module->symbol_count; i++) {
-            const KSymbol *sym = &module->symbols[i];
+        for (size_t i = 0; i < imported->symbol_count; i++) {
+            const KSymbol *sym = &imported->symbols[i];
             if (sym->kind != K_SYM_TYPE && sym->kind != K_SYM_MODIFIER && sym->kind != K_SYM_PROTOCOL &&
                 sym->kind != K_SYM_TAGS) continue;
             if (used + sym->name.len + 2 >= sizeof store) { used = start; break; }
@@ -187,25 +196,30 @@ static bool resolve_one(KLoader *loader, KSymbolTable *symtab, KDiagnosticSink *
             used += sym->name.len;
         }
         if (used > start)
-            diag_emit(diag, K_DIAG_INJECTED_NAMES, at,
+            diag.emit(sink, K_DIAG_INJECTED_NAMES, at,
                         (KDiagArgs){{ module_name, (keel_slice_char){ used - start, store + start } }});
     }
     /* Keep the real qualifier as well as any alias; neither changes origin. */
     if (!k_symtab_insert(symtab, module_name, K_SYM_MODULE, 0)) return false;
     KSymbol *entry = keel_buffer_KSymbol_ptr(symtab, symtab->len - 1);
-    entry->origin = module;
+    entry->origin = imported;
     entry->published_import = publish && !alias.len;
     if (alias.len != 0) {
         if (!k_symtab_insert(symtab, alias, K_SYM_MODULE, 0)) return false;
         entry = keel_buffer_KSymbol_ptr(symtab, symtab->len - 1);
-        entry->origin = module;
+        entry->origin = imported;
         entry->published_import = publish;
     }
     return true;
 }
 
-bool k_resolve_imports(const KAst *ast, KLoader *loader, KSymbolTable *symtab,
-                        KDiagnosticSink *diag) {
+/* Passage 1 (parser-design §3): resolves the file's imports — the
+   implicit `import keel types;` first — into `symtab`, by calling back
+   through `loader`. Emits `circular-import` at the offending `import`;
+   emits module-not-found at the import when no root contains the module.
+   Returns false if any import did not resolve. */
+pub bool resolve_imports(const KAst *ast, KLoader *loader, KSymbolTable *symtab,
+                        KDiagnosticSink *sink) {
     bool ok = true;
 
     /* keel-spec §4.1: every file has the implicit `import keel types;`,
@@ -213,10 +227,10 @@ bool k_resolve_imports(const KAst *ast, KLoader *loader, KSymbolTable *symtab,
        prelude itself is the one file that does not get it. */
     const KAstNode *mod = keel_buffer_KAstNode_ptr(&ast->nodes, ast->module);
     keel_slice_char self = spelled(ast, mod->name_first, mod->name_end);
-    static const char keel_name[] = "keel";
-    keel_slice_char prelude = { 4, (char *)keel_name };
+    static const char prelude_text[] = "keel";
+    keel_slice_char prelude = { 4, (char *)prelude_text };
     if (!k_symtab_same_name(self, prelude)) {
-        if (!resolve_one(loader, symtab, diag, prelude, true, false,
+        if (!resolve_one(loader, symtab, sink, prelude, true, false,
                          (keel_slice_char){ 0, NULL }, self))
             ok = false;
     }
@@ -230,7 +244,7 @@ bool k_resolve_imports(const KAst *ast, KLoader *loader, KSymbolTable *symtab,
             : (keel_slice_char){ 0, NULL };
         KToken at = keel_buffer_KLexeme_ptr(&ast->tokens, n->anchor)->token;
         if (n->clause_swapped) {
-            diag_emit(diag, K_DIAG_IMPORT_CLAUSE_ORDER, at, (KDiagArgs){{ name, alias }});
+            diag.emit(sink, K_DIAG_IMPORT_CLAUSE_ORDER, at, (KDiagArgs){{ name, alias }});
             ok = false;
         }
         /* an alias is the qualifier of one import only, and never `keel`
@@ -248,11 +262,11 @@ bool k_resolve_imports(const KAst *ast, KLoader *loader, KSymbolTable *symtab,
                     other = mname;
             }
             if (other.len) {
-                diag_emit(diag, K_DIAG_DUPLICATE_ALIAS, alias, (KDiagArgs){{ alias, name, other }});
+                diag.emit(sink, K_DIAG_DUPLICATE_ALIAS, alias, (KDiagArgs){{ alias, name, other }});
                 ok = false;
             }
         }
-        if (!resolve_one(loader, symtab, diag, name, n->has_types, n->is_public, alias,
+        if (!resolve_one(loader, symtab, sink, name, n->has_types, n->is_public, alias,
                          keel_buffer_KLexeme_ptr(&ast->tokens, n->anchor)->token))
             ok = false;
     }

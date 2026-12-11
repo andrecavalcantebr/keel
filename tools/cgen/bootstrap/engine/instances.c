@@ -3,8 +3,12 @@
 #include "diag.h"
 #include "lexer.h"
 #include "names.h"
+#include "parser/parser_declarator.h"
+#include "parser/parser_scan.h"
 #include "token.h"
 #line 1 "instances.k"
+
+
 
 
 
@@ -59,11 +63,11 @@ static bool instances_type_name(keel_slice_char source,const KSymbolTable *symbo
         if(!primitive)return false;
         next=first;lx=look;
     } else {
-    qualified=k_scan_qualified_name(&look,first,&next,&pp);
+    qualified=parser_scan_qualified_name(&look,first,&next,&pp);
     sym=names_resolve(symbols,qualified);
     primitive=names_primitive(qualified);
     if(sym&&sym->kind==K_SYM_MODIFIER) {
-        if(!k_scan_known_type(&lx,first,symbols,&spec,&next,&pp))return false;
+        if(!parser_declarator_known_type(&lx,first,symbols,&spec,&next,&pp))return false;
     } else lx=look;
     }
     while(instances_qualifier(next)){quals|=instances_qualifier(next);next=lexer_next(&lx,&pp);}
@@ -119,7 +123,7 @@ bool instances_collect(KAst *a,KDiagnosticSink *sink) {
         keel_slice_char rest={(size_t)(a->source.ptr+a->source.len-first.ptr),first.ptr};
         KLexer lx;lexer_init(&lx,rest,NULL);TKPpKind pp;first=lexer_next(&lx,&pp);
         KSpecifier spec;KToken next={0};bool too_deep=false;
-        if(!k_scan_known_type_checked(&lx,first,a->symbols,&spec,&too_deep,&next,&pp)||spec.kind!=K_SPEC_MODIFIER) {
+        if(!parser_declarator_known_type_checked(&lx,first,a->symbols,&spec,&too_deep,&next,&pp)||spec.kind!=K_SPEC_MODIFIER) {
             if(too_deep){diag_emit(sink,K_DIAG_INSTANCE_DEPTH,first,(KDiagArgs){{first}});return false;}
             continue;
         }

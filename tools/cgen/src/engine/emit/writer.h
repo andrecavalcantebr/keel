@@ -9,7 +9,7 @@
  *
  * Memory: the caller hands an output slice. Bytes past its length are counted
  * and dropped, like snprintf, so a first pass with an empty slice measures the
- * size and a second one fills it (the convention of `k_dump_ast`). */
+ * size and a second one fills it (the convention of `parser_dump_tree`). */
 #ifndef CGEN_ENGINE_EMIT_WRITER_H
 #define CGEN_ENGINE_EMIT_WRITER_H
 #include <stdbool.h>

@@ -363,10 +363,10 @@ size_t isl_params_of(const KAst *a, const KAstNode *fn, Param *out, size_t cap, 
         if (j > start && !is_ellipsis && !(j == start + 1 && isl_word(a, start, "void"))) {
             if (n == cap) return SIZE_MAX;
             /* a role leads the parameter, and is not its type (spec §4.12) */
-            KRole role = k_token_role(isl_tok(a, start)), inv = K_ROLE_NONE;
+            KRole role = parser_decls_token_role(isl_tok(a, start)), inv = K_ROLE_NONE;
             size_t lead = role != K_ROLE_NONE ? start + 1 : start;
             bool bad = false;
-            KRole second = role != K_ROLE_NONE ? k_token_role(isl_tok(a, lead)) : K_ROLE_NONE;
+            KRole second = role != K_ROLE_NONE ? parser_decls_token_role(isl_tok(a, lead)) : K_ROLE_NONE;
             if (second != K_ROLE_NONE) {
                 /* one role of each axis may share a position, in any order (rule 19) */
                 bool first_inv = role == K_ROLE_INVALIDATES || role == K_ROLE_CONSUMES;
@@ -598,7 +598,7 @@ bool isl_protocol_decl(const Ctx *c, const KAst *home, keel_slice_char name, KPr
         KSymbol scratch[2];
         KSymbolTable none;
         k_symtab_init(&none, scratch, 2);
-        if (!k_scan_decl_protocol(&lexer, first, &none, out, &next, &pp)) return false;
+        if (!parser_decls_decl_protocol(&lexer, first, &none, out, &next, &pp)) return false;
         for (size_t k = 0; k < out->component_count; k++) {
             KProtocolDecl part;
             if (!isl_protocol_decl(c, where, out->components[k], &part, depth + 1)) return false;
@@ -1096,7 +1096,7 @@ static void check_signature(Ctx *c, const KAstNode *fn) {
     keel_slice_char none = {0};
     for (size_t j = fn->first; j < fn->name_first; j++) {
         if (isl_word(a, j, "keel_code")) isl_diag3(c, K_DIAG_NOT_IN_V0, isl_tok(a, j), isl_tok(a, j), none, none);
-        KRole r = k_token_role(isl_tok(a, j));
+        KRole r = parser_decls_token_role(isl_tok(a, j));
         if (r != K_ROLE_NONE && r != K_ROLE_CHILD) isl_diag3(c, K_DIAG_ROLE_POSITION, isl_tok(a, j), isl_tok(a, j), none, none);
     }
     Param p[K_PARAMS_MAX];

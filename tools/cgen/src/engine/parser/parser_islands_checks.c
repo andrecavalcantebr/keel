@@ -391,7 +391,7 @@ void isl_check_declarations(Ctx *c) {
             KSpecifier spec;
             KToken next = {0};
             KToken first = isl_enter(a, r.first, &lexer, &pp);
-            if (k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE &&
+            if (parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE &&
                 isl_spec_byref(a, &spec))
                 isl_diag3(c, K_DIAG_BYREF_PARAM, pn, pn, spec.text, none);
         }
@@ -482,7 +482,7 @@ static bool raw_protocol(const KAst *where, const KAstNode *n, KProtocolDecl *ou
     KSymbol scratch[2];
     KSymbolTable none;
     k_symtab_init(&none, scratch, 2);
-    return k_scan_decl_protocol(&lexer, first, &none, out, &next, &pp);
+    return parser_decls_decl_protocol(&lexer, first, &none, out, &next, &pp);
 }
 
 /* whether the composition under `name` reaches `target` again */
@@ -697,7 +697,7 @@ static bool holds(const KAst *a, keel_slice_char text, keel_slice_char target, T
     KToken first = isl_enter_text(text, &lexer, &pp);
     if (token_spelled(first, "struct")) first = lexer_next(&lexer, &pp);
     if (!first.len || !token_is_ident(first)) return false;
-    if (!k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) || spec.kind == K_SPEC_NONE)
+    if (!parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp) || spec.kind == K_SPEC_NONE)
         return k_symtab_same_name(first, target);
     if (spec.kind == K_SPEC_NAMED_TYPE) return k_symtab_same_name(spec.type_name, target);
     const KSymbol *m = names_resolve(a->symbols, spec.modifier_name);
@@ -737,7 +737,7 @@ void isl_check_layout(Ctx *c) {
             KToken next = {0};
             KToken first = start < e ? isl_enter(a, start, &lexer, &pp) : (KToken){0};
             if (first.len && token_is_ident(first) &&
-                k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind == K_SPEC_MODIFIER &&
+                parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind == K_SPEC_MODIFIER &&
                 !token_is_punct(next, "*")) {
                 Text chain = { .ok = true };
                 if (holds(a, spec.text, self, &chain, 0)) {

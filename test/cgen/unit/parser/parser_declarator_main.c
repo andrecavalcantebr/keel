@@ -1,4 +1,4 @@
-/* Oracle for k_scan_declarator — the whole of keel-spec §2.2's
+/* Oracle for parser_declarator_scan — the whole of keel-spec §2.2's
  * `declarator`. Expected values are hand-derived from the grammar, not
  * from a solving implementation. Not model-generated.
  *
@@ -33,7 +33,7 @@ static void ok_case(const char *label, const char *src, const char *want_name,
     KToken next;
     KDeclarator d;
     KToken first = first_token(src, &lexer);
-    if (!k_scan_declarator(&lexer, first, &d, &next, &pp)) {
+    if (!parser_declarator_scan(&lexer, first, &d, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned false\n", label);
         failures++;
         return;
@@ -76,7 +76,7 @@ static void reject_case(const char *label, const char *src) {
     KToken next;
     KDeclarator d;
     KToken first = first_token(src, &lexer);
-    if (k_scan_declarator(&lexer, first, &d, &next, &pp)) {
+    if (parser_declarator_scan(&lexer, first, &d, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned true, want false (name \"%.*s\")\n",
                 label, (int)d.name.len, d.name.ptr);
         failures++;

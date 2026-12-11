@@ -1,4 +1,4 @@
-/* Oracle for k_scan_decl_array (keel-spec §2.2, §4.2). Expected values
+/* Oracle for parser_decls_decl_array (keel-spec §2.2, §4.2). Expected values
  * are hand-derived from the grammar, not from running a solving
  * implementation. Not model-generated.
  *
@@ -42,7 +42,7 @@ static void ok_case(const char *label, const char *src, const char *want_element
 
     KArrayDecl ad;
     KToken next;
-    if (!k_scan_decl_array(&lexer, kw, &symtab, &ad, &next, &pp)) {
+    if (!parser_decls_decl_array(&lexer, kw, &symtab, &ad, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned false\n", label);
         failures++;
         return;
@@ -103,7 +103,7 @@ static void reject_case(const char *label, const char *src) {
     fill(&symtab, storage, 16);
     KArrayDecl ad;
     KToken next;
-    if (k_scan_decl_array(&lexer, kw, &symtab, &ad, &next, &pp)) {
+    if (parser_decls_decl_array(&lexer, kw, &symtab, &ad, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned true, want false\n", label);
         failures++;
     }

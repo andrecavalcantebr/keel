@@ -49,7 +49,7 @@ pub void feed(KGroupDepth *d, KToken t, TKPpKind pp) {
         finish(d, d->depth);
         typeof(d->g[0]) *g = &d->g[--d->groups];
         d->depth = g->result;
-        (void)g->has_else;      /* a group without #else has an empty alternative: it agrees, or k_check_delimiters refused */
+        (void)g->has_else;      /* a group without #else has an empty alternative: it agrees, or parser.delimiters.check refused */
         return;
     }
     if (d->over) return;

@@ -1,4 +1,4 @@
-/* Oracle for k_resolve_imports (parser-design §3, passage 1). Expected
+/* Oracle for parser_header_resolve_imports (parser-design §3, passage 1). Expected
  * values are hand-derived from keel-spec §4.1 and the loader contract of
  * cgen-tool §3.1, not from running a solving implementation.
  * Not model-generated.
@@ -76,7 +76,7 @@ static void run(const char *label, const char *src, bool want_ok,
     KLoader loader = { fake_load, &tool };
     diag_init(&sink, diags, 8);
 
-    bool ok = k_resolve_imports(&ast, &loader, &symtab, &sink);
+    bool ok = parser_header_resolve_imports(&ast, &loader, &symtab, &sink);
     if (ok != want_ok) {
         fprintf(stderr, "FAIL: %s — returned %d, want %d\n", label, (int)ok, (int)want_ok);
         failures++;

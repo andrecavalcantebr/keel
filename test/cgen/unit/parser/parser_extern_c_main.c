@@ -35,26 +35,26 @@ int main(void) {
 
     /* { } ok  -- braced_opaque directly, empty body */
     KToken open1 = first_token("{ } ok\n", &lexer);
-    keel_slice_char body1 = k_scan_braced_opaque(&lexer, open1, &next, &pp);
+    keel_slice_char body1 = parser_scan_braced_opaque(&lexer, open1, &next, &pp);
     if (body1.len != 0) { fprintf(stderr, "FAIL: empty body — len = %zu, want 0\n", body1.len); failures++; }
     check_next("empty body", next);
 
     /* { x ; } ok  -- one level of content */
     KToken open2 = first_token("{ x ; } ok\n", &lexer);
-    keel_slice_char body2 = k_scan_braced_opaque(&lexer, open2, &next, &pp);
+    keel_slice_char body2 = parser_scan_braced_opaque(&lexer, open2, &next, &pp);
     if (!EQ(body2, "x ;")) { fprintf(stderr, "FAIL: flat body = \"%.*s\", want \"x ;\"\n", (int)body2.len, body2.ptr); failures++; }
     check_next("flat body", next);
 
     /* { a { b } c } ok  -- nested braces must not stop the scan early */
     KToken open3 = first_token("{ a { b } c } ok\n", &lexer);
-    keel_slice_char body3 = k_scan_braced_opaque(&lexer, open3, &next, &pp);
+    keel_slice_char body3 = parser_scan_braced_opaque(&lexer, open3, &next, &pp);
     if (!EQ(body3, "a { b } c")) { fprintf(stderr, "FAIL: nested body = \"%.*s\", want \"a { b } c\"\n", (int)body3.len, body3.ptr); failures++; }
     check_next("nested body", next);
 
     /* extern_c { fclose(fp); } ok  -- no type_h */
     first_token("extern_c { fclose(fp); } ok\n", &lexer);
     KExternCDecl ec1;
-    k_scan_extern_c(&lexer, &ec1, &next, &pp);
+    parser_decls_extern_c_decl(&lexer, &ec1, &next, &pp);
     if (ec1.has_type_h) { fprintf(stderr, "FAIL: no type_h — has_type_h = true\n"); failures++; }
     if (!EQ(ec1.body, "fclose(fp);")) { fprintf(stderr, "FAIL: extern_c body = \"%.*s\"\n", (int)ec1.body.len, ec1.body.ptr); failures++; }
     check_next("extern_c, no type_h", next);
@@ -62,7 +62,7 @@ int main(void) {
     /* extern_c [type_h] { typedef int t; } ok  -- with type_h */
     first_token("extern_c [type_h] { typedef int t; } ok\n", &lexer);
     KExternCDecl ec2;
-    k_scan_extern_c(&lexer, &ec2, &next, &pp);
+    parser_decls_extern_c_decl(&lexer, &ec2, &next, &pp);
     if (!ec2.has_type_h) { fprintf(stderr, "FAIL: with type_h — has_type_h = false\n"); failures++; }
     if (!EQ(ec2.body, "typedef int t;")) { fprintf(stderr, "FAIL: extern_c[type_h] body = \"%.*s\"\n", (int)ec2.body.len, ec2.body.ptr); failures++; }
     check_next("extern_c, with type_h", next);

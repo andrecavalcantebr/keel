@@ -1,4 +1,4 @@
-/* Oracle for k_scan_decl_typedef (keel-spec §2.2). Expected values are
+/* Oracle for parser_decls_decl_typedef (keel-spec §2.2). Expected values are
  * hand-derived from the grammar, not from a solving implementation.
  * Not model-generated.
  *
@@ -32,7 +32,7 @@ static void ok_case(const char *label, const char *src, const char *want,
 
     KTypedefDecl d;
     KToken next;
-    if (!k_scan_decl_typedef(&lexer, kw, &symtab, &d, &next, &pp)) {
+    if (!parser_decls_decl_typedef(&lexer, kw, &symtab, &d, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned false\n", label);
         failures++;
         return;

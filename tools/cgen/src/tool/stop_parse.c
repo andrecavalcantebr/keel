@@ -41,9 +41,9 @@ int cgen_stop_after_parse(keel_arena *arena,const char *path,const char *const *
     if(result==K_LOAD_NOT_FOUND){fprintf(stderr,"cgen: error: cannot read source '%s' [source-not-found]\n",path);rc=2;}
     if(result==K_LOAD_ERROR&&diag_count(&sink,K_ERROR)==0)rc=2;   /* the read said why (tool.c, Q3) */
     if(result==K_LOAD_OK&&module&&diag_count(&sink,K_ERROR)==0) {
-        size_t need=k_dump_ast(module->ast,path,(keel_slice_char){0});
+        size_t need=parser_dump_tree(module->ast,path,(keel_slice_char){0});
         char *dump=cgen_alloc(arena,need?need:1,1,1,false,"AST dump");
-        if(dump){k_dump_ast(module->ast,path,(keel_slice_char){need,dump});
+        if(dump){parser_dump_tree(module->ast,path,(keel_slice_char){need,dump});
             rc=cgen_write_output(out,dump,need);}
         else rc=2;
     }

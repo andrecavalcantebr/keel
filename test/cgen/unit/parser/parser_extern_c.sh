@@ -1,7 +1,7 @@
 #!/bin/sh
 # Oracle for the m2-parser-extern-c task. Not model-generated.
 set -u
-SRC=tools/cgen/src/engine/parser/parser_decls.c
+SRC=tools/cgen/gen-k/engine/parser/parser_decls.c
 TESTMAIN=test/cgen/unit/parser/parser_extern_c_main.c
 # Every engine source except the one(s) under test. A hand-written list
 # is not what this oracle checks — it only mirrors the call graph, and it

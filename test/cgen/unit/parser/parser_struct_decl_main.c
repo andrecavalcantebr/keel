@@ -6,14 +6,14 @@
  * Trace for "struct Person { i32 age; }; ok" ('struct' already consumed):
  *   tok = lexer_next()        -> "Person" (IDENT) -> tag_name = "Person"
  *   tok = lexer_next()        -> "{"
- *   k_scan_braced_opaque(tok=...) reads "i32","age",";" as content, then
+ *   parser_scan_braced_opaque(tok=...) reads "i32","age",";" as content, then
  *     "}" closes it (depth 0) -> body = "i32 age;", its own next_out = ";"
  *     (the decl-struct's own terminator, not yet advanced past)
  *   *next_out = lexer_next()  -> "ok"
  *
  * Trace for "struct { i32 x; }; ok2" (anonymous):
  *   tok = lexer_next()        -> "{" (not an IDENT) -> tag_name.len == 0
- *   k_scan_braced_opaque(tok=...) -> body = "i32 x;", next_out = ";"
+ *   parser_scan_braced_opaque(tok=...) -> body = "i32 x;", next_out = ";"
  *   *next_out = lexer_next()  -> "ok2"
  *   nothing registered (no tag name)
  */
@@ -47,7 +47,7 @@ int main(void) {
     /* named */
     KToken kw = first_token("struct Person { i32 age; }; ok\n", &lexer);
     KStructDecl sd;
-    bool ok1 = k_scan_struct_decl(&lexer, kw, &symtab, &sd, &next, &pp);
+    bool ok1 = parser_decls_struct_decl(&lexer, kw, &symtab, &sd, &next, &pp);
     if (!ok1) { fprintf(stderr, "FAIL: named — returned false\n"); failures++; }
     if (sd.is_union) { fprintf(stderr, "FAIL: named — is_union = true\n"); failures++; }
     if (!EQ(sd.tag_name, "Person")) { fprintf(stderr, "FAIL: named — tag_name = \"%.*s\"\n", (int)sd.tag_name.len, sd.tag_name.ptr); failures++; }
@@ -63,7 +63,7 @@ int main(void) {
     /* anonymous */
     KToken kw2 = first_token("struct { i32 x; }; ok2\n", &lexer);
     KStructDecl sd2;
-    bool ok2 = k_scan_struct_decl(&lexer, kw2, &symtab, &sd2, &next, &pp);
+    bool ok2 = parser_decls_struct_decl(&lexer, kw2, &symtab, &sd2, &next, &pp);
     if (!ok2) { fprintf(stderr, "FAIL: anonymous — returned false\n"); failures++; }
     if (sd2.tag_name.len != 0) { fprintf(stderr, "FAIL: anonymous — tag_name.len = %zu, want 0\n", sd2.tag_name.len); failures++; }
     if (!EQ(sd2.body, "i32 x;")) { fprintf(stderr, "FAIL: anonymous — body = \"%.*s\"\n", (int)sd2.body.len, sd2.body.ptr); failures++; }
@@ -89,7 +89,7 @@ int main(void) {
             KToken kw = lexer_next(&lx, &p2);
             KSymbol st[8]; KSymbolTable t; k_symtab_init(&t, st, 8);
             KStructDecl sd; KToken nx;
-            if (!k_scan_struct_decl(&lx, kw, &t, &sd, &nx, &p2)) {
+            if (!parser_decls_struct_decl(&lx, kw, &t, &sd, &nx, &p2)) {
                 fprintf(stderr, "FAIL: %s — returned false\n", cases[c].label);
                 failures++;
                 continue;

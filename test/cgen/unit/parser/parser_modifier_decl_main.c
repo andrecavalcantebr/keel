@@ -29,9 +29,9 @@ int main(void) {
     /* modifier buffer byref { size_t cap, len; T *ptr; } ok */
     first_token("modifier buffer byref { size_t cap, len; T *ptr; } ok\n", &lexer);
     KModifierDecl md;
-    bool inserted = k_scan_modifier_decl(&lexer, 1, &symtab, &md, &next, &pp);
+    bool inserted = parser_decls_modifier_decl(&lexer, 1, &symtab, &md, &next, &pp);
 
-    if (!inserted) { fprintf(stderr, "FAIL: k_scan_modifier_decl returned false\n"); failures++; }
+    if (!inserted) { fprintf(stderr, "FAIL: parser_decls_modifier_decl returned false\n"); failures++; }
     if (!EQ(md.name, "buffer")) { fprintf(stderr, "FAIL: name = \"%.*s\"\n", (int)md.name.len, md.name.ptr); failures++; }
     if (!md.byref) { fprintf(stderr, "FAIL: byref = false\n"); failures++; }
     if (!EQ(md.body, "size_t cap, len; T *ptr;")) { fprintf(stderr, "FAIL: body = \"%.*s\"\n", (int)md.body.len, md.body.ptr); failures++; }

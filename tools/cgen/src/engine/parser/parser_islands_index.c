@@ -15,14 +15,14 @@ size_t isl_array_decl(Ctx *c, size_t i, bool signature) {
     TKPpKind pp;
     KToken next = {0}, first = isl_enter(a, i + 1, &lexer, &pp);
     keel_slice_char element;
-    if (!k_scan_argument(&lexer, first, a->symbols, &element, &next, &pp)) return i;
+    if (!parser_declarator_argument(&lexer, first, a->symbols, &element, &next, &pp)) return i;
     size_t last = isl_index_at(a, i + 1, next.len ? next.ptr : a->source.ptr + a->source.len) - 1;
 
     /* a keel element type is a use like any other; the declarators follow it */
     KLexer look;
     KSpecifier spec;
     KToken after_type = {0}, head = isl_enter(a, i + 1, &look, &pp);
-    if (token_is_ident(head) && k_scan_known_type(&look, head, a->symbols, &spec, &after_type, &pp) &&
+    if (token_is_ident(head) && parser_declarator_known_type(&look, head, a->symbols, &spec, &after_type, &pp) &&
         spec.kind != K_SPEC_NONE)
         isl_declaration(c, i + 1, &spec, &look, after_type, signature, false);
 
@@ -31,7 +31,7 @@ size_t isl_array_decl(Ctx *c, size_t i, bool signature) {
         KDeclarator decl;
         KToken after;
         if (!(token_is_punct(d, "*") || token_is_ident(d))) break;
-        if (!k_scan_declarator(&lexer, d, &decl, &after, &pp) || !decl.name.len ||
+        if (!parser_declarator_scan(&lexer, d, &decl, &after, &pp) || !decl.name.len ||
             !decl.has_array_suffix || decl.parenthesized) break;
         const char *dims = decl.name.ptr + decl.name.len, *end = after.len ? after.ptr : source_end;
         Text t = { .ok = true };
@@ -61,7 +61,7 @@ size_t isl_array_decl(Ctx *c, size_t i, bool signature) {
             static const char *const stops[] = { ",", ";" };
             size_t which;
             KToken value = lexer_next(&lexer, &pp);
-            k_scan_opaque_until(&lexer, value, stops, 2, &which, &after, &pp);
+            parser_scan_opaque_until(&lexer, value, stops, 2, &which, &after, &pp);
         }
         if (signature || !token_is_punct(after, ",")) break;
         d = lexer_next(&lexer, &pp);

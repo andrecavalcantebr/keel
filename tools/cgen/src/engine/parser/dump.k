@@ -1,58 +1,62 @@
+module parser.dump;
 /* The parse dump is a projection of the retained file-level AST. */
-#include "engine/ast.h"
-#include "engine/instances.h"
+
+import_c "engine/ast_types.h";
+import_c "engine/parser/parser_types.h";
+import token;
+import instances;
 
 typedef struct { keel_slice_char out; size_t n; } KOut;
-static void put_c(KOut *o, char c) {
+priv void put_c(KOut *o, char c) {
     if (o->n < o->out.len) o->out.ptr[o->n] = c;
     o->n++;
 }
-static void put_s(KOut *o, const char *s) { while (*s) put_c(o, *s++); }
-static void put_token(KOut *o, KToken t) {
+priv void put_s(KOut *o, const char *s) { while (*s) put_c(o, *s++); }
+priv void put_token(KOut *o, KToken t) {
     for (size_t i = 0; i < t.len; i++) put_c(o, t.ptr[i]);
 }
-static void put_uint(KOut *o, size_t n) {
+priv void put_uint(KOut *o, size_t n) {
     char digits[24]; size_t len = 0;
     do { digits[len++] = (char)('0' + n % 10); n /= 10; } while (n);
     while (len) put_c(o, digits[--len]);
 }
-static void put_name(KOut *o, const KAst *a, size_t first, size_t end) {
+priv void put_name(KOut *o, const KAst *a, size_t first, size_t end) {
     for (size_t i = first; i < end; i++) put_token(o, keel_buffer_KLexeme_ptr(&a->tokens, i)->token);
 }
 /* a type as written, a space between words, none around `.` or the
    parentheses of a `dim` argument: `blk.blk(4) Color i32` */
-static void put_spelled(KOut *o, const KAst *a, size_t first, size_t end) {
+priv void put_spelled(KOut *o, const KAst *a, size_t first, size_t end) {
     for (size_t j = first; j < end; j++) {
-        KToken token = keel_buffer_KLexeme_ptr(&a->tokens, j)->token;
+        KToken tk = keel_buffer_KLexeme_ptr(&a->tokens, j)->token;
         if (j > first) {
             KToken previous = keel_buffer_KLexeme_ptr(&a->tokens, j - 1)->token;
-            bool dot = token_is_punct(token, ".") || token_is_punct(previous, ".");
-            bool bracket = token_is_punct(token, "(") || token_is_punct(token, ")") ||
-                           token_is_punct(token, ",") || token_is_punct(previous, "(");
+            bool dot = token.is_punct(tk, ".") || token.is_punct(previous, ".");
+            bool bracket = token.is_punct(tk, "(") || token.is_punct(tk, ")") ||
+                           token.is_punct(tk, ",") || token.is_punct(previous, "(");
             if (!dot && !bracket) put_c(o, ' ');
         }
-        put_token(o, token);
+        put_token(o, tk);
     }
 }
-static void put_symbol(KOut *o, const KAst *a, const KAstNode *node) {
-    const KAstNode *module = keel_buffer_KAstNode_ptr(&a->nodes, a->module);
+priv void put_symbol(KOut *o, const KAst *a, const KAstNode *node) {
+    const KAstNode *owner = keel_buffer_KAstNode_ptr(&a->nodes, a->module);
     /* the prelude's names keep their spelling in C (backend §4.2, rule 1) */
-    if (module->name_end == module->name_first + 1 &&
-        token_is_ident_named(keel_buffer_KLexeme_ptr(&a->tokens, module->name_first)->token, "keel")) {
+    if (owner->name_end == owner->name_first + 1 &&
+        token.is_ident_named(keel_buffer_KLexeme_ptr(&a->tokens, owner->name_first)->token, "keel")) {
         put_name(o, a, node->name_first, node->name_end);
         return;
     }
-    for (size_t i = module->name_first; i < module->name_end; i++) {
+    for (size_t i = owner->name_first; i < owner->name_end; i++) {
         KToken t = keel_buffer_KLexeme_ptr(&a->tokens, i)->token;
-        if (token_is_punct(t, ".")) put_c(o, '_');
+        if (token.is_punct(t, ".")) put_c(o, '_');
         else put_token(o, t);
     }
     put_c(o, '_');
     put_name(o, a, node->name_first, node->name_end);
 }
-static void put_pos(KOut *o, const KAst *a, const char *path, size_t at) {
-    KToken token = keel_buffer_KLexeme_ptr(&a->tokens, at)->token;
-    size_t off = (size_t)(token.ptr - a->source.ptr);
+priv void put_pos(KOut *o, const KAst *a, const char *path, size_t at) {
+    KToken tk = keel_buffer_KLexeme_ptr(&a->tokens, at)->token;
+    size_t off = (size_t)(tk.ptr - a->source.ptr);
     size_t line = 1, col = 1;
     for (size_t i = 0; i < off; i++) {
         char c = a->source.ptr[i];
@@ -63,7 +67,8 @@ static void put_pos(KOut *o, const KAst *a, const char *path, size_t at) {
     if (path && *path) { put_s(o, path); put_c(o, ':'); }
     put_uint(o, line); put_c(o, ':'); put_uint(o, col); put_c(o, '\n');
 }
-size_t k_dump_ast(const KAst *a, const char *path, keel_slice_char output) {
+/* Writes at most output.len bytes, returns the required length. */
+pub size_t tree(const KAst *a, const char *path, keel_slice_char output) {
     KOut o = {output, 0};
     for (size_t i = 0; i < a->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&a->nodes, i);
@@ -91,7 +96,7 @@ size_t k_dump_ast(const KAst *a, const char *path, keel_slice_char output) {
                                                    keel_buffer_KLexeme_ptr(&a->tokens, n->name_first)->token.ptr),
                                           (char *)keel_buffer_KLexeme_ptr(&a->tokens, n->name_first)->token.ptr };
                 char sym[256];
-                size_t len = a->symbols ? instances_spec_symbol(text, a->symbols, sym, sizeof sym) : SIZE_MAX;
+                size_t len = a->symbols ? instances.spec_symbol(text, a->symbols, sym, sizeof sym) : SIZE_MAX;
                 if (len == SIZE_MAX) put_c(&o, '-');
                 else for (size_t j = 0; j < len; j++) put_c(&o, sym[j]);
                 break;
@@ -125,14 +130,14 @@ size_t k_dump_ast(const KAst *a, const char *path, keel_slice_char output) {
         const KInstanceUse *use=keel_buffer_KInstanceUse_ptr(&a->instances, i);
         put_s(&o,"inst\t");
         for(size_t j=use->first;j<use->end;j++) {
-            KToken token=keel_buffer_KLexeme_ptr(&a->tokens, j)->token;
+            KToken tk=keel_buffer_KLexeme_ptr(&a->tokens, j)->token;
             if(j>use->first) {
                 KToken previous=keel_buffer_KLexeme_ptr(&a->tokens, j-1)->token;
-                bool dot=token_is_punct(token,".")||token_is_punct(previous,".");
-                bool bracket=token_is_punct(token,"(")||token_is_punct(token,")")||token_is_punct(token,",")||token_is_punct(previous,"(");
+                bool dot=token.is_punct(tk,".")||token.is_punct(previous,".");
+                bool bracket=token.is_punct(tk,"(")||token.is_punct(tk,")")||token.is_punct(tk,",")||token.is_punct(previous,"(");
                 if(!dot&&!bracket)put_c(&o,' ');
             }
-            put_token(&o,token);
+            put_token(&o,tk);
         }
         put_c(&o,'\t');
         for(size_t j=0;j<use->symbol_len;j++)put_c(&o,use->symbol[j]);

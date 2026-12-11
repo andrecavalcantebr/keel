@@ -5,7 +5,7 @@
  * form it does not lower is K_EMIT_UNSUPPORTED, so a module that needs more
  * is refused instead of mistranslated.
  *
- * Memory: the convention of `k_dump_ast` and the KWriter — the caller hands an
+ * Memory: the convention of `parser_dump_tree` and the KWriter — the caller hands an
  * output slice, bytes past its length are counted and dropped, and the return
  * value is the length the file needs (so a first pass with { 0, NULL }
  * measures). Nothing is NUL-terminated. engine/: no I/O, no allocation. */

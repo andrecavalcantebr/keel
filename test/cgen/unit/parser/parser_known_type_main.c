@@ -1,4 +1,4 @@
-/* Oracle for k_scan_known_type (keel-spec §2.2). Expected values are
+/* Oracle for parser_declarator_known_type (keel-spec §2.2). Expected values are
  * hand-derived from the grammar, not from running a solving
  * implementation. Not model-generated.
  *
@@ -45,7 +45,7 @@ static void modifier_case(const char *label, const char *src, const char *want_n
 
     KSpecifier sp;
     KToken next = { 0, NULL };
-    if (!k_scan_known_type(&lexer, first, &symtab, &sp, &next, &pp)) {
+    if (!parser_declarator_known_type(&lexer, first, &symtab, &sp, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned false\n", label);
         failures++;
         return;
@@ -105,7 +105,7 @@ static void reject_case(const char *label, const char *src) {
     fill(&symtab, storage, 8);
     KSpecifier sp;
     KToken next = { 0, NULL };
-    if (k_scan_known_type(&lexer, first, &symtab, &sp, &next, &pp)) {
+    if (parser_declarator_known_type(&lexer, first, &symtab, &sp, &next, &pp)) {
         fprintf(stderr, "FAIL: %s — returned true, want false\n", label);
         failures++;
     }
@@ -153,7 +153,7 @@ int main(void) {
         KToken first = lexer_next(&lexer, &pp);
         KSymbol storage[8]; KSymbolTable symtab; fill(&symtab, storage, 8);
         KSpecifier sp; KToken next = { 0, NULL };
-        if (!k_scan_known_type(&lexer, first, &symtab, &sp, &next, &pp) ||
+        if (!parser_declarator_known_type(&lexer, first, &symtab, &sp, &next, &pp) ||
             sp.kind != K_SPEC_NAMED_TYPE || !EQ(sp.type_name, "arena") ||
             !EQ(sp.text, "arena") || !EQ(next, "a")) {
             fprintf(stderr, "FAIL: named type — kind/name/text/next wrong\n");
@@ -168,7 +168,7 @@ int main(void) {
         KToken first = lexer_next(&lexer, &pp);
         KSymbol storage[8]; KSymbolTable symtab; fill(&symtab, storage, 8);
         KSpecifier sp; KToken next = { 0, NULL };
-        if (!k_scan_known_type(&lexer, first, &symtab, &sp, &next, &pp) ||
+        if (!parser_declarator_known_type(&lexer, first, &symtab, &sp, &next, &pp) ||
             sp.kind != K_SPEC_NONE) {
             fprintf(stderr, "FAIL: unregistered — must be K_SPEC_NONE and true\n");
             failures++;
@@ -185,7 +185,7 @@ int main(void) {
     reject_case("truncated dims", "buffer(16");
     reject_case("truncated arg", "slice const");
 
-    /* k_scan_argument on its own — the same production, exported for
+    /* parser_declarator_argument on its own — the same production, exported for
        decl-array, which takes exactly one argument after `array`. */
     {
         struct { const char *src, *want, *next; } cases[] = {
@@ -202,7 +202,7 @@ int main(void) {
             KToken first = lexer_next(&lexer, &pp);
             KSymbol storage[8]; KSymbolTable symtab; fill(&symtab, storage, 8);
             keel_slice_char arg; KToken next = { 0, NULL };
-            if (!k_scan_argument(&lexer, first, &symtab, &arg, &next, &pp)) {
+            if (!parser_declarator_argument(&lexer, first, &symtab, &arg, &next, &pp)) {
                 fprintf(stderr, "FAIL: argument \"%s\" — returned false\n", cases[i].src);
                 failures++;
                 continue;

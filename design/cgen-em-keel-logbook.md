@@ -337,3 +337,39 @@ motor. O Haiku levou 17 minutos e 51 chamadas; o retrato de 228 fontes confere e
 - **Lições.** (a) O cartão tem erros, e o Haiku que os acha e os registra, em vez de inventar,
   vale mais que um que obedece. (b) `extern_c` é o instrumento de migração gradual do nome:
   uma função muda de dono sem mudar de nome até alguém escolher mudar.
+
+## Fase 1 — as declarações do parser (0.6.0, 2026-12-11)
+
+Terceiro cartão (`L3-parser-declaracoes.md`): sete arquivos de `engine/parser/` (`scan`,
+`header`, `declarator`, `decls`, `delimiters`, `dump`, `keel`), 1 712 linhas de C, viraram
+módulos keel `parser.*` (1 873 linhas de `.k`, com a documentação dos protótipos que vieram
+do `parser.h`). O Haiku levou 15 minutos e 82 chamadas; retrato de 228 fontes igual, suíte verde.
+
+- **O que portou.** Os módulos `parser.scan`, `parser.header`, `parser.declarator`,
+  `parser.decls`, `parser.delimiters`, `parser.dump`, `parser.keel`. `parser.h` virou
+  `parser_types.h` mais uma fachada, o mesmo desenho do lexer. Ficam em C: os cinco
+  `parser_islands*.c` e o `parser_islands_internal.h`, a parte densa (≈5 500 linhas).
+- **Dificuldades.**
+  1. O cartão (meu) trazia a tabela de renomeação em nomes C, que servem para o C que sobra mas
+     estão errados dentro de um `.k`, onde a chamada entre módulos é `parser.scan.opaque_until(...)`.
+     O Haiku percebeu e usou a forma keel. **Lição para o próximo cartão**: duas colunas, "C que
+     sobra" e "keel".
+  2. Protótipos que moravam fora do `parser.h` (em `ast_types.h` e `lexer.h`) e eram de funções
+     que viraram módulo: o Haiku os moveu para o cabeçalho gerado do módulo certo. A tabela
+     não os listava; saberia se eu tivesse feito o `grep` dos protótipos além dos `.c`.
+  3. `role-missing` de novo, em outro wrapper de `lexer.next` (`skip_suffix`): é o achado D, já
+     com dois casos reais.
+  4. `reserved-name`: `keel_name` (prefixo `keel_` é reservado para o C gerado). Renomeado
+     `prelude_text`. É a primeira vez que o diagnóstico acha um nome do próprio `cgen`: o
+     motor tinha uma variável que, em keel, seria recusada. Bom sinal da regra.
+  5. `keel-name-shadowed` de novo em `module`.
+- **O que ficou para depois.** Comentários de documentação de tipos em `parser_types.h`, ao lado
+  de funções que saíram: o Haiku deixou como estavam, e a separação é trabalho de limpeza manual.
+- **Ganhos e prejuízos.** Mais linhas (a documentação foi para junto de cada função), mas a
+  superfície pública de cada módulo cabe no cabeçalho gerado (que só tem o que é `pub`). O
+  `parser.h` de 609 linhas, onde tudo se misturava, deixa de existir.
+- **Lições.** (a) O Haiku sustenta 80 chamadas e 7 arquivos num cartão bem dividido, e erra
+  menos quando o cartão tem um oráculo de comportamento (o retrato) além da suíte.
+  (b) Cada porte acha nomes reservados e sombreados no código antigo: o porte é também uma
+  auditoria de nomes. (c) O trabalho que sobra para o orquestrador é de cabeçalho
+  (quem inclui quem), e é onde o ciclo de `#include` aparece.

@@ -37,7 +37,7 @@ int main(void) {
     /* module app.cfg; ok */
     first_token("module app.cfg; ok\n", &lexer); /* the 'module' token itself */
     KModuleHeader mh;
-    k_scan_module_decl(&lexer, &mh, &next, &pp, &capacity);
+    parser_header_module_decl(&lexer, &mh, &next, &pp, &capacity);
     if (!EQ(mh.module_name, "app.cfg")) { fprintf(stderr, "FAIL: module_name = \"%.*s\"\n", (int)mh.module_name.len, mh.module_name.ptr); failures++; }
     if (capacity) { fprintf(stderr, "FAIL: module — capacity_out true on a happy path\n"); failures++; }
     check_next("module", next);
@@ -45,7 +45,7 @@ int main(void) {
     /* module coll dim N tags Cycle type T; ok -- all three binders */
     first_token("module coll dim N tags Cycle type T; ok\n", &lexer);
     KModuleHeader mh2;
-    k_scan_module_decl(&lexer, &mh2, &next, &pp, &capacity);
+    parser_header_module_decl(&lexer, &mh2, &next, &pp, &capacity);
     if (mh2.dim_count != 1 || !EQ(mh2.dims[0], "N")) { fprintf(stderr, "FAIL: dims\n"); failures++; }
     if (mh2.tag_count != 1 || !EQ(mh2.tags[0], "Cycle")) { fprintf(stderr, "FAIL: tags\n"); failures++; }
     if (mh2.type_count != 1 || !EQ(mh2.types[0], "T")) { fprintf(stderr, "FAIL: types\n"); failures++; }
@@ -55,14 +55,14 @@ int main(void) {
     /* module g9 type A,B,C,D,E,F,G,H,I; ok -- a 9th type binder past KModuleHeader's 8 */
     first_token("module g9 type A,B,C,D,E,F,G,H,I; ok\n", &lexer);
     KModuleHeader mh3;
-    bool ok3 = k_scan_module_decl(&lexer, &mh3, &next, &pp, &capacity);
+    bool ok3 = parser_header_module_decl(&lexer, &mh3, &next, &pp, &capacity);
     if (ok3) { fprintf(stderr, "FAIL: a 9th type binder must return false\n"); failures++; }
     if (!capacity) { fprintf(stderr, "FAIL: a 9th type binder must set capacity_out\n"); failures++; }
 
     /* import keel.buffer as buffer types; ok */
     first_token("import keel.buffer as buffer types; ok\n", &lexer);
     KImportDecl imp;
-    k_scan_import(&lexer, &imp, &next, &pp);
+    parser_header_import_decl(&lexer, &imp, &next, &pp);
     if (!EQ(imp.module_name, "keel.buffer")) { fprintf(stderr, "FAIL: import module_name = \"%.*s\"\n", (int)imp.module_name.len, imp.module_name.ptr); failures++; }
     if (!EQ(imp.alias, "buffer")) { fprintf(stderr, "FAIL: import alias = \"%.*s\"\n", (int)imp.alias.len, imp.alias.ptr); failures++; }
     if (!imp.has_types) { fprintf(stderr, "FAIL: import has_types = false\n"); failures++; }
@@ -71,7 +71,7 @@ int main(void) {
     /* import_c <stdio.h>; ok */
     first_token("import_c <stdio.h>; ok\n", &lexer);
     KImportCDecl ic;
-    k_scan_import_c(&lexer, &ic, &next, &pp);
+    parser_header_import_c_decl(&lexer, &ic, &next, &pp);
     if (!EQ(ic.header, "<stdio.h>")) { fprintf(stderr, "FAIL: import_c header = \"%.*s\"\n", (int)ic.header.len, ic.header.ptr); failures++; }
     check_next("import_c", next);
 

@@ -19,7 +19,7 @@ static void check(const char *label, const char *src,
 
     KToken next;
     TKPpKind next_pp;
-    keel_slice_char name = k_scan_qualified_name(&lexer, first, &next, &next_pp);
+    keel_slice_char name = parser_scan_qualified_name(&lexer, first, &next, &next_pp);
 
     size_t want_len = strlen(want_name);
     if (name.len != want_len || memcmp(name.ptr, want_name, want_len) != 0) {

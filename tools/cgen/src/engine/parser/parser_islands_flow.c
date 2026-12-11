@@ -229,7 +229,7 @@ int isl_chain_search(Ctx *c, const KSymbol *s, int it, const char *const *protos
             first = lexer_next(&lexer, &pp);
         KSpecifier sp;
         KToken nxt;
-        if (!first.len || !token_is_ident(first) || !k_scan_known_type(&lexer, first, home, &sp, &nxt, &pp)) break;
+        if (!first.len || !token_is_ident(first) || !parser_declarator_known_type(&lexer, first, home, &sp, &nxt, &pp)) break;
         const KSymbol *s2 = sp.kind == K_SPEC_NAMED_TYPE ? names_resolve(home, sp.type_name) : NULL;
         if (!s2 || s2->kind != K_SYM_TYPE || !s2->alias.len) break;
         s = s2;
@@ -365,7 +365,7 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
         KSpecifier spec;
         KToken next = {0};
         KToken first = isl_enter(a, b1.first, &lexer, &pp);
-        if (k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind == K_SPEC_MODIFIER)
+        if (parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind == K_SPEC_MODIFIER)
             isl_diag3(c, K_DIAG_BINDER_COPIES_CONTAINER, isl_tok(a, b1.end - 1), isl_tok(a, b1.end - 1), spec.text, none);
     }
     /* the cursor binder has the type `begin` produces (spec §4.7) */
@@ -436,7 +436,7 @@ bool isl_tags_decl(const KAst *where, keel_slice_char name, KTagsDecl *out) {
         KSymbol scratch[2];
         KSymbolTable none;
         k_symtab_init(&none, scratch, 2);
-        return k_scan_tags_decl(&lexer, first, &none, out, &next, &pp);
+        return parser_decls_tags_decl(&lexer, first, &none, out, &next, &pp);
     }
     return false;
 }
@@ -697,7 +697,7 @@ static void parallel_island(Ctx *c, const KAstNode *n, size_t at) {
         KSpecifier spec;
         KToken next = {0};
         KToken first = isl_enter_text(text, &lexer, &pp);
-        if (k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE)
+        if (parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE)
             isl_add_local(c, (Local){ .name = name, .spec = spec, .decl_at = at + 1 });
     }
     for (size_t k2 = 0; k2 < c->par_count; k2++)
@@ -1043,7 +1043,7 @@ static void else_island(Ctx *c, const KAstNode *n, size_t at) {
                          isl_word(a, head, "register")))
         head++;
     KToken first = isl_enter(a, head, &lexer, &pp);
-    bool keel_decl = k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE;
+    bool keel_decl = parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE;
     if (keel_decl && !(spec.kind == K_SPEC_NAMED_TYPE && names_primitive(spec.type_name))) {
         if (commas) { isl_diag3(c, K_DIAG_ELSE_MULTIPLE_DECLARATORS, isl_tok(a, at), none, none, none); return; }
         if (eq == SIZE_MAX) { isl_diag3(c, K_DIAG_ELSE_WITHOUT_INITIALIZER, isl_tok(a, at), none, none, none); return; }
@@ -1420,7 +1420,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
         KSpecifier spec;
         KToken next = {0};
         KToken first = isl_enter(a, i, &lexer, &pp);
-        bool scanned = k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp);
+        bool scanned = parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp);
         size_t inst_end, after_param;
         if (c->proto_mode && isl_proto_param(c, i, &after_param)) { i = after_param - 1; continue; }
         if (c->inst_mode && !(scanned && spec.kind != K_SPEC_NONE) && (inst_end = inst_spec_end(c, i)) != 0) {
@@ -1568,7 +1568,7 @@ static void specifier_island(Ctx *c, size_t i) {
     KSpecifier spec;
     KToken next = {0};
     KToken first = isl_enter(a, i, &lexer, &pp);
-    if (k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE &&
+    if (parser_declarator_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE &&
         !(spec.kind == K_SPEC_NAMED_TYPE && names_primitive(spec.type_name)))
         isl_declaration(c, i, &spec, &lexer, next, true, false);
 }

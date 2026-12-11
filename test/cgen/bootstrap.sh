@@ -8,13 +8,12 @@ STAGE0=${STAGE0:-cgen}
 command -v "$STAGE0" >/dev/null 2>&1 || { echo "no stage 0 ($STAGE0): skipped"; exit 0; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 n=0
-for k in $(find tools/cgen/src -name '*.k' | sort); do
-    rel=${k#tools/cgen/src/}; dir=$(dirname "$rel")
-    mkdir -p "$tmp/$dir"
-    "$STAGE0" -I "$(dirname "$k")" --dest-dir "$tmp/$dir" --stop-after=gen --line=on "$k" || { echo "FAIL: $k"; exit 1; }
-    rm -f "$tmp/$dir/keel.h" "$tmp/$dir/keel.type.h"
+mkdir -p "$tmp/engine"
+for k in $(find tools/cgen/src/engine -name '*.k' | sort); do
+    "$STAGE0" -I tools/cgen/src/engine --dest-dir "$tmp/engine" --stop-after=gen --line=on "$k" || { echo "FAIL: $k"; exit 1; }
     n=$((n + 1))
 done
+rm -f "$tmp/engine/keel.h" "$tmp/engine/keel.type.h"
 if diff -r "$tmp" tools/cgen/bootstrap >/dev/null 2>&1; then
     echo "$n modules, bootstrap/ is current"
 else

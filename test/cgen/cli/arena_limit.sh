@@ -3,7 +3,7 @@ set -eu
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 # Force exhaustion inside recursive loading, independently of the host heap.
-gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -DCGEN_ARENA_CAPACITY=2048 \
+gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -DCGEN_ARENA_CAPACITY=2048 \
     -fsanitize=address,undefined -fno-sanitize-recover=all -g \
     $(find tools/cgen/src tools/cgen/gen-k -name '*.c') -o "$WORK/cgen"
 printf 'module small; import dep;\n' > "$WORK/small.k"

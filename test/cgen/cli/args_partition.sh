@@ -18,7 +18,7 @@ FAKECC=$(mktemp)
 FAKECC_LOG="$FAKECC.log"
 trap 'rm -f "$FAKECC" "$FAKECC_LOG" "$CGEN"' EXIT
 
-gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k \
+gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine \
     -fsanitize=address,undefined -fno-sanitize-recover=all -g -O0 \
     "$SRC" "$ROOTS" "$MATCH_OPT" "$BASE_RESOLVE" \
     $(find tools/cgen/src tools/cgen/gen-k -name '*.c' ! -name main.c ! -name roots.c \

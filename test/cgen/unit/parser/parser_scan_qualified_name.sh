@@ -21,7 +21,7 @@ done
 BIN=$(mktemp)
 trap 'rm -f "$BIN"' EXIT
 
-gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -Wall -Wextra \
+gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -Wall -Wextra \
     -fsanitize=address,undefined -fno-sanitize-recover=all -g -O0 \
     "$SRC" $ENGINE_DEPS "$TESTMAIN" -o "$BIN" || {
     echo "FAIL: compile error"

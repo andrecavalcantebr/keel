@@ -18,10 +18,17 @@ BOOTDIR:=./bootstrap
 STAGE0 ?= cgen
 
 CC := gcc
-CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O0 -DDEBUG -MMD -MP
+CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O0 -DDEBUG -MMD -MP
 LDLIBS := -lm
 
-ksources := $(shell find $(SRCDIR) -name '*.k')
+# The modules written in keel live under src/engine, which is their one -I root (a source cannot be under
+# two roots): src/engine/diag.k is the module `diag`, src/engine/lexer/peek.k is `lexer.peek`, and a
+# module's C is its dotted path flattened with underscores, beside its directory:
+# gen-k/engine/diag.c, gen-k/engine/lexer/lexer_peek.c (the .h and .type.h come with it).
+ksources := $(shell find $(SRCDIR)/engine -name '*.k')
+kmodule = $(patsubst $(SRCDIR)/engine/%.k,%,$(1))
+kgen_c := $(foreach k,$(ksources),$(GENKDIR)/engine/$(patsubst ./%,%,$(dir $(call kmodule,$(k))))$(subst /,_,$(call kmodule,$(k))).c)
+sources := $(shell find $(SRCDIR) -name '*.k')
 # a module's directory is its root: src/engine/diag.k is the module `diag`, and its C is
 # gen-k/engine/diag.c, with `diag.h` and `diag.type.h` beside it
 kgen_c := $(patsubst $(SRCDIR)/%.k, $(GENKDIR)/%.c, $(ksources))
@@ -63,25 +70,34 @@ $(objects): | base kgen
 # The modules written in keel. With a stage 0 (`cgen` in the PATH, or STAGE0=<path>) each is generated
 # from its .k; without one, the committed copy in bootstrap/ stands in. `make bootstrap` renews it.
 HAVE_STAGE0 := $(shell command -v $(STAGE0) >/dev/null 2>&1 && echo yes)
-kgen: $(kgen_c)
+kgen: $(GENKDIR)/.stamp
 
+# one stamp for all the modules: the stage 0 writes a file only when its content changes, so a
+# module's object is rebuilt only when its C really changed
+$(kgen_c): $(GENKDIR)/.stamp
 ifeq ($(HAVE_STAGE0),yes)
-$(GENKDIR)/%.c: $(SRCDIR)/%.k
-	@mkdir -p $(dir $@)
-	$(STAGE0) -I $(dir $<) --dest-dir $(dir $@) --stop-after=gen --line=on $<
-	@# the prelude the stage 0 writes beside the module would shadow the one of gen/ (the base the engine
+$(GENKDIR)/.stamp: $(ksources)
+	@mkdir -p $(GENKDIR)/engine
+	@for k in $(ksources); do \
+	  echo "$(STAGE0) -I $(SRCDIR)/engine $$k"; \
+	  $(STAGE0) -I $(SRCDIR)/engine --dest-dir $(GENKDIR)/engine --stop-after=gen --line=on $$k || exit 1; \
+	done
+	@# the prelude the stage 0 writes beside the modules would shadow the one of gen/ (the base the engine
 	@# is built against); it goes away when the real base replaces the bootstrap one (plan, Phase 0, item 4)
-	@rm -f $(dir $@)keel.h $(dir $@)keel.type.h
+	@rm -f $(GENKDIR)/engine/keel.h $(GENKDIR)/engine/keel.type.h
+	@touch $@
 else
-$(GENKDIR)/%.c: $(BOOTDIR)/%.c
-	@mkdir -p $(dir $@)
-	cp $(patsubst %.c,%.*,$<) $(dir $@)
+$(GENKDIR)/.stamp: $(wildcard $(BOOTDIR)/engine/*)
+	@mkdir -p $(GENKDIR)
+	cp -r $(BOOTDIR)/. $(GENKDIR)/
+	@touch $@
 endif
 
-bootstrap: $(kgen_c)
+bootstrap: kgen
 	@rm -rf $(BOOTDIR)
 	@mkdir -p $(BOOTDIR)
 	cp -r $(GENKDIR)/. $(BOOTDIR)/
+	@rm -f $(BOOTDIR)/.stamp
 
 $(PRJ): $(objects)
 	$(CC) $(objects) $(LDLIBS) -o $(PRJ)
@@ -134,7 +150,7 @@ base:
 
 # o executável da distribuição (`make dist`, na raiz): -O2, sem -g nem -DDEBUG, em obj-release/
 # para não misturar objetos com os do build de desenvolvimento
-RELEASE_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -O2 -DNDEBUG -MMD -MP
+RELEASE_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -Wall -Wextra -Wshadow -Wmissing-prototypes -O2 -DNDEBUG -MMD -MP
 
 release: base kgen boundary
 	@$(MAKE) --no-print-directory PRJ=cgen-release OBJDIR=./obj-release CFLAGS="$(RELEASE_CFLAGS)" cgen-release
@@ -146,7 +162,7 @@ cgen-release: $(objects)
 # arena (-DCGEN_ASAN_REDZONE, memory.h) e índices checados nos buffers do bootstrap
 # (-DCGEN_CHECKED_BUFFERS). `make asan` o constrói e roda a suíte do cgen com ele (CGEN_BIN); fora do
 # pre-push, que roda a suíte com o executável normal. Para uma entrada só: `make cgen-asan`.
-ASAN_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O1 -DDEBUG -DCGEN_ASAN_REDZONE \
+ASAN_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O1 -DDEBUG -DCGEN_ASAN_REDZONE \
   -DCGEN_CHECKED_BUFFERS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP
 
 cgen-asan-build: base kgen boundary

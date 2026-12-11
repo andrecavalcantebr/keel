@@ -15,7 +15,7 @@ for f in $(find tools/cgen/src/engine tools/cgen/gen-k/engine -name '*.c' | sort
     DEPS="$DEPS $f"
 done
 BIN=$(mktemp); trap 'rm -f "$BIN"' EXIT
-gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -Wall -Wextra \
+gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -Wall -Wextra \
     -fsanitize=address,undefined -fno-sanitize-recover=all -g -O0 \
     "$SRC" $DEPS "$TESTMAIN" -o "$BIN" || { echo "FAIL: compile error"; exit 1; }
 timeout 10 "$BIN" || { echo "FAIL: timed out or crashed (exit $?)"; exit 1; }

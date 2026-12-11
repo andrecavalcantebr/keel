@@ -540,3 +540,30 @@ mais densa do motor) viraram **um** módulo, `parser.islands` (`islands.k`, 7 13
   keel pede outro nome. (c) O "nível 2" é, antes de tudo, desfazer ciclos: o próximo passo do
   projeto é a camada `emit.put`, a de baixo de `parser.islands`, o que `shared` deve parar de
   carregar; o grafo de módulos é o desenho que o motor nunca teve.
+
+## Para discutir com o André (reunido na madrugada de 2026-12-11)
+
+Itens que a sessão sem supervisão não decidiu; nada aqui foi tratado como normativo.
+
+1. **Macros de teste de recursos num `.k` (achado G).** `#define _POSIX_C_SOURCE` escrito num
+   `.k` sai depois do `#include "keel.type.h"` (que inclui `<stdint.h>`), e a glibc já fixou as
+   macros. Decisão tomada (o André aprovou a menor mudança): `-D_POSIX_C_SOURCE=200809L` nos
+   CFLAGS do Makefile, dos testes e do `dist`. Em aberto: o cgen deveria emitir esse tipo de
+   `#define` antes do prelúdio, ou a spec deveria dizer que ele não faz isso e que o usuário
+   passa `-D` ao `cc`? Hoje a lição é: no `.k`, feature-test macro vai na linha de comando.
+2. **Ciclos de importação.** O `circular-import` obrigou a mover funções de baixo nível para
+   `emit.shared` (e criar `emit.common`), o que o deixou como "depósito". Dívida de nível 2:
+   repensar as camadas do emissor e do `parser.islands` (grafo cíclico dentro de um módulo de
+   7136 linhas).
+3. **Cada `.k` repete `import_c` de um `*_types.h` à mão.** O padrão fachada (cabeçalho de tipos
+   + fachada gerada) funcionou, mas só vale enquanto restar C; sair dele depende da base real
+   (Fase 0, item 4: tipos de armazenamento do motor como `typedef struct` keel).
+4. **Palavras reservadas em locais e campos** (`module`, `dim`, `type`, `decl`, `keel_*`) geram
+   `keel-name-shadowed`/`reserved-name` em todos os portes; cada porte renomeia. Vale discutir se
+   o diagnóstico deve valer para nomes de campos de `struct` C opacos.
+5. **Achados C, D, E, F, G** em `achados/README.md` seguem abertos; B foi fechado (`unknown-argument-type`),
+   com o limite conhecido de que a forma qualificada (`buffer.buffer CLex *b`) ainda não é coberta.
+6. **Processo.** `verify.sh` roda `make clean`: só um agente por vez na árvore. O cartão deve dar
+   a tabela de nomes em duas colunas (nome C e nome keel). Um agente interrompido deixa a árvore
+   parcial: salvar o diff e voltar ao `HEAD` antes de relançar (L11: `/tmp/l11b/partial.patch`).
+7. **L11 (`tool/`).** Em andamento; a primeira tentativa parou no item 1.

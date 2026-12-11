@@ -12,6 +12,9 @@
 
 
 
+
+
+
 static size_t emit_shared_off_of(const KAst *ast, const char *p) { return (size_t)(p - ast->source.ptr); }
 
 KToken emit_shared_tok(const KAst *ast, size_t i) {
@@ -90,7 +93,7 @@ void emit_shared_put_bytes(Emit *e, const char *p, size_t len) {
 
 void emit_shared_put_mangled(Emit *e, size_t name_tok, bool is_type) {
     const KAstNode *decl = e->inst && is_type ? emit_shared_declared_at(e, name_tok) : NULL;
-    if (decl && k_em_is_extent(e->ast, decl) && emit_generic_generic_out(e->ast, decl)) {
+    if (decl && emit_shared_is_extent(e->ast, decl) && emit_generic_generic_out(e->ast, decl)) {
         keel_slice_char prefix = e->inst->symbol;
         KToken name = emit_shared_tok(e->ast, name_tok);
         emit_shared_put_bytes(e, prefix.ptr, prefix.len);
@@ -263,7 +266,7 @@ void emit_shared_put_range(Emit *e, size_t tok_a, size_t tok_b) {
         bool member = i > 0 && (emit_shared_text_is(emit_shared_tok(ast, i - 1), ".") || emit_shared_text_is(emit_shared_tok(ast, i - 1), "->"));
         if (e->inst && !member && token_is_ident(emit_shared_tok(ast, i)) && k_em_binder_arg(e, emit_shared_tok(ast, i), &arg))
             emit_shared_put_bytes(e, arg.ptr, arg.len);
-        else if (k_em_constblock_rename(e, i, name, sizeof name, &len)) emit_shared_put_bytes(e, name, len);
+        else if (emit_shared_constblock_rename(e, i, name, sizeof name, &len)) emit_shared_put_bytes(e, name, len);
         else if ((d = emit_shared_declared_at(e, i)) != NULL)
             emit_shared_put_mangled(e, d->name_first, d->kind == K_AST_TYPE || d->kind == K_AST_TAGS);
         else emit_shared_put_bytes(e, emit_shared_tok(ast, i).ptr, emit_shared_tok(ast, i).len);
@@ -336,4 +339,219 @@ void emit_shared_put_aggregate_ref(Emit *e, const KAstNode *ty) {
     emit_shared_put_bytes(e, " ", 1);
     emit_shared_put_mangled(e, ty->name_first, true);
     emit_shared_put_bytes(e, " ", 1);
+}
+
+
+bool emit_shared_tok_is(const KAst *ast, size_t i, const char *s) {
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
+}
+
+bool emit_shared_ident(const KAst *ast, size_t i) {
+    return i < ast->tokens.len && token_is_ident(emit_shared_tok(ast, i));
+}
+
+bool emit_shared_opens(const KAst *ast, size_t i) {
+    return emit_shared_tok_is(ast, i, "[") || emit_shared_tok_is(ast, i, "(") || emit_shared_tok_is(ast, i, "{");
+}
+
+bool emit_shared_closes(const KAst *ast, size_t i) {
+    return emit_shared_tok_is(ast, i, "]") || emit_shared_tok_is(ast, i, ")") || emit_shared_tok_is(ast, i, "}");
+}
+
+
+size_t emit_shared_closer(const KAst *ast, size_t open, size_t limit) {
+    int depth = 0;
+    for (size_t i = open; i < limit; i++) {
+        if (emit_shared_opens(ast, i)) depth++;
+        else if (emit_shared_closes(ast, i) && --depth == 0) return i;
+    }
+    return NO_TOKEN;
+}
+
+
+size_t emit_shared_blanks_after(const KAst *ast, size_t i) {
+    size_t p = emit_shared_tok_end(ast, i), lim = emit_shared_tok_off(ast, i + 1);
+    const char *s = ast->source.ptr;
+    while (p < lim && (s[p] == ' ' || s[p] == '\t')) p++;
+    return p - emit_shared_tok_end(ast, i);
+}
+
+
+
+bool emit_shared_extent_at(const KAst *ast, const KAstNode *n, Extent *x) {
+    if (n->kind != K_AST_TYPE || n->name_first >= n->name_end) return false;
+    size_t k = n->first + (emit_shared_is_visibility(emit_shared_tok(ast, n->first)) ? 1 : 0);
+    if (!emit_shared_tok_is(ast, k, "extent") || !emit_shared_tok_is(ast, k + 1, "struct")) return false;
+    x->kw = k;
+    x->name = n->name_first;
+
+    x->groups = 0;
+    size_t i = x->name + 1;
+    while (emit_shared_tok_is(ast, i, "[")) {
+        size_t c = emit_shared_closer(ast, i, n->end);
+        if (c == NO_TOKEN || x->groups >= MAX_GROUPS) return false;
+        if (!emit_shared_ident(ast, i + 1) || !emit_shared_tok_is(ast, i + 2, ",") || c != i + 4) return false;
+        x->lbr[x->groups] = i;
+        x->rbr[x->groups] = c;
+        x->count[x->groups] = i + 1;
+        x->cap[x->groups] = i + 3;
+        x->groups++;
+        i = c + 1;
+    }
+    if (!x->groups || !emit_shared_tok_is(ast, i, "{")) return false;
+    x->open = i;
+    x->close = emit_shared_closer(ast, i, n->end);
+    if (x->close == NO_TOKEN) return false;
+
+    x->columns = x->fields = 0;
+    for (size_t f = x->open + 1; f < x->close; ) {
+        size_t end = f;
+        int depth = 0;
+        while (end < x->close && !(depth == 0 && emit_shared_tok_is(ast, end, ";"))) {
+            if (emit_shared_opens(ast, end)) depth++;
+            else if (emit_shared_closes(ast, end)) depth--;
+            end++;
+        }
+        bool column = emit_shared_tok_is(ast, f, "array");
+        size_t type_a = column ? f + 1 : f;
+        size_t name = NO_TOKEN, dims = NO_TOKEN;
+        depth = 0;
+        for (size_t p = f; p <= end; p++) {
+            bool stop = p == end || (depth == 0 && emit_shared_tok_is(ast, p, ","));
+            if (!stop) {
+                if (emit_shared_tok_is(ast, p, "[") && depth == 0 && dims == NO_TOKEN) dims = p;
+                if (emit_shared_opens(ast, p)) depth++;
+                else if (emit_shared_closes(ast, p)) depth--;
+                else if (depth == 0 && dims == NO_TOKEN && emit_shared_ident(ast, p)) name = p;
+                continue;
+            }
+            if (name != NO_TOKEN) {
+                if (x->fields < 32) x->field[x->fields++] = name;
+                if (column) {
+                    if (x->columns >= MAX_COLUMNS) return false;
+                    x->arr[x->columns] = f;
+                    x->col[x->columns] = name;
+                    x->type_a[x->columns] = type_a;
+                    x->type_b[x->columns] = name;
+                    x->embedded[x->columns] = dims != NO_TOKEN;
+                    x->dlbr[x->columns] = dims;
+                    x->drbr[x->columns] = dims == NO_TOKEN ? NO_TOKEN : emit_shared_closer(ast, dims, end + 1);
+                    x->columns++;
+                }
+            }
+            name = dims = NO_TOKEN;
+        }
+        f = end + 1;
+    }
+    return x->columns > 0;
+}
+
+bool emit_shared_is_extent(const KAst *ast, const KAstNode *n) {
+    Extent x;
+    return emit_shared_extent_at(ast, n, &x);
+}
+
+
+bool emit_shared_is_ident(KToken t) {
+    char c = t.len > 0 ? t.ptr[0] : '\0';
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+}
+
+
+
+const KAstNode *emit_shared_body_of(const KAst *ast, size_t i, bool closing) {
+    for (size_t k = 0; k < ast->nodes.len; k++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+        if (n->kind != K_AST_FUNCTION || n->body_first == (size_t)-1 || n->body_end == (size_t)-1) continue;
+        if (i >= n->body_first && (i < n->body_end || (closing && i == n->body_end))) return n;
+    }
+    return NULL;
+}
+
+
+
+
+bool emit_shared_cb_parts(const KAst *ast, size_t end, size_t c, CbParts *p) {
+    size_t eq = c + 1;
+    while (eq < end && !emit_shared_text_is(emit_shared_tok(ast, eq), "=") && !emit_shared_text_is(emit_shared_tok(ast, eq), ";")) eq++;
+    if (eq >= end || eq < c + 3 || !emit_shared_text_is(emit_shared_tok(ast, eq), "=")) return false;
+    size_t semi = eq + 1;
+    while (semi < end && !emit_shared_text_is(emit_shared_tok(ast, semi), ";")) semi++;
+    if (semi >= end || semi < eq + 2) return false;
+    KToken name = emit_shared_tok(ast, eq - 1);
+    if (!emit_shared_is_ident(name) || name.len > CB_NAME_MAX) return false;
+    p->name = eq - 1;
+    p->eq = eq;
+    p->semi = semi;
+    return true;
+}
+
+
+
+
+static size_t emit_shared_cb_ordinal(const KAst *ast, size_t c) {
+    size_t k = 0;
+    for (size_t f = 0; f < ast->nodes.len; f++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, f);
+        if (n->kind != K_AST_FUNCTION || n->body_first == (size_t)-1) continue;
+        if (c < n->body_first || c >= n->body_end) continue;
+        for (size_t i = n->body_first; i < c; i++)
+            if (emit_shared_text_is(emit_shared_tok(ast, i), "constexpr")) k++;
+        break;
+    }
+    return k;
+}
+
+
+
+bool emit_shared_cb_name(const KAst *ast, size_t end, size_t c, char *out, size_t cap, size_t *len) {
+    CbParts p;
+    if (!emit_shared_cb_parts(ast, end, c, &p)) return false;
+    KToken n = emit_shared_tok(ast, p.name);
+    char digits[24];
+    size_t dn = 0, k = emit_shared_cb_ordinal(ast, c);
+    do { digits[dn++] = (char)('0' + k % 10); k /= 10; } while (k);
+    size_t total = 6 + n.len + 1 + dn;
+    if (total > cap) return false;
+    size_t m = 0;
+    memcpy(out, "keel__", 6); m = 6;
+    memcpy(out + m, n.ptr, n.len); m += n.len;
+    out[m++] = '_';
+    while (dn) out[m++] = digits[--dn];
+    *len = m;
+    return true;
+}
+
+
+
+
+
+bool emit_shared_cb_use(const KAst *ast, const KAstNode *fn, size_t u, size_t *decl) {
+    if (u > 0 && (emit_shared_text_is(emit_shared_tok(ast, u - 1), ".") || emit_shared_text_is(emit_shared_tok(ast, u - 1), "->")))
+        return false;
+    KToken t = emit_shared_tok(ast, u);
+    size_t depth = 0;
+    for (size_t j = u; j > fn->body_first; ) {
+        j--;
+        if (emit_shared_text_is(emit_shared_tok(ast, j), "}")) depth++;
+        else if (emit_shared_text_is(emit_shared_tok(ast, j), "{")) { if (depth > 0) depth--; }
+        else if (depth == 0 && emit_shared_text_is(emit_shared_tok(ast, j), "constexpr")) {
+            CbParts p;
+            if (!emit_shared_cb_parts(ast, fn->body_end, j, &p)) continue;
+            KToken nm = emit_shared_tok(ast, p.name);
+            if (nm.len != t.len || memcmp(nm.ptr, t.ptr, t.len) != 0) continue;
+            if (u <= p.semi) return false;
+            *decl = j;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool emit_shared_constblock_rename(const Emit *e, size_t at, char *out, size_t cap, size_t *len) {
+    if (e->opt.c23) return false;
+    const KAstNode *fn = emit_shared_body_of(e->ast, at, false);
+    size_t decl;
+    if (!fn || !emit_shared_is_ident(emit_shared_tok(e->ast, at)) || !emit_shared_cb_use(e->ast, fn, at, &decl)) return false;
+    return emit_shared_cb_name(e->ast, fn->body_end, decl, out, cap, len);
 }

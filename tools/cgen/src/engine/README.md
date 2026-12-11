@@ -419,7 +419,7 @@ instância).
 Fora: os sete de molde, v1.
 `instance-depth` fechou em 2026-11-07; `specific-format-unavailable` engavetado na mesma data
 (o `#error` já resolve, acima); `indirect-import` fechou em 2026-11-07 também —
-`isl_module_alias` (parser_islands.c) e `k_em_header_of` (emit/use_paths.c)
+`isl_module_alias` (parser_islands.c) e `emit_use_paths_header_of` (emit/use_paths.k)
 agora alcançam o fecho transitivo dos imports diretos do arquivo, cada um com
 sua própria varredura (o segundo não tem acesso ao `Ctx` do primeiro).
 `dim-generates-declaration` saiu do catálogo na mesma data: o caso que o

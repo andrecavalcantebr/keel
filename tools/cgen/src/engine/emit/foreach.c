@@ -175,7 +175,7 @@ static bool ptr_overloaded_of(const KAst *ast, const char *name, size_t len, boo
     const KSymbol *s = names_resolve(ast->symbols, (keel_slice_char){ len, (char *)name });
     if (!s || s->kind != K_SYM_MODIFIER || !s->origin || !s->origin->ast) return false;
     *known = true;
-    return k_em_name_overloaded(s->origin->ast, "ptr", 3);
+    return emit_roles_name_overloaded(s->origin->ast, "ptr", 3);
 }
 
 /* the name written at token `at`, with its `.` and second word when it is qualified

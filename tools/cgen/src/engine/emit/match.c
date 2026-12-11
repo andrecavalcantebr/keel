@@ -47,7 +47,7 @@ typedef struct {
     size_t kw, open, close;         /* `match`, the match's `{` and `}` */
     size_t operand;                 /* the variable's token, or the first of a column access */
     size_t rp;                      /* the `)` after the operand */
-    bool column;                    /* the operand is `P->col[i]` of an extent: its text stays, lowered by extent.c */
+    bool column;                    /* the operand is `P->col[i]` of an extent: its text stays, lowered by extents.k */
     bool ptr;                       /* declared with a `*` */
     char set[NAME_CAP];             /* the mangled set: `ag_Cycle` */
     size_t set_len;
@@ -402,14 +402,14 @@ static bool analyze(const KAst *ast, const KIsland *is, Match *m) {
             const KIsland *c = keel_buffer_KIsland_ptr(&ast->islands, k);
             size_t close;
             if (c->kind != K_ISLAND_COLUMN || c->anchor != m->operand) continue;
-            if (!k_em_column_set(ast, c, m->set, sizeof m->set, &m->set_len, &close) || close + 1 != m->rp) return false;
+            if (!emit_extents_column_set(ast, c, m->set, sizeof m->set, &m->set_len, &close) || close + 1 != m->rp) return false;
             m->column = true;
         }
         if (!m->column) return false;
     }
     if (!word(ast, m->rp + 1, "{")) return false;
     m->open = m->rp + 1;
-    m->close = k_em_block_close(ast, m->open);
+    m->close = emit_defer_scope_block_close(ast, m->open);
     if (m->close == NO_TOKEN) return false;
     /* the whole match on one line (`match (s) { A: r = 1; B: r = 2; }`), its arms on that line too */
     m->oneline = !has_newline(ast, emit_shared_tok_off(ast, m->open), emit_shared_tok_off(ast, m->close));
@@ -572,7 +572,7 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             q = put(w, q, ind, ind_n);
             q = put(w, q, "}", sizeof "}" - 1);
             if (m.column) {
-                /* the operand stays where it is, for extent.c to lower: only `match (` and `) {` change */
+                /* the operand stays where it is, for extents.k to lower: only `match (` and `) {` change */
                 emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = emit_shared_tok_end(ast, m.kw + 1) - kw_off,
                     .text = w, .text_len = sizeof "switch (" - 1 });
                 emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, m.rp), .skip = emit_shared_tok_end(ast, m.open) - emit_shared_tok_off(ast, m.rp),
@@ -690,7 +690,7 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             if (!word(ast, j, "break")) continue;
             size_t off = emit_shared_tok_off(ast, j);
             if (off < a || off >= b) continue;
-            KEmJump jump = k_em_jump_target(ast, fn, j);
+            KEmJump jump = emit_defer_scope_jump_target(ast, fn, j);
             if (jump.kind != K_EM_JUMP_MATCH || jump.target != m.open) continue;
             char *w = emit_shared_scratch(e, 32);
             if (!w) return;

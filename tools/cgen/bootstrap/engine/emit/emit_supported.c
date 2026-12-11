@@ -1,14 +1,18 @@
 /* emit/emit_supported.c — generated from emit/supported.k by cgen, C11 profile. */
 #include "emit/emit_supported.h"
 #include "emit/emit_arrays.h"
+#include "emit/emit_constexpr_block.h"
 #include "emit/emit_core.h"
 #include "emit/emit_decls.h"
 #include "emit/emit_elses.h"
+#include "emit/emit_extents.h"
 #include "emit/emit_generic.h"
 #include "emit/emit_indexing.h"
 #include "emit/emit_shared.h"
 #include "emit/emit_subscript.h"
 #line 1 "emit/supported.k"
+
+
 
 
 
@@ -54,11 +58,11 @@ static bool emit_supported_islands_supported(Emit *e) {
 
 
             if (emit_arrays_handles_array(ast, is) || k_em_handles_foreach(ast, is) ||
-                emit_indexing_handles_index(ast, is) || k_em_handles_constblock(ast, is) ||
+                emit_indexing_handles_index(ast, is) || emit_constexpr_block_handles_constblock(ast, is) ||
                 k_em_handles_defer(e, is) || k_em_handles_implicit_init(ast, is) || k_em_handles_ref(ast, is) ||
                 emit_elses_handles_else(ast, is) || emit_subscript_handles_subscript(ast, is) || k_em_handles_match(ast, is) ||
                 k_em_handles_parallel(e, is) || k_em_handles_worker_exit(ast, is) ||
-                is->kind == K_ISLAND_EXTENT || k_em_handles_column(ast, is)) continue;
+                is->kind == K_ISLAND_EXTENT || emit_extents_handles_column(ast, is)) continue;
             return emit_supported_refuse_island(e, is);
         }
 

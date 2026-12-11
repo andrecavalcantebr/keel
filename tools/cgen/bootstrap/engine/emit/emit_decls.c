@@ -1,12 +1,18 @@
 /* emit/emit_decls.c — generated from emit/decls.k by cgen, C11 profile. */
 #include "emit/emit_decls.h"
 #include "emit/emit_arrays.h"
+#include "emit/emit_constexpr_block.h"
+#include "emit/emit_extents.h"
 #include "emit/emit_generic.h"
 #include "emit/emit_lines.h"
 #include "emit/emit_mangle.h"
+#include "emit/emit_roles.h"
 #include "emit/emit_shared.h"
 #include "emit/emit_writer.h"
 #line 1 "emit/decls.k"
+
+
+
 
 
 
@@ -56,32 +62,32 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
         if (emit_shared_is_visibility(emit_shared_tok(ast, n->first)) && at >= a && at < b) {
             if (value && emit_shared_text_is(emit_shared_tok(ast, n->first), "priv") && emit_decls_has_static(ast, n)) {
 
-                size_t skip = emit_shared_tok(ast, n->first).len;
-                while (at + skip < b && (ast->source.ptr[at + skip] == ' ' || ast->source.ptr[at + skip] == '\t'))
-                    skip++;
-                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = skip, .name_tok = 0, .is_type = false });
+                size_t width = emit_shared_tok(ast, n->first).len;
+                while (at + width < b && (ast->source.ptr[at + width] == ' ' || ast->source.ptr[at + width] == '\t'))
+                    width++;
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = width, .name_tok = 0, .is_type = false });
             } else if (value && emit_shared_text_is(emit_shared_tok(ast, n->first), "priv")) {
 
                 emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_STATIC, .at = at, .skip = emit_shared_tok(ast, n->first).len, .name_tok = 0, .is_type = false });
             } else if (emit_decls_is_pub_inline(ast, n) || (e->inst && e->inst->proto_fn.len && emit_generic_over_protocol(ast, n))) {
 
                 bool word = emit_decls_is_pub_inline(ast, n);
-                bool nodiscard = e->opt.c23 && k_em_nodiscard(ast, n);
+                bool nodiscard = e->opt.c23 && emit_roles_nodiscard(ast, n);
                 const char *text = nodiscard ? (word ? "[[nodiscard]] static" : "[[nodiscard]] static inline")
                                              : (word ? "static" : "static inline");
                 emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit_shared_tok(ast, n->first).len, .name_tok = 0, .is_type = false, .text = text, .text_len = strlen(text) });
             } else {
 
-                size_t skip = emit_shared_tok(ast, n->first).len;
-                while (at + skip < b && (ast->source.ptr[at + skip] == ' ' || ast->source.ptr[at + skip] == '\t'))
-                    skip++;
-                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = skip, .name_tok = 0, .is_type = false });
+                size_t width = emit_shared_tok(ast, n->first).len;
+                while (at + width < b && (ast->source.ptr[at + width] == ' ' || ast->source.ptr[at + width] == '\t'))
+                    width++;
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = width, .name_tok = 0, .is_type = false });
             }
         }
     }
-    if (n->kind == K_AST_TYPE && k_em_is_extent(ast, n)) {
+    if (n->kind == K_AST_TYPE && emit_shared_is_extent(ast, n)) {
         size_t before = *cnt;
-        k_em_edits_extent(e, n, a, b, ed, cnt);
+        emit_extents_edits_extent(e, n, a, b, ed, cnt);
         emit_shared_sort_edits(ed, before, *cnt);
     }
     if (n->kind == K_AST_TAGS) {
@@ -411,7 +417,7 @@ bool emit_decls_handles_import_c(const KAst *ast, const KAstNode *n) {
 
 bool emit_decls_handles_type(const KAst *ast, const KAstNode *n, const KAstNode *prev) {
     size_t k = n->first + (emit_shared_is_visibility(emit_shared_tok(ast, n->first)) ? 1 : 0);
-    if (emit_shared_text_is(emit_shared_tok(ast, k), "extent")) return k_em_is_extent(ast, n);
+    if (emit_shared_text_is(emit_shared_tok(ast, k), "extent")) return emit_shared_is_extent(ast, n);
     if (k >= n->end) return false;
     if (!emit_shared_text_is(emit_shared_tok(ast, k), "typedef") && !emit_shared_text_is(emit_shared_tok(ast, k), "struct") &&
         !emit_shared_text_is(emit_shared_tok(ast, k), "union")) return false;
@@ -498,7 +504,7 @@ bool emit_decls_handles_function(const Emit *e, const KAstNode *n) {
     if (n->body_first < 2) return false;
     if (!emit_shared_text_is(emit_shared_tok(ast, n->body_first - 1), "{") || !emit_shared_text_is(emit_shared_tok(ast, n->body_first - 2), ")"))
         return false;
-    return k_em_supported_constblock(e, n);
+    return emit_constexpr_block_supported_constblock(e, n);
 }
 
 
@@ -508,7 +514,7 @@ bool emit_decls_uses_share(const Emit *e) {
     const KAst *ast = e->ast;
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        if (emit_generic_skip(e, n)) continue;
+        if (emit_decls_skip(e, n)) continue;
         for (size_t j = n->first; j < n->end; j++) {
             KToken t = emit_shared_tok(ast, j);
             if (!token_is_ident(t)) continue;
@@ -516,6 +522,31 @@ bool emit_decls_uses_share(const Emit *e) {
             if (d && !emit_generic_generic_out(ast, d) && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR || d->kind == K_AST_TAGS))
                 return true;
         }
+    }
+    return false;
+}
+
+
+
+bool emit_decls_skip(const Emit *e, const KAstNode *n) {
+    if (n->is_draft) return true;
+    bool out = emit_generic_generic_out(e->ast, n);
+
+    if (!e->inst) return out;
+    if (e->inst->proto_fn.len) {
+        if (n->kind != K_AST_FUNCTION || !emit_generic_over_protocol(e->ast, n)) return true;
+        KToken t = emit_shared_tok(e->ast, n->name_first);
+        return t.len != e->inst->proto_fn.len || memcmp(t.ptr, e->inst->proto_fn.ptr, t.len) != 0;
+    }
+    if (out && n->kind == K_AST_TYPE && emit_shared_is_extent(e->ast, n)) return false;
+    if (!(out && n->kind == K_AST_FUNCTION && !emit_generic_over_protocol(e->ast, n))) return true;
+    if (emit_generic_other_modifier(e, n)) return true;
+
+    KToken name = emit_shared_tok(e->ast, n->name_first);
+    size_t arity = emit_roles_param_count(e->ast, n);
+    for (size_t k = 0; k < e->inst->unavailable_count; k++) {
+        const KUnavailable *u = &e->inst->unavailable[k];
+        if (u->arity == arity && u->verb.len == name.len && memcmp(u->verb.ptr, name.ptr, name.len) == 0) return true;
     }
     return false;
 }

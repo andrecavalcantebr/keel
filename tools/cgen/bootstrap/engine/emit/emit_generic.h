@@ -12,7 +12,5 @@ bool emit_generic_over_protocol(const KAst *ast, const KAstNode *n);
 bool emit_generic_generic_out(const KAst *ast, const KAstNode *n);
 #line 115 "emit/generic.k"
 bool emit_generic_other_modifier(const Emit *e, const KAstNode *n);
-#line 136 "emit/generic.k"
-bool emit_generic_skip(const Emit *e, const KAstNode *n);
 
 #endif /* EMIT_EMIT_GENERIC_H */

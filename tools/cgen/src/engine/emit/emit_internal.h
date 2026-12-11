@@ -20,5 +20,11 @@
 #include "engine/emit/emit_subscript.h" /* generated: module emit.subscript */
 #include "engine/emit/emit_core.h"      /* generated: module emit.core */
 #include "engine/emit/emit_supported.h" /* generated: module emit.supported */
+#include "engine/emit/emit_defer_scope.h" /* generated: module emit.defer_scope */
+#include "engine/emit/emit_routine.h"    /* generated: module emit.routine */
+#include "engine/emit/emit_use_paths.h" /* generated: module emit.use_paths */
+#include "engine/emit/emit_roles.h"     /* generated: module emit.roles */
+#include "engine/emit/emit_extents.h"   /* generated: module emit.extents */
+#include "engine/emit/emit_constexpr_block.h" /* generated: module emit.constexpr_block */
 
 #endif /* CGEN_ENGINE_EMIT_EMIT_INTERNAL_H */

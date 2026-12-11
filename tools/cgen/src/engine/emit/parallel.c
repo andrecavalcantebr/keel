@@ -166,7 +166,7 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     if (!word(ast, j, ")") || !word(ast, j + 1, "{")) return false;
     p->brace = j + 1;
     if (!starts_line(ast, emit_shared_tok_off(ast, p->kw))) return false;
-    p->close = k_em_block_close(ast, p->brace);
+    p->close = emit_defer_scope_block_close(ast, p->brace);
     if (p->close == NO_TOKEN || !ends_line(ast, emit_shared_tok_end(ast, p->close))) return false;
     /* one line: the header, the body and the block's `}` on the header's line, with blanks between them;
      * otherwise the `{` ends its line and the `}` starts one */

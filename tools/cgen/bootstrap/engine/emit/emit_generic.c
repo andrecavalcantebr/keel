@@ -134,27 +134,3 @@ bool emit_generic_other_modifier(const Emit *e, const KAstNode *n) {
     return false;
 }
 
-
-
-bool emit_generic_skip(const Emit *e, const KAstNode *n) {
-    if (n->is_draft) return true;
-    bool out = emit_generic_generic_out(e->ast, n);
-
-    if (!e->inst) return out;
-    if (e->inst->proto_fn.len) {
-        if (n->kind != K_AST_FUNCTION || !emit_generic_over_protocol(e->ast, n)) return true;
-        KToken t = emit_generic_tok(e->ast, n->name_first);
-        return t.len != e->inst->proto_fn.len || memcmp(t.ptr, e->inst->proto_fn.ptr, t.len) != 0;
-    }
-    if (out && n->kind == K_AST_TYPE && k_em_is_extent(e->ast, n)) return false;
-    if (!(out && n->kind == K_AST_FUNCTION && !emit_generic_over_protocol(e->ast, n))) return true;
-    if (emit_generic_other_modifier(e, n)) return true;
-
-    KToken name = emit_generic_tok(e->ast, n->name_first);
-    size_t arity = k_em_param_count(e->ast, n);
-    for (size_t k = 0; k < e->inst->unavailable_count; k++) {
-        const KUnavailable *u = &e->inst->unavailable[k];
-        if (u->arity == arity && u->verb.len == name.len && memcmp(u->verb.ptr, name.ptr, name.len) == 0) return true;
-    }
-    return false;
-}

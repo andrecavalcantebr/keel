@@ -423,3 +423,29 @@ Quinto cartão (`L5-emissor-construcoes.md`, que só aponta para o L4): `arrays`
 - **Lições.** (a) O porte acha bugs do `cgen` onde o C faz à mão o que o `cgen` faria
   automaticamente (o `&`). (b) Tipos e macros locais de um módulo não têm onde morar além do `.k`;
   se vazam pelo facade, é sinal de que pertencem a `emit_types.h`.
+
+## Fase 1 — rotinas, papéis e extents do emissor (0.6.0, 2026-12-11)
+
+Sexto cartão (`L6-emissor-rotinas.md`): `roles`, `routine`, `defer_scope`, `constexpr_block`,
+`use_paths`, `extents` (1 780 linhas). Foi o primeiro em que o Haiku **parou antes de editar**,
+com o grafo de chamadas desenhado e três ciclos que o cartão (meu) não deixava resolver sem
+copiar função: ele pediu a decisão em vez de copiar. Aprovei o plano dele por mensagem, e ele
+terminou em 8 minutos (62 chamadas). Retrato igual, suíte verde.
+
+- **Os ciclos e como se desfizeram.** (1) `generic.skip` chamava `roles` e `extents`, que importam
+  `shared`, que importa `generic`: `skip` foi para `decls`. (2) `shared.put_mangled` chamava
+  `is_extent`: `is_extent` e os auxiliares (≈80 linhas, mais os tipos `Extent`, `MAX_GROUPS`) foram
+  para `shared`. (3) `shared.put_range` chamava a cadeia `cb_*` de `constexpr_block`, que chama
+  `put_range` de volta: a cadeia (≈100 linhas) foi para `shared`. `shared` passou de 334 a 552
+  linhas. É dívida registrada: `put_range` e `put_mangled` são de alto nível e moram num módulo de
+  base; o nível 2 deve separá-los (um módulo `emit.put`, acima de `extents`, de `constexpr_block` e
+  de `generic`).
+- **Dificuldades.** `keel-name-shadowed` em `modifier` e `type` (locais); um `sed` que renomeou também
+  a definição, resolvido; a primeira passada do `make` depois de mover funções entre módulos falhou
+  no link com símbolo indefinido e a segunda funcionou (obj velho cujo `.c` gerado não mudou; fica
+  como suspeita do `Makefile`, a investigar quando acontecer de novo).
+- **Lições.** (a) Quando o cartão proíbe a saída fácil (copiar), o agente certo pede decisão; vale
+  deixar a regra "pare e pergunte" explícita, e eu responder com a decisão e a consequência
+  registrada. (b) Em C, `put_range` num módulo de base e `constexpr_block` acima dele eram dois `.c`
+  que se chamavam sem custo; em keel o grafo de módulos é um desenho que o `cgen` fiscaliza, e o
+  emissor tinha dois ciclos escondidos. O porte funciona como auditoria de arquitetura.

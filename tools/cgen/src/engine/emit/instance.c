@@ -523,7 +523,7 @@ int k_em_binder_use(const Emit *e, size_t k) {
     int use = 0;
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        bool fields = n->kind == K_AST_MODIFIER || (k_em_is_extent(ast, n) && emit_generic_generic_out(ast, n));
+        bool fields = n->kind == K_AST_MODIFIER || (emit_shared_is_extent(ast, n) && emit_generic_generic_out(ast, n));
         if (!fields || emit_generic_other_modifier(e, n)) continue;
         for (size_t j = n->name_first + 1; j < n->end; j++)
             if (same_text(emit_shared_tok(ast, j), name)) {
@@ -634,7 +634,7 @@ static void emit_type_header(Emit *e) {
                     int bu = binder_use_in_fields(e, k - pre);
                     if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {
                         char inc[NAME_CAP];
-                        size_t pl = k_em_header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", inc, sizeof inc);
+                        size_t pl = emit_use_paths_header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", inc, sizeof inc);
                         if (pl) { raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, inc }); raw(e, "\"\n"); }
                     }
                 }
@@ -662,7 +662,7 @@ static void emit_type_header(Emit *e) {
         if (n->kind == K_AST_MODIFIER && !e->inst->proto_fn.len && !emit_generic_other_modifier(e, n)) emit_modifier(e, n);
         else if (type_h_node(e->ast, n) && !shares_earlier_span(e->ast, n)) {
             if (n->kind == K_AST_CONSTEXPR) emit_constexpr(e, n);
-            else if (k_em_is_extent(e->ast, n))
+            else if (emit_shared_is_extent(e->ast, n))
                 emit_lines_emit_range(e, emit_shared_line_start(e, emit_shared_first_off(e, n)),
                                 emit_shared_line_end(e, emit_shared_last_end(e, n) - 1), K_EMIT_TYPE_H);
             else emit_typedef(e, n);
@@ -890,7 +890,7 @@ bool k_emit_generic_without_modifier(const KAst *generic, keel_slice_char *verb)
     for (size_t i = 0; i < generic->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&generic->nodes, i);
         if (n->kind != K_AST_FUNCTION || !n->is_public || !emit_generic_generic_out(generic, n)) continue;
-        if (k_em_param_count(generic, n) != 1) continue;
+        if (emit_roles_param_count(generic, n) != 1) continue;
         KToken t = emit_shared_tok(generic, n->name_first);
         *verb = (keel_slice_char){ t.len, (char *)t.ptr };
         return true;

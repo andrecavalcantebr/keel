@@ -7,6 +7,9 @@ import emit.mangle;
 import emit.generic;
 import_c "engine/emit/emit_types.h";
 
+#define NO_TOKEN ((size_t)-1)
+#define CB_NAME_MAX 200     /* the source name; the generated one must fit NAME_CAP */
+
 priv size_t off_of(const KAst *ast, const char *p) { return (size_t)(p - ast->source.ptr); }
 
 pub KToken tok(const KAst *ast, size_t i) {
@@ -85,7 +88,7 @@ pub void put_bytes(Emit *e, const char *p, size_t len) {
 /* the mangled name of a declaration, written at the end of buf */
 pub void put_mangled(Emit *e, size_t name_tok, bool is_type) {
     const KAstNode *decl = e->inst && is_type ? declared_at(e, name_tok) : NULL;
-    if (decl && k_em_is_extent(e->ast, decl) && emit.generic.generic_out(e->ast, decl)) {
+    if (decl && is_extent(e->ast, decl) && emit.generic.generic_out(e->ast, decl)) {
         keel_slice_char prefix = e->inst->symbol;
         KToken name = tok(e->ast, name_tok);
         put_bytes(e, prefix.ptr, prefix.len);
@@ -258,7 +261,7 @@ pub void put_range(Emit *e, size_t tok_a, size_t tok_b) {
         bool member = i > 0 && (text_is(tok(ast, i - 1), ".") || text_is(tok(ast, i - 1), "->"));
         if (e->inst && !member && token_is_ident(tok(ast, i)) && k_em_binder_arg(e, tok(ast, i), &arg))
             put_bytes(e, arg.ptr, arg.len);   /* the instance's argument (instance mode) */
-        else if (k_em_constblock_rename(e, i, name, sizeof name, &len)) put_bytes(e, name, len);
+        else if (constblock_rename(e, i, name, sizeof name, &len)) put_bytes(e, name, len);
         else if ((d = declared_at(e, i)) != NULL)
             put_mangled(e, d->name_first, d->kind == K_AST_TYPE || d->kind == K_AST_TAGS);
         else put_bytes(e, tok(ast, i).ptr, tok(ast, i).len);
@@ -331,4 +334,219 @@ pub void put_aggregate_ref(Emit *e, const KAstNode *ty) {
     put_bytes(e, " ", 1);
     put_mangled(e, ty->name_first, true);
     put_bytes(e, " ", 1);
+}
+
+/* ---- moved from engine/emit/extents.k (L6): the recognizer of an extent declaration, used by shared.put_mangled and by the generic partition ---- */
+pub bool tok_is(const KAst *ast, size_t i, const char *s) {
+    return i < ast->tokens.len && text_is(tok(ast, i), s);
+}
+
+pub bool ident(const KAst *ast, size_t i) {
+    return i < ast->tokens.len && token_is_ident(tok(ast, i));
+}
+
+pub bool opens(const KAst *ast, size_t i) {
+    return tok_is(ast, i, "[") || tok_is(ast, i, "(") || tok_is(ast, i, "{");
+}
+
+pub bool closes(const KAst *ast, size_t i) {
+    return tok_is(ast, i, "]") || tok_is(ast, i, ")") || tok_is(ast, i, "}");
+}
+
+/* the token that closes the pair `open` starts, or NO_TOKEN */
+pub size_t closer(const KAst *ast, size_t open, size_t limit) {
+    int depth = 0;
+    for (size_t i = open; i < limit; i++) {
+        if (opens(ast, i)) depth++;
+        else if (closes(ast, i) && --depth == 0) return i;
+    }
+    return NO_TOKEN;
+}
+
+/* the blanks that follow token i and leave with it */
+pub size_t blanks_after(const KAst *ast, size_t i) {
+    size_t p = tok_end(ast, i), lim = tok_off(ast, i + 1);
+    const char *s = ast->source.ptr;
+    while (p < lim && (s[p] == ' ' || s[p] == '\t')) p++;
+    return p - tok_end(ast, i);
+}
+
+/* Whether the node is an `extent struct` declaration, and its parts (the shape
+ * the parser already accepted: spec §4.11). */
+pub bool extent_at(const KAst *ast, const KAstNode *n, Extent *x) {
+    if (n->kind != K_AST_TYPE || n->name_first >= n->name_end) return false;
+    size_t k = n->first + (is_visibility(tok(ast, n->first)) ? 1 : 0);
+    if (!tok_is(ast, k, "extent") || !tok_is(ast, k + 1, "struct")) return false;
+    x->kw = k;
+    x->name = n->name_first;
+    /* the groups, between the name and the body */
+    x->groups = 0;
+    size_t i = x->name + 1;
+    while (tok_is(ast, i, "[")) {
+        size_t c = closer(ast, i, n->end);
+        if (c == NO_TOKEN || x->groups >= MAX_GROUPS) return false;
+        if (!ident(ast, i + 1) || !tok_is(ast, i + 2, ",") || c != i + 4) return false;
+        x->lbr[x->groups] = i;
+        x->rbr[x->groups] = c;
+        x->count[x->groups] = i + 1;
+        x->cap[x->groups] = i + 3;
+        x->groups++;
+        i = c + 1;
+    }
+    if (!x->groups || !tok_is(ast, i, "{")) return false;
+    x->open = i;
+    x->close = closer(ast, i, n->end);
+    if (x->close == NO_TOKEN) return false;
+    /* the fields: each one ends at a `;`, each declarator at a `,` */
+    x->columns = x->fields = 0;
+    for (size_t f = x->open + 1; f < x->close; ) {
+        size_t end = f;
+        int depth = 0;
+        while (end < x->close && !(depth == 0 && tok_is(ast, end, ";"))) {
+            if (opens(ast, end)) depth++;
+            else if (closes(ast, end)) depth--;
+            end++;
+        }
+        bool column = tok_is(ast, f, "array");
+        size_t type_a = column ? f + 1 : f;
+        size_t name = NO_TOKEN, dims = NO_TOKEN;
+        depth = 0;
+        for (size_t p = f; p <= end; p++) {
+            bool stop = p == end || (depth == 0 && tok_is(ast, p, ","));
+            if (!stop) {
+                if (tok_is(ast, p, "[") && depth == 0 && dims == NO_TOKEN) dims = p;
+                if (opens(ast, p)) depth++;
+                else if (closes(ast, p)) depth--;
+                else if (depth == 0 && dims == NO_TOKEN && ident(ast, p)) name = p;
+                continue;
+            }
+            if (name != NO_TOKEN) {
+                if (x->fields < 32) x->field[x->fields++] = name;
+                if (column) {
+                    if (x->columns >= MAX_COLUMNS) return false;
+                    x->arr[x->columns] = f;
+                    x->col[x->columns] = name;
+                    x->type_a[x->columns] = type_a;
+                    x->type_b[x->columns] = name;   /* `f32 *` keeps the `*` out of the type */
+                    x->embedded[x->columns] = dims != NO_TOKEN;
+                    x->dlbr[x->columns] = dims;
+                    x->drbr[x->columns] = dims == NO_TOKEN ? NO_TOKEN : closer(ast, dims, end + 1);
+                    x->columns++;
+                }
+            }
+            name = dims = NO_TOKEN;
+        }
+        f = end + 1;
+    }
+    return x->columns > 0;
+}
+
+pub bool is_extent(const KAst *ast, const KAstNode *n) {
+    Extent x;
+    return extent_at(ast, n, &x);
+}
+
+/* ---- moved from engine/emit/constexpr_block.k (L6): the name of a block constexpr's use, read by put_range ---- */
+pub bool is_ident(KToken t) {
+    char c = t.len > 0 ? t.ptr[0] : '\0';
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+}
+
+/* The function whose body holds token i: [body_first, body_end), and the
+ * closing `}` (body_end) too when `closing`. NULL for any other token. */
+pub const KAstNode *body_of(const KAst *ast, size_t i, bool closing) {
+    for (size_t k = 0; k < ast->nodes.len; k++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+        if (n->kind != K_AST_FUNCTION || n->body_first == (size_t)-1 || n->body_end == (size_t)-1) continue;
+        if (i >= n->body_first && (i < n->body_end || (closing && i == n->body_end))) return n;
+    }
+    return NULL;
+}
+
+/* `constexpr T N = INIT;` from the constexpr token c, in the form the C11 lowering
+ * takes: a type (one or more tokens), an identifier, `=`, an initializer (one or
+ * more tokens), `;`, all before `end`; the line breaks of the source stay (backend §9.2, rule 1). */
+pub bool cb_parts(const KAst *ast, size_t end, size_t c, CbParts *p) {
+    size_t eq = c + 1;
+    while (eq < end && !text_is(tok(ast, eq), "=") && !text_is(tok(ast, eq), ";")) eq++;
+    if (eq >= end || eq < c + 3 || !text_is(tok(ast, eq), "=")) return false;
+    size_t semi = eq + 1;
+    while (semi < end && !text_is(tok(ast, semi), ";")) semi++;
+    if (semi >= end || semi < eq + 2) return false;
+    KToken name = tok(ast, eq - 1);
+    if (!is_ident(name) || name.len > CB_NAME_MAX) return false;
+    p->name = eq - 1;
+    p->eq = eq;
+    p->semi = semi;
+    return true;
+}
+
+/* How many block constexprs of the function holding token c come before it, in
+ * token order: the <k> of keel__N_<k> (backend §2.3, rule 2: a counter per
+ * function, restarted at each one). */
+priv size_t cb_ordinal(const KAst *ast, size_t c) {
+    size_t k = 0;
+    for (size_t f = 0; f < ast->nodes.len; f++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, f);
+        if (n->kind != K_AST_FUNCTION || n->body_first == (size_t)-1) continue;
+        if (c < n->body_first || c >= n->body_end) continue;
+        for (size_t i = n->body_first; i < c; i++)
+            if (text_is(tok(ast, i), "constexpr")) k++;
+        break;
+    }
+    return k;
+}
+
+/* keel__N_<k> for the constexpr at token c, written to out (cap bytes, length in
+ * *len); false when c is not a constexpr of the lowered form or it does not fit. */
+pub bool cb_name(const KAst *ast, size_t end, size_t c, char *out, size_t cap, size_t *len) {
+    CbParts p;
+    if (!cb_parts(ast, end, c, &p)) return false;
+    KToken n = tok(ast, p.name);
+    char digits[24];
+    size_t dn = 0, k = cb_ordinal(ast, c);
+    do { digits[dn++] = (char)('0' + k % 10); k /= 10; } while (k);
+    size_t total = 6 + n.len + 1 + dn;
+    if (total > cap) return false;
+    size_t m = 0;
+    memcpy(out, "keel__", 6); m = 6;
+    memcpy(out + m, n.ptr, n.len); m += n.len;
+    out[m++] = '_';
+    while (dn) out[m++] = digits[--dn];
+    *len = m;
+    return true;
+}
+
+/* Whether token u of fn's body is a use of a block constexpr, and which one (its
+ * constexpr token in *decl): the nearest constexpr of that name whose block still
+ * holds u (backend §9.2, rules 4 and 5). A name after `.` or `->` is a member,
+ * and a token of its own statement is not a use. */
+pub bool cb_use(const KAst *ast, const KAstNode *fn, size_t u, size_t *decl) {
+    if (u > 0 && (text_is(tok(ast, u - 1), ".") || text_is(tok(ast, u - 1), "->")))
+        return false;
+    KToken t = tok(ast, u);
+    size_t depth = 0;
+    for (size_t j = u; j > fn->body_first; ) {
+        j--;
+        if (text_is(tok(ast, j), "}")) depth++;
+        else if (text_is(tok(ast, j), "{")) { if (depth > 0) depth--; }
+        else if (depth == 0 && text_is(tok(ast, j), "constexpr")) {
+            CbParts p;
+            if (!cb_parts(ast, fn->body_end, j, &p)) continue;
+            KToken nm = tok(ast, p.name);
+            if (nm.len != t.len || memcmp(nm.ptr, t.ptr, t.len) != 0) continue;
+            if (u <= p.semi) return false;      /* the name itself, or its own initializer */
+            *decl = j;
+            return true;
+        }
+    }
+    return false;
+}
+
+pub bool constblock_rename(const Emit *e, size_t at, char *out, size_t cap, size_t *len) {
+    if (e->opt.c23) return false;
+    const KAstNode *fn = body_of(e->ast, at, false);
+    size_t decl;
+    if (!fn || !is_ident(tok(e->ast, at)) || !cb_use(e->ast, fn, at, &decl)) return false;
+    return cb_name(e->ast, fn->body_end, decl, out, cap, len);
 }

@@ -1,6 +1,6 @@
 /* engine/emit/emit_types.h — internal to engine/emit/: the state of one
  * k_emit_file call, the edits of a line, the helpers that emit.c and the
- * construction files (arrays.k, foreach.c, constexpr_block.c, indexing.k) share.
+ * construction files (arrays.k, foreach.c, constexpr_block.k, indexing.k) share.
  * Nothing outside engine/emit/ includes it (emit.h is the API). */
 #ifndef CGEN_ENGINE_EMIT_EMIT_TYPES_H
 #define CGEN_ENGINE_EMIT_EMIT_TYPES_H
@@ -72,7 +72,7 @@ typedef struct {
     const char *refuse_what;   /* what is not covered there, or NULL for "this construction" */
     char buf[LINE_CAP];        /* the line being built */
     size_t n;                  /* bytes in buf */
-    size_t block_ordinal;      /* unused: the ordinal is computed from the tokens (constexpr_block.c) */
+    size_t block_ordinal;      /* unused: the ordinal is computed from the tokens (constexpr_block.k) */
     char scratch[SCRATCH_CAP]; /* text that edits point to; reset when the edits are copied (a one-line parallel
                                 * block takes a header of up to 1000 bytes, and its body and `}` after it) */
     size_t scratch_n;
@@ -128,7 +128,7 @@ void emit_shared_note_cap(Emit *e, const char *text);   /* e may be NULL: no ref
  * NULL and e->ok = false when the line needs more than the scratch holds */
 /* The source text of tokens [tok_a, tok_b), with the gaps between them, and
  * every name renamed as in the generated C: a block constexpr by its macro
- * name (k_em_constblock_rename), a module declaration by its mangled name.
+ * name (emit_shared_constblock_rename), a module declaration by its mangled name.
  * The comments of the gaps are left out (emit_shared_put_source). */
 /* the source bytes [a, b) with their comments left out (backend §6, rule 3) */
 /* the text written since n0 made the body of a `#define`: ` \` before each line break */
@@ -171,37 +171,17 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
 /* emit.decls (decls.k): whether emit_supported_supported's own switch, one function per K_AST_* kind,
  * named like the handles_* of an island (below) */
 
-/* use_paths.c: the header a symbol another module owns lives in (backend §4.3.2,
+/* use_paths.k: the header a symbol another module owns lives in (backend §4.3.2,
  * rules 2, 3 and 4), and the small library around it; shared with uses.c */
 #define MAX_INCLUDES 32
 typedef struct { char path[MAX_INCLUDES][NAME_CAP]; size_t len[MAX_INCLUDES]; size_t n; } Includes;
-bool k_em_plain_arg(const Emit *e, const char *sym, size_t len);
-size_t k_em_arg_header(const Emit *e, const char *sym, size_t len, const char *ext, char *path, size_t cap);
-bool k_em_own_instance(const Emit *e, const char *sym, size_t len);
-bool k_em_sym_is_tags_named(const KAst *ast, const char *sym, size_t len, const char *written, size_t wlen);
-size_t k_em_header_of_module(const KAst *ast, const KModule *owner, const char *sym, size_t len,
-                             const char *ext, char *path, size_t cap);
-size_t k_em_header_of(const KAst *ast, const char *sym, size_t len, const char *ext, char *path, size_t cap);
-size_t k_em_header_of_instance(const KAst *ast, const char *sym, size_t len, const char *ext, char *path, size_t cap);
-void k_em_raw_include(Emit *e, const char *path, size_t len);
-bool k_em_add_include(Includes *s, const char *path, size_t len);
-size_t k_em_own_type_path(const Emit *e, char *path, size_t cap);
-size_t k_em_import_rank(const KAst *ast, const char *sym, size_t len);
 /* uses.c: a type or constant of the generic the instance declares (backend §4.3,
- * rule 1), shared with use_paths.c's k_em_own_instance */
+ * rule 1), shared with use_paths.k's emit_use_paths_own_instance */
 bool k_em_own_declaration(const Emit *e, const char *sym, size_t len);
 
-/* defer_scope.c: the scope and jump target of a token inside a function's
+/* defer_scope.k: the scope and jump target of a token inside a function's
  * body (backend §5.5, §4.6 rule 9); shared with defer.c */
-bool k_em_word_like(const KAst *ast, size_t i);
-bool k_em_same_text(KToken a, KToken b);
-size_t k_em_close_square(const KAst *ast, size_t open);
-const KAstNode *k_em_fn_of(const KAst *ast, size_t tok);
-size_t k_em_block_open(const KAst *ast, size_t from, size_t lo);
-size_t k_em_block_close(const KAst *ast, size_t open);
-size_t k_em_exit_target(const KAst *ast, const KAstNode *fn, size_t p, bool want_switch);
-bool k_em_at_fn_scope(const KAst *ast, const KAstNode *fn, size_t j);
-size_t k_em_goto_target(const KAst *ast, const KAstNode *fn, size_t g);
+const KAstNode *emit_defer_scope_fn_of(const KAst *ast, size_t tok);
 /* A source jump's owner. BLOCK names the opening brace of the exited scope;
  * MATCH names the match opening brace; WORKER names the parallel worker's
  * opening brace and carries its ordinal; LOCAL is an unbraced construct inside
@@ -212,13 +192,10 @@ typedef struct {
     size_t target, ordinal;       /* opening brace and label ordinal for WORKER */
     size_t worker_name, worker_threshold;  /* parallel's control token and win target */
 } KEmJump;
-KEmJump k_em_jump_target(const KAst *ast, const KAstNode *fn, size_t token);
 typedef enum { K_EM_EXIT_NONE, K_EM_EXIT_RETURN, K_EM_EXIT_BREAK,
                K_EM_EXIT_CONTINUE, K_EM_EXIT_GOTO } KEmExitKind;
 typedef struct { KEmExitKind kind; KEmJump jump; } KEmExit;
 /* The C exit after other constructions have added their lowering edits. */
-KEmExit k_em_lowered_exit(const KAst *ast, const KAstNode *fn,
-                          const Edit *ed, size_t count, size_t token);
 /* match.c: 0 no enclosing match, 1 the arm owns this break, 2 a nested
  * construct owns it, -1 an unsupported depth; open receives the match brace. */
 int k_em_match_break_owner(const KAst *ast, const KAstNode *fn, size_t token, size_t *open);
@@ -254,16 +231,10 @@ typedef struct {
 /* dimension k of the array, as a decimal (a literal, or a constexpr of one): *v is set */
 /* the name at token t as a constexpr of a decimal literal, seen from token `at` (indexing.k): *v is set */
 
-/* roles.c: the roles, the erased `type T`, the arity suffix of a function's signature.
- * k_em_arity_suffix writes the digits (or nothing) into out[8] and returns their count. */
-void k_em_edits_roles(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-size_t k_em_arity_suffix(const KAst *ast, const KAstNode *fn, char *out);
+/* roles.k: the roles, the erased `type T`, the arity suffix of a function's signature.
+ * emit_roles_arity_suffix writes the digits (or nothing) into out[8] and returns their count. */
 /* whether the tree declares the function `name` in more than one arity (backend §2.1.1, rule 1) */
-bool k_em_name_overloaded(const KAst *ast, const char *name, size_t len);
 /* the parameters written in keel: `type T` is one (backend §2.1.1, rule 5) */
-size_t k_em_param_count(const KAst *ast, const KAstNode *fn);
-bool k_em_nodiscard(const KAst *ast, const KAstNode *fn);
-void k_em_edits_range_check(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
 
 /* elses.k: the `else` of a result (spec §4.10, backend §5.12) */
 /* the W(&x, of a default whose value is on a later line: after uses.c, see elses.k */
@@ -291,37 +262,22 @@ bool k_em_handles_defer(Emit *e, const KIsland *is);
 /* core.k: the verbs of the core, which are not calls to a module
  * (`keel.length` over an `array`, backend §5.3 rule 7). */
 
-/* extent.c: `extent` (backend §5.15). The declaration's edits; whether a node is
+/* extents.k: `extent` (backend §5.15). The declaration's edits; whether a node is
  * one; and the column accessors, written into the .h (pub) or the .c (priv):
  * the prototypes in declaration order, the bodies in the section of the
  * `pub inline` ones. */
-void k_em_edits_extent(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_is_extent(const KAst *ast, const KAstNode *n);
-bool k_em_extent_column_uses(const KAst *ast, const KAstNode *n, KToken type);
-void k_em_extent_protos(Emit *e, const KAstNode *n);
-void k_em_extent_bodies(Emit *e, const KAstNode *n);
 /* the use point: `P.col[…]` -> `*f(&P, …)`, `P->col[…]` -> `*f(P, …)` (rule 5) */
-void k_em_edits_column(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_column(const KAst *ast, const KIsland *is);
-bool k_em_column_set(const KAst *ast, const KIsland *is, char *out, size_t cap, size_t *len, size_t *close_tok);
 
-/* routine.c: the explicit zero of a modifier's field in a brace initializer
+/* routine.k: the explicit zero of a modifier's field in a brace initializer
  * (backend §5.10, rule 2). It adds text to a line and refuses nothing, so there
  * is no handles_X: the island it reads is a type island, already accepted. */
-void k_em_edits_routine(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
 
-/* constexpr_block.c: a block-scope constexpr. Its edits, and the whole lines
+/* constexpr_block.k: a block-scope constexpr. Its edits, and the whole lines
  * written before / after the source line `ln` (bytes [a, b)). */
-void k_em_edits_constblock(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_constblock(const KAst *ast, const KIsland *is);
-void k_em_pre_lines_constblock(Emit *e, size_t ln, size_t a, size_t b);
-void k_em_post_lines_constblock(Emit *e, size_t ln, size_t a, size_t b);
 /* The name a use of a block constexpr takes in C11 (`keel__N_0`), written to
  * out[0..cap) with its length in *len; false when token `tok` is not a use of
  * a block constexpr (or the profile is C23, which takes it verbatim). */
-bool k_em_constblock_rename(const Emit *e, size_t tok, char *out, size_t cap, size_t *len);
 /* false when `fn` has a block constexpr this profile cannot emit yet */
-bool k_em_supported_constblock(const Emit *e, const KAstNode *fn);
 
 /* instance.c: a module that places instances with `instance` (linguagem §4.9).
  * places_instances: it has an `instance`; supported_placement: it has nothing
@@ -376,4 +332,26 @@ bool k_em_type_island_at(const KAst *ast, size_t at, const char **sym, size_t *s
 bool k_em_array_dim0(const KAst *ast, size_t tok, const char **p, size_t *len, bool *binder);
 bool k_em_type_symbol(const KAst *ast, const char *spelled, size_t len, const char **sym, size_t *sym_len);
 
+/* engine/emit/extents.k (L6): the limits and the shape of an extent declaration, read by shared (is_extent) and extents */
+#define MAX_GROUPS 4
+#define MAX_COLUMNS 8
+/* one extent declaration, read from the tokens of its node */
+typedef struct {
+    size_t kw;                      /* the word `extent` */
+    size_t name;                    /* the tag's name */
+    size_t open, close;             /* the body's `{` and `}` */
+    size_t groups;
+    size_t count[MAX_GROUPS], cap[MAX_GROUPS];     /* the group's count and capacity names */
+    size_t lbr[MAX_GROUPS], rbr[MAX_GROUPS];       /* its brackets */
+    size_t columns;
+    size_t arr[MAX_COLUMNS];        /* the column's `array` */
+    size_t col[MAX_COLUMNS];        /* its name */
+    size_t type_a[MAX_COLUMNS], type_b[MAX_COLUMNS];   /* the element type's tokens */
+    size_t dlbr[MAX_COLUMNS], drbr[MAX_COLUMNS];       /* an embedded column's dimensions */
+    bool embedded[MAX_COLUMNS];
+    size_t fields;
+    size_t field[32];               /* every field's name, for a capacity held in one */
+} Extent;
+/* the tokens of `constexpr T N = INIT;` (token indices) */
+typedef struct { size_t name, eq, semi; } CbParts;
 #endif /* CGEN_ENGINE_EMIT_EMIT_TYPES_H */

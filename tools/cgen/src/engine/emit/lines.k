@@ -4,6 +4,7 @@
 module emit.lines;
 import_c <string.h>;
 import emit.shared;
+import emit.constexpr_block;
 import emit.writer;
 import_c "engine/emit/emit_types.h";
 
@@ -220,7 +221,7 @@ priv void write_line(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
     drop_nested(ed, &cnt);
     if (!e->ok) return;
     const char *s = e->ast->source.ptr;
-    k_em_pre_lines_constblock(e, ln, a, b);
+    emit.constexpr_block.pre_lines_constblock(e, ln, a, b);
     if (cnt == 0 && b > a && s[b - 1] == '\n') {
         if (!emit.writer.at(&e->w, ln, (keel_slice_char){ b - a, (char *)s + a })) e->ok = false;
     } else {
@@ -229,7 +230,7 @@ priv void write_line(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
         if (e->n == 0 || e->buf[e->n - 1] != '\n') emit.shared.put_bytes(e, "\n", 1);
         if (e->ok && !emit.writer.at(&e->w, ln, (keel_slice_char){ e->n, e->buf })) e->ok = false;
     }
-    k_em_post_lines_constblock(e, ln, a, b);
+    emit.constexpr_block.post_lines_constblock(e, ln, a, b);
 }
 
 pub void emit_line(Emit *e, size_t ln, size_t a, size_t b) {

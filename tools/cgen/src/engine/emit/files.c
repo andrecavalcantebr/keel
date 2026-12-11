@@ -7,7 +7,7 @@
 
 #define EM_DASH "\xE2\x80\x94"  /* U+2014: the dash of every header comment */
 
-#define skip emit_generic_skip
+#define skip emit_decls_skip
 
 /* .type.h: the typedefs, the opaque C, the import_c lines and the body of
  * `extern_c [type_h]`, each with its own .k line (cgen design §8.3). A line
@@ -84,7 +84,7 @@ static void raw(Emit *e, const char *s);
  * `static inline` too, under its own name, never exported (backend §4.3.2,
  * rule 6: privacy is by name, not by linkage). In a generic module this
  * reaches a `priv inline` that names neither `T` nor the modifier: it does
- * not belong to any one instance (emit_generic_skip keeps it out of those), so it is
+ * not belong to any one instance (emit_decls_skip keeps it out of those), so it is
  * the bare module's own .h that writes it once — the same file a `pub` one
  * of these already shares, never replicated, so two instances in the same
  * translation unit cannot redefine it. */
@@ -113,7 +113,7 @@ static void h_body(Emit *e) {
             if (!prev || prev->first != n->first) emit_decls_emit_extern(e, i, NULL);
             else if (emit_shared_aggregate_declarators(e->ast, prev) != SIZE_MAX) emit_decls_emit_extern(e, i, prev);
         }
-        else if (n->kind == K_AST_TYPE && k_em_is_extent(e->ast, n)) k_em_extent_protos(e, n);
+        else if (n->kind == K_AST_TYPE && emit_shared_is_extent(e->ast, n)) emit_extents_extent_protos(e, n);
         else if (n->kind == K_AST_EXTERN_C && !emit_decls_extern_c_type_h(e->ast, n) && !emit_decls_extern_c_priv(e->ast, n)) {
             /* a plain extern_c: its text, in its place among the prototypes (backend §4.3.2, rule 9) */
             if (emit_decls_extern_c_inline(e->ast, n)) { emit_decls_extern_c_text(e, n); continue; }
@@ -126,7 +126,7 @@ static void h_body(Emit *e) {
     bool blank = false;
     for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        bool extent = n->kind == K_AST_TYPE && k_em_is_extent(e->ast, n);
+        bool extent = n->kind == K_AST_TYPE && emit_shared_is_extent(e->ast, n);
         if (skip(e, n) || !(header_body(e, n) || extent)) continue;
         if (!blank) {
             raw(e, "\n");
@@ -134,7 +134,7 @@ static void h_body(Emit *e) {
             if (k_em_h_body_includes(e)) raw(e, "\n");
             blank = true;
         }
-        if (extent) { k_em_extent_bodies(e, n); continue; }
+        if (extent) { emit_extents_extent_bodies(e, n); continue; }
         emit_lines_emit_range(e, emit_shared_line_start(e, emit_shared_first_off(e, n)), emit_shared_line_end(e, emit_shared_last_end(e, n)), K_EMIT_H);
     }
 }
@@ -155,7 +155,7 @@ static bool h_has_content(const Emit *e) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
         if (skip(e, n)) continue;
         if (header_function(e, n) || (n->kind == K_AST_VARIABLE && n->is_public)) return true;
-        if (n->kind == K_AST_TYPE && k_em_is_extent(e->ast, n)) return true;
+        if (n->kind == K_AST_TYPE && emit_shared_is_extent(e->ast, n)) return true;
         if (n->kind == K_AST_EXTERN_C && !emit_decls_extern_c_type_h(e->ast, n) && !emit_decls_extern_c_priv(e->ast, n)) return true;
     }
     return false;

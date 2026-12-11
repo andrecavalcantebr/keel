@@ -74,9 +74,9 @@ typedef struct {
  * target block is `target` (the function's `{` for a `return`, the loop's `{`
  * for a jump): its block is target or inside it, and encloses p (j < p). */
 static bool pending_at(const KAst *ast, const KAstNode *fn, size_t j, size_t p, size_t target) {
-    size_t o = k_em_block_open(ast, j, fn->body_first - 1);
+    size_t o = emit_defer_scope_block_open(ast, j, fn->body_first - 1);
     if (o == NO_TOKEN || o < target) return false;
-    size_t c = k_em_block_close(ast, o);
+    size_t c = emit_defer_scope_block_close(ast, o);
     return c == NO_TOKEN || c > p;
 }
 
@@ -93,7 +93,7 @@ static size_t pending_count(const KAst *ast, const KAstNode *fn, size_t p, size_
 static size_t inner_pending(const KAst *ast, const KAstNode *fn, size_t p) {
     size_t lo = fn->body_first - 1, n = 0;
     for (size_t j = fn->body_first; j < p; j++)
-        if (word(ast, j, "defer") && !k_em_at_fn_scope(ast, fn, j) && pending_at(ast, fn, j, p, lo)) n++;
+        if (word(ast, j, "defer") && !emit_defer_scope_at_fn_scope(ast, fn, j) && pending_at(ast, fn, j, p, lo)) n++;
     return n;
 }
 
@@ -103,7 +103,7 @@ static size_t inner_pending(const KAst *ast, const KAstNode *fn, size_t p) {
 static size_t ladder_label(const KAst *ast, const KAstNode *fn, size_t p) {
     size_t found = NO_TOKEN;
     for (size_t j = fn->body_first; j < p; j++)
-        if (word(ast, j, "defer") && k_em_at_fn_scope(ast, fn, j)) found = j;
+        if (word(ast, j, "defer") && emit_defer_scope_at_fn_scope(ast, fn, j)) found = j;
     return found;
 }
 
@@ -144,7 +144,7 @@ static bool analyze(Emit *e, const KAst *ast, size_t kw, Defer *d) {
     d->ncap = 0;
     size_t body = kw + 1;
     if (word(ast, kw + 1, "[")) {
-        size_t close = k_em_close_square(ast, kw + 1);
+        size_t close = emit_defer_scope_close_square(ast, kw + 1);
         if (close == NO_TOKEN) return false;
         if (word(ast, kw + 2, "later")) {
             if (close != kw + 3) return false;
@@ -158,7 +158,7 @@ static bool analyze(Emit *e, const KAst *ast, size_t kw, Defer *d) {
                     depth--;
                 } else if (j == close || (depth == 0 && word(ast, j, ","))) {
                     /* an entry is a type (one or more tokens) and a name, the last token */
-                    if (j < st + 2 || !k_em_word_like(ast, j - 1)) return false;
+                    if (j < st + 2 || !emit_defer_scope_word_like(ast, j - 1)) return false;
                     if (d->ncap == MAX_CAP) { emit_shared_note_cap(e, "!a `defer [now ...]` with more than 8 entries: the emitter holds 8 (MAX_CAP in engine/emit/defer.c); capture fewer names, or one struct"); return false; }
                     d->cap[d->ncap++] = (Cap){ st, j - 1, j - 1 };
                     st = j + 1;
@@ -264,7 +264,7 @@ static bool is_void(const KAst *ast, const KAstNode *fn) {
  * natural end is then not an exit); r is the last `return` of the body */
 static bool ends_in_return(const KAst *ast, const KAstNode *fn, size_t r) {
     size_t lo = fn->body_first - 1;
-    if (r == NO_TOKEN || k_em_block_open(ast, r, lo) != lo) return false;
+    if (r == NO_TOKEN || emit_defer_scope_block_open(ast, r, lo) != lo) return false;
     if (!(word(ast, r - 1, ";") || word(ast, r - 1, "}") || word(ast, r - 1, "{"))) return false;
     size_t semi = stmt_semi(ast, fn, r);
     return semi != NO_TOKEN && semi + 1 == fn->body_end;
@@ -282,7 +282,7 @@ static Plan plan_of(const KAst *ast, const KAstNode *fn) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->kind != K_ISLAND_DEFER || is->anchor < fn->body_first || is->anchor >= fn->body_end) continue;
         any = true;
-        if (!k_em_at_fn_scope(ast, fn, is->anchor)) continue;   /* an inner block is always inline (rule 6) */
+        if (!emit_defer_scope_at_fn_scope(ast, fn, is->anchor)) continue;   /* an inner block is always inline (rule 6) */
         own = true;
         if (is->anchor < first_reg) first_reg = is->anchor;
     }
@@ -293,7 +293,7 @@ static Plan plan_of(const KAst *ast, const KAstNode *fn) {
     for (size_t i = fn->body_first; i < fn->body_end; i++) {
         if (!word(ast, i, "break") && !word(ast, i, "continue") && !word(ast, i, "goto")) continue;
         if (in_body(ast, fn, i)) continue;
-        if (k_em_jump_target(ast, fn, i).kind == K_EM_JUMP_INVALID) { p.ok = false; return p; }
+        if (emit_defer_scope_jump_target(ast, fn, i).kind == K_EM_JUMP_INVALID) { p.ok = false; return p; }
     }
     /* The mode is the function's own scope: its exits are the `return`s and the
      * natural end, and a jump never leaves it (backend §5.5.2, rules 1 and 6). */
@@ -384,7 +384,7 @@ static void put_body_bytes(Emit *e, const Defer *d, size_t n, size_t p, size_t q
         bool captured = false;
         if (d->now && !member)
             for (size_t c = 0; c < d->ncap && !captured; c++)
-                captured = k_em_same_text(emit_shared_tok(ast, i), emit_shared_tok(ast, d->cap[c].name));
+                captured = emit_defer_scope_same_text(emit_shared_tok(ast, i), emit_shared_tok(ast, d->cap[c].name));
         if (captured) {
             emit_shared_put_bytes(e, "keel__c", 7);
             put_uint(e, n);
@@ -618,7 +618,7 @@ static void inline_exit(Emit *e, const KAstNode *fn, size_t r, size_t target, si
     }
     for (size_t j = r; j-- > fn->body_first; ) {       /* the pending defers, last first */
         if (!word(ast, j, "defer") || !pending_at(ast, fn, j, r, target)) continue;
-        if (to_ladder && k_em_at_fn_scope(ast, fn, j)) continue;   /* the ladder carries that one */
+        if (to_ladder && emit_defer_scope_at_fn_scope(ast, fn, j)) continue;   /* the ladder carries that one */
         Defer d;
         if (!analyze(e, ast, j, &d)) { e->ok = false; return; }
         put_cleanup(e, fn, j, &d);
@@ -657,7 +657,7 @@ static void close_ladder(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t
     size_t first = NO_TOKEN;
     e->n = 0;
     for (size_t j = c; j-- > fn->body_first; ) {
-        if (!word(ast, j, "defer") || !k_em_at_fn_scope(ast, fn, j)) continue;   /* rule 6 */
+        if (!word(ast, j, "defer") || !emit_defer_scope_at_fn_scope(ast, fn, j)) continue;   /* rule 6 */
         Defer d;
         if (!analyze(e, ast, j, &d)) { e->ok = false; return; }
         open_record(e, j);
@@ -691,7 +691,7 @@ static void close_ladder(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t
  * `}` after the blanks it started with. */
 static void close_block(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
-    size_t open = k_em_block_open(ast, c, fn->body_first - 1);
+    size_t open = emit_defer_scope_block_open(ast, c, fn->body_first - 1);
     if (open == NO_TOKEN) { e->ok = false; return; }
     e->n = 0;
     bool any = false;
@@ -699,7 +699,7 @@ static void close_block(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t 
         if (!word(ast, j, "defer")) continue;
         Defer d;
         if (!analyze(e, ast, j, &d)) { e->ok = false; return; }
-        if (k_em_block_open(ast, j, fn->body_first - 1) != open) continue;
+        if (emit_defer_scope_block_open(ast, j, fn->body_first - 1) != open) continue;
         put_cleanup(e, fn, j, &d);
         any = true;
     }
@@ -744,7 +744,7 @@ void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
     for (size_t r = fn->body_first; p.any && r < fn->body_end && e->ok; r++) {
         size_t at = emit_shared_tok_off(ast, r);
         if (at < a || at >= b) continue;
-        KEmExit exit = k_em_lowered_exit(ast, fn, ed, *cnt, r);
+        KEmExit exit = emit_defer_scope_lowered_exit(ast, fn, ed, *cnt, r);
         if (exit.kind == K_EM_EXIT_NONE) continue;
         if (in_body(ast, fn, r)) continue;
         bool ret = exit.kind == K_EM_EXIT_RETURN;
@@ -777,13 +777,13 @@ void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
 bool k_em_handles_defer(Emit *e, const KIsland *is) {
     const KAst *ast = e->ast;
     if (is->kind != K_ISLAND_DEFER) return false;
-    const KAstNode *fn = k_em_fn_of(ast, is->anchor);
+    const KAstNode *fn = emit_defer_scope_fn_of(ast, is->anchor);
     if (!fn) return false;
     Defer d;
     if (!analyze(e, ast, is->anchor, &d)) return false;
-    size_t open = k_em_block_open(ast, is->anchor, fn->body_first - 1);
+    size_t open = emit_defer_scope_block_open(ast, is->anchor, fn->body_first - 1);
     if (open == NO_TOKEN) return false;
-    size_t close = k_em_block_close(ast, open);
+    size_t close = emit_defer_scope_block_close(ast, open);
     if (close == NO_TOKEN || close > fn->body_end) return false;
     /* the cleanup goes before the `}`, on its line: the `}` must start the line */
     if (!first_on_line(ast, close)) return false;

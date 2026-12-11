@@ -2,6 +2,7 @@
  * island and every node of a module (emit_internal.h; backend §4.1, §5). A module it
  * does not cover is K_EMIT_UNSUPPORTED, never a mistranslation. No I/O, no allocation. */
 module emit.supported;
+import emit.extents;
 import_c <string.h>;
 import_c "engine/names.h";
 import_c "engine/symtab.h";
@@ -10,6 +11,7 @@ import emit.core;
 import emit.decls;
 import emit.elses;
 import emit.generic;
+import emit.constexpr_block;
 import emit.indexing;
 import emit.shared;
 import emit.subscript;
@@ -43,11 +45,11 @@ priv bool islands_supported(Emit *e) {
             /* a construction a file of its own lowers answers for its kind; the
              * rename check below does not apply to it */
             if (emit.arrays.handles_array(ast, is) || k_em_handles_foreach(ast, is) ||
-                emit.indexing.handles_index(ast, is) || k_em_handles_constblock(ast, is) ||
+                emit.indexing.handles_index(ast, is) || emit.constexpr_block.handles_constblock(ast, is) ||
                 k_em_handles_defer(e, is) || k_em_handles_implicit_init(ast, is) || k_em_handles_ref(ast, is) ||
                 emit.elses.handles_else(ast, is) || emit.subscript.handles_subscript(ast, is) || k_em_handles_match(ast, is) ||
                 k_em_handles_parallel(e, is) || k_em_handles_worker_exit(ast, is) ||
-                is->kind == K_ISLAND_EXTENT || k_em_handles_column(ast, is)) continue;
+                is->kind == K_ISLAND_EXTENT || emit.extents.handles_column(ast, is)) continue;
             return refuse_island(e, is);
         }
         /* a name another module declares: renamed by its island (uses.c) */

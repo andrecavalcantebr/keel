@@ -337,7 +337,7 @@ priv int constexpr_at(const KAst *ast, size_t j, size_t lim, size_t t, long *v) 
 
 /* The value of the name at token t, as a constexpr of a decimal literal, seen
  * from token `at` (the array's declaration): the nearest block constexpr in the
- * body before it, read as constexpr_block.c reads uses (a sibling block is
+ * body before it, read as constexpr_block.k reads uses (a sibling block is
  * skipped), and otherwise the module's constexpr of that name. */
 priv bool constexpr_of(const KAst *ast, const KAstNode *fn, size_t at, size_t t, long *v) {
     if (at >= fn->body_first) {

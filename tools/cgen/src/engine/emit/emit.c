@@ -23,10 +23,10 @@ typedef void (*Analyzer)(Emit *, const KAstNode *, size_t, size_t, Edit *, size_
 /* Lower the other constructions first. Defer consumes the C exits attached to
  * their edits, so it must run after the edits for match and parallel exist. */
 static const Analyzer fn_analyzers[] = {
-    k_em_edits_roles, k_em_edits_range_check, emit_arrays_edits_array, k_em_edits_foreach,
-    k_em_edits_constblock, emit_indexing_edits_index, emit_elses_edits_else, k_em_edits_match,
+    emit_roles_edits_roles, emit_roles_edits_range_check, emit_arrays_edits_array, k_em_edits_foreach,
+    emit_constexpr_block_edits_constblock, emit_indexing_edits_index, emit_elses_edits_else, k_em_edits_match,
     k_em_edits_parallel, k_em_edits_worker_exit, emit_subscript_edits_subscript, emit_rangelit_edits_rangelit,
-    k_em_edits_routine, k_em_edits_column, emit_core_edits_core, k_em_edits_defer,
+    emit_routine_edits_routine, emit_extents_edits_column, emit_core_edits_core, k_em_edits_defer,
 };
 enum { N_ANALYZERS = sizeof fn_analyzers / sizeof fn_analyzers[0] };
 
@@ -84,7 +84,7 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
     if (n->kind == K_AST_VARIABLE) {
         size_t before = *cnt;
         emit_arrays_edits_array(e, n, a, b, ed, cnt);
-        k_em_edits_routine(e, n, a, b, ed, cnt);
+        emit_routine_edits_routine(e, n, a, b, ed, cnt);
         emit_shared_sort_edits(ed, before, *cnt);
     }
     /* the uses of another module's names, by their islands (uses.c) */
@@ -95,8 +95,8 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
         emit_elses_edits_else_tail(e, n, a, b, ed, cnt);
         emit_shared_sort_edits(ed, before, *cnt);
     }
-    /* the `array` fields of a struct (arrays.k); an extent's columns are its own (extent.c) */
-    if (n->kind == K_AST_TYPE && !k_em_is_extent(ast, n)) {
+    /* the `array` fields of a struct (arrays.k); an extent's columns are its own (extents.k) */
+    if (n->kind == K_AST_TYPE && !emit_shared_is_extent(ast, n)) {
         emit_arrays_edits_struct_arrays(e, n, a, b, ed, cnt);
         emit_shared_sort_edits(ed, entry, *cnt);
     }

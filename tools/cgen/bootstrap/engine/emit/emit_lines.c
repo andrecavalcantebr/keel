@@ -1,8 +1,10 @@
 /* emit/emit_lines.c — generated from emit/lines.k by cgen, C11 profile. */
 #include "emit/emit_lines.h"
+#include "emit/emit_constexpr_block.h"
 #include "emit/emit_shared.h"
 #include "emit/emit_writer.h"
 #line 1 "emit/lines.k"
+
 
 
 
@@ -225,7 +227,7 @@ static void emit_lines_write_line(Emit *e, size_t ln, size_t a, size_t b, KEmitF
     emit_lines_drop_nested(ed, &cnt);
     if (!e->ok) return;
     const char *s = e->ast->source.ptr;
-    k_em_pre_lines_constblock(e, ln, a, b);
+    emit_constexpr_block_pre_lines_constblock(e, ln, a, b);
     if (cnt == 0 && b > a && s[b - 1] == '\n') {
         if (!emit_writer_at(&e->w, ln, (keel_slice_char){ b - a, (char *)s + a })) e->ok = false;
     } else {
@@ -234,7 +236,7 @@ static void emit_lines_write_line(Emit *e, size_t ln, size_t a, size_t b, KEmitF
         if (e->n == 0 || e->buf[e->n - 1] != '\n') emit_shared_put_bytes(e, "\n", 1);
         if (e->ok && !emit_writer_at(&e->w, ln, (keel_slice_char){ e->n, e->buf })) e->ok = false;
     }
-    k_em_post_lines_constblock(e, ln, a, b);
+    emit_constexpr_block_post_lines_constblock(e, ln, a, b);
 }
 
 void emit_lines_emit_line(Emit *e, size_t ln, size_t a, size_t b) {

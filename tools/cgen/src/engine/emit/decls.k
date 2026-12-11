@@ -5,11 +5,14 @@
 module emit.decls;
 import_c <string.h>;
 import emit.lines;
+import emit.constexpr_block;
 import emit.mangle;
 import emit.shared;
 import emit.writer;
 import emit.arrays;
 import emit.generic;
+import emit.roles;
+import emit.extents;
 import_c "engine/emit/emit_types.h";
 
 /* a `pub inline` function: its body goes to the .h as `static inline` (backend §4.3.2, rule 3) */
@@ -47,32 +50,32 @@ pub bool decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
         if (emit.shared.is_visibility(emit.shared.tok(ast, n->first)) && at >= a && at < b) {
             if (value && emit.shared.text_is(emit.shared.tok(ast, n->first), "priv") && has_static(ast, n)) {
                 /* `priv static`: the author's `static` already says it, and a second one is invalid C */
-                size_t skip = emit.shared.tok(ast, n->first).len;
-                while (at + skip < b && (ast->source.ptr[at + skip] == ' ' || ast->source.ptr[at + skip] == '\t'))
-                    skip++;
-                emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = skip, .name_tok = 0, .is_type = false });
+                size_t width = emit.shared.tok(ast, n->first).len;
+                while (at + width < b && (ast->source.ptr[at + width] == ' ' || ast->source.ptr[at + width] == '\t'))
+                    width++;
+                emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = width, .name_tok = 0, .is_type = false });
             } else if (value && emit.shared.text_is(emit.shared.tok(ast, n->first), "priv")) {
                 /* a priv function or variable is internal linkage in the .c */
                 emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_STATIC, .at = at, .skip = emit.shared.tok(ast, n->first).len, .name_tok = 0, .is_type = false });
             } else if (is_pub_inline(ast, n) || (e->inst && e->inst->proto_fn.len && emit.generic.over_protocol(ast, n))) {
                 /* a function over a protocol is inline without the word too (spec §4.14, rule 8) */
                 bool word = is_pub_inline(ast, n);
-                bool nodiscard = e->opt.c23 && k_em_nodiscard(ast, n);
+                bool nodiscard = e->opt.c23 && emit.roles.nodiscard(ast, n);
                 const char *text = nodiscard ? (word ? "[[nodiscard]] static" : "[[nodiscard]] static inline")
                                              : (word ? "static" : "static inline");
                 emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit.shared.tok(ast, n->first).len, .name_tok = 0, .is_type = false, .text = text, .text_len = strlen(text) });
             } else {
                 /* the keyword and the blanks after it */
-                size_t skip = emit.shared.tok(ast, n->first).len;
-                while (at + skip < b && (ast->source.ptr[at + skip] == ' ' || ast->source.ptr[at + skip] == '\t'))
-                    skip++;
-                emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = skip, .name_tok = 0, .is_type = false });
+                size_t width = emit.shared.tok(ast, n->first).len;
+                while (at + width < b && (ast->source.ptr[at + width] == ' ' || ast->source.ptr[at + width] == '\t'))
+                    width++;
+                emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = width, .name_tok = 0, .is_type = false });
             }
         }
     }
-    if (n->kind == K_AST_TYPE && k_em_is_extent(ast, n)) {
+    if (n->kind == K_AST_TYPE && emit.shared.is_extent(ast, n)) {
         size_t before = *cnt;
-        k_em_edits_extent(e, n, a, b, ed, cnt);
+        emit.extents.edits_extent(e, n, a, b, ed, cnt);
         emit.shared.sort_edits(ed, before, *cnt);
     }
     if (n->kind == K_AST_TAGS) {
@@ -137,7 +140,7 @@ pub bool decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
                     keel_slice_char arg;
                     const char *txt = NULL;
                     size_t tl = 0;
-                    bool selection = i > 0 && emit.shared.text_is(emit.shared.tok(ast, i - 1), "type");   /* roles.c drops it */
+                    bool selection = i > 0 && emit.shared.text_is(emit.shared.tok(ast, i - 1), "type");   /* roles.k drops it */
                     if (selection) continue;
                     if (!member && token_is_ident(t) && k_em_binder_arg(e, t, &arg)) {
                         /* a binder: its argument; by value, without the top-level
@@ -148,7 +151,7 @@ pub bool decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
                     } else if (!member && t.len == e->inst->modifier.len && memcmp(t.ptr, e->inst->modifier.ptr, t.len) == 0) {
                         txt = e->inst->symbol.ptr; tl = e->inst->symbol.len;   /* the modifier: the instance */
                     } else if (d && i == n->name_first && e->inst->proto_fn.len) {
-                        /* <module>_<name>; roles.c adds the arity suffix and the concrete type */
+                        /* <module>_<name>; roles.k adds the arity suffix and the concrete type */
                         char *w = emit.shared.scratch(e, NAME_CAP);
                         if (!w) return false;
                         size_t q = emit.mangle.decl(e->module, (keel_slice_char){ t.len, (char *)t.ptr }, false, (keel_slice_char){ NAME_CAP, w });
@@ -402,7 +405,7 @@ pub bool handles_import_c(const KAst *ast, const KAstNode *n) {
  * another node of the same span is refused: its variables come first. */
 pub bool handles_type(const KAst *ast, const KAstNode *n, const KAstNode *prev) {
     size_t k = n->first + (emit.shared.is_visibility(emit.shared.tok(ast, n->first)) ? 1 : 0);
-    if (emit.shared.text_is(emit.shared.tok(ast, k), "extent")) return k_em_is_extent(ast, n);
+    if (emit.shared.text_is(emit.shared.tok(ast, k), "extent")) return emit.shared.is_extent(ast, n);
     if (k >= n->end) return false;
     if (!emit.shared.text_is(emit.shared.tok(ast, k), "typedef") && !emit.shared.text_is(emit.shared.tok(ast, k), "struct") &&
         !emit.shared.text_is(emit.shared.tok(ast, k), "union")) return false;
@@ -489,7 +492,7 @@ pub bool handles_function(const Emit *e, const KAstNode *n) {
     if (n->body_first < 2) return false;
     if (!emit.shared.text_is(emit.shared.tok(ast, n->body_first - 1), "{") || !emit.shared.text_is(emit.shared.tok(ast, n->body_first - 2), ")"))
         return false;
-    return k_em_supported_constblock(e, n);
+    return emit.constexpr_block.supported_constblock(e, n);
 }
 
 /* whether a function of the instance names a declaration of the generic's
@@ -499,7 +502,7 @@ pub bool uses_share(const Emit *e) {
     const KAst *ast = e->ast;
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        if (emit.generic.skip(e, n)) continue;
+        if (skip(e, n)) continue;
         for (size_t j = n->first; j < n->end; j++) {
             KToken t = emit.shared.tok(ast, j);
             if (!token_is_ident(t)) continue;
@@ -507,6 +510,31 @@ pub bool uses_share(const Emit *e) {
             if (d && !emit.generic.generic_out(ast, d) && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR || d->kind == K_AST_TAGS))
                 return true;
         }
+    }
+    return false;
+}
+
+/* whether this file leaves `n` out: a module writes its share (generic_out
+ * false); an instance (e->inst), the functions that belong to it */
+bool skip(const Emit *e, const KAstNode *n) {
+    if (n->is_draft) return true;
+    bool out = emit.generic.generic_out(e->ast, n);
+    /* a function over a protocol is neither: one instance per concrete type (backend §5.19) */
+    if (!e->inst) return out;
+    if (e->inst->proto_fn.len) {   /* the functions of that name over the protocol */
+        if (n->kind != K_AST_FUNCTION || !emit.generic.over_protocol(e->ast, n)) return true;
+        KToken t = emit.shared.tok(e->ast, n->name_first);
+        return t.len != e->inst->proto_fn.len || memcmp(t.ptr, e->inst->proto_fn.ptr, t.len) != 0;
+    }
+    if (out && n->kind == K_AST_TYPE && emit.shared.is_extent(e->ast, n)) return false;
+    if (!(out && n->kind == K_AST_FUNCTION && !emit.generic.over_protocol(e->ast, n))) return true;
+    if (emit.generic.other_modifier(e, n)) return true;
+    /* a verb the instance loses (spec §4.3, rules 11 to 13): the parser's list */
+    KToken name = emit.shared.tok(e->ast, n->name_first);
+    size_t arity = emit.roles.param_count(e->ast, n);
+    for (size_t k = 0; k < e->inst->unavailable_count; k++) {
+        const KUnavailable *u = &e->inst->unavailable[k];
+        if (u->arity == arity && u->verb.len == name.len && memcmp(u->verb.ptr, name.ptr, name.len) == 0) return true;
     }
     return false;
 }

@@ -131,27 +131,3 @@ bool other_modifier(const Emit *e, const KAstNode *n) {
     return false;
 }
 
-/* whether this file leaves `n` out: a module writes its share (generic_out
- * false); an instance (e->inst), the functions that belong to it */
-bool skip(const Emit *e, const KAstNode *n) {
-    if (n->is_draft) return true;
-    bool out = generic_out(e->ast, n);
-    /* a function over a protocol is neither: one instance per concrete type (backend §5.19) */
-    if (!e->inst) return out;
-    if (e->inst->proto_fn.len) {   /* the functions of that name over the protocol */
-        if (n->kind != K_AST_FUNCTION || !over_protocol(e->ast, n)) return true;
-        KToken t = tok(e->ast, n->name_first);
-        return t.len != e->inst->proto_fn.len || memcmp(t.ptr, e->inst->proto_fn.ptr, t.len) != 0;
-    }
-    if (out && n->kind == K_AST_TYPE && k_em_is_extent(e->ast, n)) return false;
-    if (!(out && n->kind == K_AST_FUNCTION && !over_protocol(e->ast, n))) return true;
-    if (other_modifier(e, n)) return true;
-    /* a verb the instance loses (spec §4.3, rules 11 to 13): the parser's list */
-    KToken name = tok(e->ast, n->name_first);
-    size_t arity = k_em_param_count(e->ast, n);
-    for (size_t k = 0; k < e->inst->unavailable_count; k++) {
-        const KUnavailable *u = &e->inst->unavailable[k];
-        if (u->arity == arity && u->verb.len == name.len && memcmp(u->verb.ptr, name.ptr, name.len) == 0) return true;
-    }
-    return false;
-}

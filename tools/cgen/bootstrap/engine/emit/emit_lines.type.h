@@ -6,7 +6,7 @@
 
 #line 5 "emit/lines.k"
 #include <string.h>
-#line 8 "emit/lines.k"
+#line 9 "emit/lines.k"
 #include "engine/emit/emit_types.h"
 
 #endif /* EMIT_EMIT_LINES_TYPE_H */

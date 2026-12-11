@@ -541,6 +541,27 @@ mais densa do motor) viraram **um** módulo, `parser.islands` (`islands.k`, 7 13
   projeto é a camada `emit.put`, a de baixo de `parser.islands`, o que `shared` deve parar de
   carregar; o grafo de módulos é o desenho que o motor nunca teve.
 
+## Fase 1 — o `tool/` (0.6.0, 2026-12-11)
+
+**O que foi portado.** Os 13 `.c` da ferramenta (`paths`, `output`, `report`, `read_source`, `roots`,
+`base_resolve`, `match_option`, `run_cc`, `instance_use`, `stop_lex`, `stop_parse`, `stop_gen`, e
+`tool.c` → `loading`) viraram `.k` sob a segunda raiz `src/tool`; `tool.h` virou `tool_types.h` mais
+fachada. Só `main.c`, `build_info.c` e `memory.c` ficam em C. 1979 linhas de C → 1997 de `.k` (mais
+`import`/`pub`/`priv`). Graça do grafo: sem ciclos, `loading` não importa nenhum `stop_*`.
+
+**Dificuldades.**
+- A primeira tentativa parou: `#define _POSIX_C_SOURCE` num `.k` sai depois do `<stdint.h>` do
+  prelúdio (achado G). Decisão do André: `-D` nos CFLAGS. A segunda tentativa reaproveitou o WIP.
+- `keel-name-shadowed`/`reserved-name` de novo (`module`, `output`, `keel_mod`); renomes locais.
+- `long` é palavra do C: `match_option.named`. `report` colidia com `import report` em
+  `loading`: `loading.diagnostics`.
+- Os testes unitários que compilavam o `.c` direto passaram a compilar o `.c` gerado, o que exige
+  `-I gen`/`gen-k` e `-D_POSIX_C_SOURCE`.
+
+**Lições.** Nenhuma recusa do cgen nesta etapa: os achados dos portes anteriores (C–F) não
+apareceram. Um agente interrompido deixa a árvore parcial; guardar o diff e voltar ao `HEAD`.
+`.d` velhos exigem `make clean` ao remover `.c`.
+
 ## Para discutir com o André (reunido na madrugada de 2026-12-11)
 
 Itens que a sessão sem supervisão não decidiu; nada aqui foi tratado como normativo.
@@ -566,4 +587,4 @@ Itens que a sessão sem supervisão não decidiu; nada aqui foi tratado como nor
 6. **Processo.** `verify.sh` roda `make clean`: só um agente por vez na árvore. O cartão deve dar
    a tabela de nomes em duas colunas (nome C e nome keel). Um agente interrompido deixa a árvore
    parcial: salvar o diff e voltar ao `HEAD` antes de relançar (L11: `/tmp/l11b/partial.patch`).
-7. **L11 (`tool/`).** Em andamento; a primeira tentativa parou no item 1.
+7. **L11 (`tool/`).** Concluída (commit `4e7b5889`); a primeira tentativa parou no item 1.

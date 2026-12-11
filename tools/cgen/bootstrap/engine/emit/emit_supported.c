@@ -138,9 +138,9 @@ bool emit_supported_supported(Emit *e) {
     (void)emit_shared_take_cap(e);
     const KAst *ast = e->ast;
     if (!emit_supported_islands_supported(e)) return false;
-    if (k_em_places_instances(ast)) {
-        if (!k_em_placed_supported(ast)) return false;
-        if (k_em_only_places(ast)) return true;
+    if (emit_instances_places_instances(ast)) {
+        if (!emit_instances_placed_supported(ast)) return false;
+        if (emit_instances_only_places(ast)) return true;
 
 
     }

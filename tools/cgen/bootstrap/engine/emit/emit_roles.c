@@ -157,7 +157,7 @@ void emit_roles_edits_roles(Emit *e, const KAstNode *fn, size_t a, size_t b, Edi
 
     char suf[8];
     keel_slice_char rank;
-    size_t sl = e->inst && k_em_rank_suffix(e, fn, &rank) ? 0 : emit_roles_arity_suffix(ast, fn, suf);
+    size_t sl = e->inst && emit_instances_rank_suffix(e, fn, &rank) ? 0 : emit_roles_arity_suffix(ast, fn, suf);
     size_t after = emit_shared_tok_end(ast, fn->name_first);
     if (sl && after >= a && after <= b) {
         char *txt = emit_shared_scratch(e, sl);
@@ -173,7 +173,7 @@ void emit_roles_edits_roles(Emit *e, const KAstNode *fn, size_t a, size_t b, Edi
         KToken x = emit_shared_tok(ast, i + 1);
         size_t at = emit_shared_tok_off(ast, i);
         keel_slice_char sel;
-        if (e->inst && k_em_binder_arg(e, x, &sel)) {
+        if (e->inst && emit_instances_binder_arg(e, x, &sel)) {
 
 
             size_t to = emit_shared_tok_end(ast, i + 1);

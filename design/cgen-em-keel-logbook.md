@@ -492,3 +492,28 @@ Oitavo cartão (`L8-emissor-foreach-uses.md`): `traversals` (era `foreach.c`, 96
   em que os cartões foram escritos (de baixo para cima) valeu. (b) Os nomes de campo ou de local que
   colidem com as palavras do keel são o custo mais frequente do porte: `module` apareceu em quatro
   cartões. Um passo anterior ao porte do próximo projeto C: `grep -w` nas palavras do keel.
+
+## Fase 1 — a entrada do emissor (0.6.0, 2026-12-11)
+
+Nono cartão (`L9-emissor-entrada.md`): `nodes` (era `emit.c`), `files` e `instances`, a API que
+`tool/` chama. 27 minutos e 99 chamadas do Haiku. **Com ele, `engine/emit/` não tem mais nenhum
+`.c`: os 44 módulos do motor em keel, e `emit.h` virou fachada** (o mesmo desenho do lexer).
+
+- **A API muda de nome.** `k_emit_file` → `emit_files_file`, `k_emit_instance_of` →
+  `emit_instances_instance_of`; as chamadas em `tool/` acompanham. A alternativa (um módulo `emit`
+  raiz com o nome curto `emit_file`) fica para o nível 2, quando a API for desenhada, e não herdada.
+- **Duas decisões do Haiku que concordei.** (1) `instances` chama `instance_h`/`instance_c` de `files`
+  pelo nome C porque importar daria ciclo (a alternativa, mover `emit_header`, é limpeza
+  posterior). (2) A tabela de 16 analisadores de `nodes` virou uma função com `switch`: o `cgen`
+  renomeia o `priv` dentro da tabela estática mas recusa `typedef` sob `priv extern_c`
+  (`static-on-type`); um `switch` na mesma ordem faz o mesmo e é mais barato de ler.
+- **O que parecia achado e não é.** O Haiku reportou (a) uma função `priv` chamada antes da definição
+  que sai sem protótipo: em C também seria erro, o certo é o `draft` (protótipo) que a keel já
+  tem (§4.1); (b) um `enum` de arquivo que usa o tamanho de uma tabela `priv` e vai para a camada
+  de tipos, onde o nome `tab` já não existe com o prefixo: é a regra das camadas (backend §4.3.2),
+  e a saída é calcular o tamanho de outra forma. Nenhum dos dois entra em `achados/`.
+- **Lição.** O Haiku distinguiu bem, e relatou com repro, as duas coisas; mas só o orquestrador
+  sabia ler o que era bug de spec e o que era expectativa de C. Triagem de achado é trabalho
+  de quem conhece a spec, e eu a fiz verificando cada repro no `cgen` antes de aceitar.
+- **O que falta no emissor.** Os comentários dos `.k` ainda citam `emit.c`, `files.c`, `instance.c` e
+  outros (prosa, cerca de vinte `.k`).

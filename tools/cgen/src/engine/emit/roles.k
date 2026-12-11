@@ -152,7 +152,7 @@ void edits_roles(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size
     /* the arity suffix, after the renamed name */
     char suf[8];
     keel_slice_char rank;
-    size_t sl = e->inst && k_em_rank_suffix(e, fn, &rank) ? 0 : arity_suffix(ast, fn, suf);
+    size_t sl = e->inst && emit_instances_rank_suffix(e, fn, &rank) ? 0 : arity_suffix(ast, fn, suf);
     size_t after = emit.shared.tok_end(ast, fn->name_first);
     if (sl && after >= a && after <= b) {
         char *txt = emit.shared.scratch(e, sl);
@@ -168,7 +168,7 @@ void edits_roles(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size
         KToken x = emit.shared.tok(ast, i + 1);
         size_t at = emit.shared.tok_off(ast, i);
         keel_slice_char sel;
-        if (e->inst && k_em_binder_arg(e, x, &sel)) {
+        if (e->inst && emit_instances_binder_arg(e, x, &sel)) {
             /* selection (backend §5.16, rule 3): the parameter leaves the signature,
              * with the comma and the blanks after it */
             size_t to = emit.shared.tok_end(ast, i + 1);

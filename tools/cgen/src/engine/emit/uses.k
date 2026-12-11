@@ -599,7 +599,7 @@ pub void h_type_includes(Emit *e) {
             keel_slice_char arg;
             KToken t = emit.shared.tok(ast, j);
             bool member = j > 0 && (emit.shared.text_is(emit.shared.tok(ast, j - 1), ".") || emit.shared.text_is(emit.shared.tok(ast, j - 1), "->"));
-            if (member || !token_is_ident(t) || !k_em_binder_arg(e, t, &arg)) continue;
+            if (member || !token_is_ident(t) || !emit_instances_binder_arg(e, t, &arg)) continue;
             if (ext_decl ? !emit.extents.extent_column_uses(ast, n, t) : emit.shared.text_is(emit.shared.tok(ast, j + 1), "*")) continue;
             char path[NAME_CAP];
             /* A pointer field may have left only a forward declaration. */
@@ -666,7 +666,7 @@ pub void use_includes(Emit *e) {
     /* a module that also places instances: their .h come with it, whether or not its own code uses them */
     for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
         char path[NAME_CAP];
-        size_t pl = k_em_placed_header(ast, i, path, sizeof path);
+        size_t pl = emit_instances_placed_header(ast, i, path, sizeof path);
         if (pl == 0) continue;
         if (pl == SIZE_MAX) { emit.shared.limit(e, K_EMIT_LIMIT_NAME); return; }
         if (!emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
@@ -788,8 +788,8 @@ pub void instance_type_includes(Emit *e) {
             keel_slice_char arg;
             KToken t = emit.shared.tok(ast, j);
             bool member = j > 0 && (emit.shared.text_is(emit.shared.tok(ast, j - 1), ".") || emit.shared.text_is(emit.shared.tok(ast, j - 1), "->"));
-            if (!member && token_is_ident(t) && k_em_binder_arg(e, t, &arg)) {
-                if (e->inst->user && !k_em_unqualified(arg).len) continue;
+            if (!member && token_is_ident(t) && emit_instances_binder_arg(e, t, &arg)) {
+                if (e->inst->user && !emit_instances_unqualified(arg).len) continue;
                 if (e->inst->user) pl = emit.use_paths.header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
             } else if (!(emit.shared.declared_at(e, j) && emit.generic.generic_out(ast, emit.shared.declared_at(e, j)))) {
                 for (size_t q = 0; q < ast->islands.len && !pl; q++) {

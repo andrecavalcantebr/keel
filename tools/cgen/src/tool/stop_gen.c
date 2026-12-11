@@ -93,9 +93,9 @@ static void report_refused(size_t need, int len, const char *what, const char *c
     else if (need == K_EMIT_UNSUPPORTED)
         fprintf(stderr, "cgen: error: %.*s: the emitter does not cover %s yet [implementation-limit]\n", len, what, cover);
     else if (site && site->line)   /* a limit that knows its .k line points at it, like the other diagnostics */
-        fprintf(stderr, "%.*s:%zu: error: %s [implementation-limit]\n", len, what, site->line, k_emit_limit_text(need));
+        fprintf(stderr, "%.*s:%zu: error: %s [implementation-limit]\n", len, what, site->line, emit_files_limit_text(need));
     else
-        fprintf(stderr, "cgen: error: %.*s: %s [implementation-limit]\n", len, what, k_emit_limit_text(need));
+        fprintf(stderr, "cgen: error: %.*s: %s [implementation-limit]\n", len, what, emit_files_limit_text(need));
 }
 
 /* One generated file: measure, fill, create the directories, write. */
@@ -103,14 +103,14 @@ static int emit_one(keel_arena *arena, const char *dest, const KAst *ast, keel_s
                     keel_slice_char src_path, KEmitFile which, const char *ext, KEmitOptions opt) {
     KEmitRefusal site = {0};
     opt.refusal = &site;
-    size_t need = k_emit_file(ast, module, src_path, which, opt, (keel_slice_char){0});
+    size_t need = emit_files_file(ast, module, src_path, which, opt, (keel_slice_char){0});
     if (K_EMIT_IS_FAILURE(need)) {
         report_refused(need, (int)src_path.len, src_path.ptr, "this module's constructions", &site);
         return 2;
     }
     char *data = cgen_alloc(arena, need ? need : 1, 1, 1, false, "generated file");
     if (!data) return 2;
-    k_emit_file(ast, module, src_path, which, opt, (keel_slice_char){ need, data });
+    emit_files_file(ast, module, src_path, which, opt, (keel_slice_char){ need, data });
 
     char rel[4096];
     size_t rel_len;
@@ -236,7 +236,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
         keel_slice_char concrete_arg[K_EMIT_INSTANCE_ARGS]; keel_slice_char concrete_modifier = {0};
         if (k) {
             KEmitInstance concrete;
-            if (!k_emit_instance_of(ast, k, &concrete)) return 2;
+            if (!emit_instances_instance_of(ast, k, &concrete)) return 2;
             concrete_module = k->module; concrete_symbol = concrete.symbol; concrete_modifier = concrete.modifier;
             concrete_argc = concrete.argc;
             for (size_t q = 0; q < concrete.argc && q < K_EMIT_INSTANCE_ARGS; q++) concrete_arg[q] = concrete.arg[q];
@@ -256,7 +256,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
         keel_slice_char cm = concrete_module->name;
         if (!base && cm.len >= 4 && memcmp(cm.ptr, "keel", 4) == 0 && (cm.len == 4 || cm.ptr[4] == '.')) continue;
         KEmitInstance inst;
-        if (!k_emit_protocol_instance_of(c, concrete_module, concrete_symbol, proto_fn_name,
+        if (!emit_instances_protocol_instance_of(c, concrete_module, concrete_symbol, proto_fn_name,
                                          concrete_argc ? concrete_arg[0] : (keel_slice_char){0}, &inst)) return 2;
         KAst *generic = (KAst *)c->module->ast;
         KIslandInstance ii = { .self = concrete_module, .symbol = concrete_symbol, .modifier = concrete_modifier, .argc = concrete_argc,
@@ -284,7 +284,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
         for (int w = 0; w < 2 && !rc && !draft_use; w++) {
             KEmitFile which = w == 0 ? K_EMIT_TYPE_H : K_EMIT_H;
             const char *ext = w == 0 ? ".type.h" : ".h";
-            size_t need = k_emit_instance(generic, &inst, src_path, which, opt, (keel_slice_char){0});
+            size_t need = emit_instances_instance_file(generic, &inst, src_path, which, opt, (keel_slice_char){0});
             if (K_EMIT_IS_FAILURE(need)) {
                 report_refused(need, (int)c->symbol_len, c->symbol, "this function over a protocol", NULL);
                 rc = 2;
@@ -292,7 +292,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
             }
             char *data = cgen_alloc(arena, need ? need : 1, 1, 1, false, "generated file");
             if (!data) { rc = 2; break; }
-            k_emit_instance(generic, &inst, src_path, which, opt, (keel_slice_char){ need, data });
+            emit_instances_instance_file(generic, &inst, src_path, which, opt, (keel_slice_char){ need, data });
             char rel[4096], path[8192];
             size_t rel_len = emit_mangle_instance_path(gen, k_emit_unit(&inst), ext, (keel_slice_char){ sizeof rel, rel });
             if (rel_len >= sizeof rel) { rc = write_failed(dest); break; }
@@ -364,7 +364,7 @@ static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, 
         keel_slice_char gen = c->module->name;
         if (!base && gen.len >= 4 && memcmp(gen.ptr, "keel", 4) == 0 && (gen.len == 4 || gen.ptr[4] == '.')) continue;
         KEmitInstance inst;
-        if (!k_emit_instance_of(ast, c, &inst)) {
+        if (!emit_instances_instance_of(ast, c, &inst)) {
             report_unnamed_instance(ast, c);
             return 2;
         }
@@ -384,7 +384,7 @@ static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, 
             const char *ext = w == 0 ? ".type.h" : ".h";
             KEmitRefusal site = {0};
             opt.refusal = &site;
-            size_t need = k_emit_instance(c->module->ast, &inst, src_path, which, opt, (keel_slice_char){0});
+            size_t need = emit_instances_instance_file(c->module->ast, &inst, src_path, which, opt, (keel_slice_char){0});
             if (K_EMIT_IS_FAILURE(need)) {
                 if (need == K_EMIT_UNSUPPORTED && !site.what) report_unnamed_instance(ast, c);
                 else report_refused(need, (int)inst.symbol.len, inst.symbol.ptr, "this instance", &site);
@@ -392,7 +392,7 @@ static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, 
             }
             char *data = cgen_alloc(arena, need ? need : 1, 1, 1, false, "generated file");
             if (!data) return 2;
-            k_emit_instance(c->module->ast, &inst, src_path, which, opt, (keel_slice_char){ need, data });
+            emit_instances_instance_file(c->module->ast, &inst, src_path, which, opt, (keel_slice_char){ need, data });
             char rel[4096], path[8192];
             size_t rel_len = emit_mangle_instance_path(gen, k_emit_unit(&inst), ext, (keel_slice_char){ sizeof rel, rel });
             if (rel_len >= sizeof rel) return write_failed(dest);
@@ -463,7 +463,7 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
         keel_slice_char src_path = source_path(mod, src_buf, sizeof src_buf);
         /* the invocation links and gave no --main (cgen-tool-spec §4.7): the entry is this module's, when it has one */
         if (main_module && !*main_module) main_module = has_public_main(module->ast) ? name : NULL;
-        if (k_emit_module_is_generic(module->ast)) {
+        if (emit_instances_module_is_generic(module->ast)) {
             /* a generic module is not translatable alone (cgen design §2.8, §8.8) */
             fprintf(stderr, "cgen: error: %s is a generic module; use --instance [generic-source-without-instance]\n", name);
             rc = 2;
@@ -602,10 +602,10 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
        a function over a protocol is `inline` in its own headers, and has none */
     if (!rc && !proto_fn.len) {
         KEmitInstance inst;
-        if (!k_emit_instance_of(ast, target, &inst)) rc = 2;
+        if (!emit_instances_instance_of(ast, target, &inst)) rc = 2;
         char src_buf[8192];
         keel_slice_char src_path = source_path(target->module->name, src_buf, sizeof src_buf);
-        size_t need = rc ? 0 : k_emit_instance(target->module->ast, &inst, src_path, K_EMIT_C, opt, (keel_slice_char){0});
+        size_t need = rc ? 0 : emit_instances_instance_file(target->module->ast, &inst, src_path, K_EMIT_C, opt, (keel_slice_char){0});
         if (!rc && K_EMIT_IS_FAILURE(need)) {
             report_refused(need, (int)inst.symbol.len, inst.symbol.ptr, "this instance", NULL);
             rc = 2;
@@ -614,8 +614,8 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
             char *data = cgen_alloc(arena, need ? need : 1, 1, 1, false, "generated file");
             if (!data) rc = 2;
             else {
-                k_emit_instance(target->module->ast, &inst, src_path, K_EMIT_C, opt, (keel_slice_char){ need, data });
-                if (k_emit_instance_redundant(target->module->ast))
+                emit_instances_instance_file(target->module->ast, &inst, src_path, K_EMIT_C, opt, (keel_slice_char){ need, data });
+                if (emit_instances_instance_redundant(target->module->ast))
                     fprintf(stderr, "cgen: warning: %.*s%s%.*s is entirely pub inline; the .c will have no body [redundant-instance]\n",
                             (int)target->module->name.len, target->module->name.ptr, inst.modifier.len ? "." : "",
                             (int)inst.modifier.len, inst.modifier.ptr);

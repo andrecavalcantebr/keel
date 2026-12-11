@@ -1,12 +1,12 @@
 /* engine/emit/emit_types.h — internal to engine/emit/: the state of one
- * k_emit_file call, the edits of a line, the helpers that emit.c and the
+ * emit_files_file call, the edits of a line, the helpers that emit.c and the
  * construction files (arrays.k, traversals.k, constexpr_block.k, indexing.k) share.
  * Nothing outside engine/emit/ includes it (emit.h is the API). */
 #ifndef CGEN_ENGINE_EMIT_EMIT_TYPES_H
 #define CGEN_ENGINE_EMIT_EMIT_TYPES_H
 #include <stdbool.h>
 #include <stddef.h>
-#include "engine/emit/emit.h"
+#include "engine/emit/emit_api_types.h"
 #include "engine/emit/mangle.h"
 #include "engine/emit/writer.h"
 
@@ -14,7 +14,13 @@
 #define LINE_CAP 1024           /* one changed source line, or one prototype */
 #define MAX_EDITS (LINE_CAP / 2)   /* the edits of one line: an edit takes at least 2 bytes of the source or puts 2 in the line (a TAG, a rename), so a line that fits LINE_CAP never has more */
 #define SCRATCH_CAP 2048        /* the text that the edits of a line point to */
-#define PAR_HEADER_CAP 1000     /* the header of a one-line or multi-line parallel block (parallels.k) */
+#define PAR_HEADER_CAP 1000
+/* the idle probe of nodes.k (achados 2026-11-25, A4b) is on in a build with -DCGEN_CHECK_IDLE */
+#ifdef CGEN_CHECK_IDLE
+#define EMIT_CHECK_IDLE 1
+#else
+#define EMIT_CHECK_IDLE 0
+#endif     /* the header of a one-line or multi-line parallel block (parallels.k) */
 
 typedef enum {
     EDIT_DROP, EDIT_RENAME, EDIT_ASSERT, EDIT_STATIC, EDIT_TAG,
@@ -90,30 +96,30 @@ typedef struct {
 
 /* instance.c, for the instance mode of emit.c (e->inst set): the argument a
  * binder token stands for; the rank suffix `_<N>` of a vector accessor */
-bool k_em_binder_arg(const Emit *e, KToken t, keel_slice_char *arg);
+bool emit_instances_binder_arg(const Emit *e, KToken t, keel_slice_char *arg);
 /* a type as C writes it, without its top-level `const`/`volatile` */
-keel_slice_char k_em_unqualified(keel_slice_char s);
-bool k_em_rank_suffix(const Emit *e, const KAstNode *fn, keel_slice_char *value);
+keel_slice_char emit_instances_unqualified(keel_slice_char s);
+bool emit_instances_rank_suffix(const Emit *e, const KAstNode *fn, keel_slice_char *value);
 /* how the modifier's fields hold type binder k: 0 not, 1 by pointer only, 2 by value */
-int k_em_binder_use(const Emit *e, size_t k);
+int emit_instances_binder_use(const Emit *e, size_t k);
 /* The symbol of the module instance when it is a unit of its own (KEmitInstance.unit_buf):
  * written into buf, 0 when the instance is the modifier's alone. verb_on_modifier: whether
  * the function takes the modifier itself as a parameter's type (`const slot *s`), and so
  * carries the modifier's symbol; any other verb of such an instance carries the unit's. */
-size_t k_em_unit_symbol(const KAst *user, const KClosure *c, char *buf, size_t cap);
+size_t emit_instances_unit_symbol(const KAst *user, const KClosure *c, char *buf, size_t cap);
 /* The file identity of a closure instance, including a unit of its own. */
-keel_slice_char k_em_closure_file_symbol(const KAst *user, const KClosure *c, char *buf, size_t cap);
+keel_slice_char emit_instances_closure_file_symbol(const KAst *user, const KClosure *c, char *buf, size_t cap);
 /* whether `d` is the typedef that names the instance's unit (backend §5.10, rule 1) */
-bool k_em_unit_typedef(const Emit *e, const KAstNode *d);
-bool k_em_verb_on_modifier(const Emit *e, const KAstNode *fn);
+bool emit_instances_is_unit_typedef(const Emit *e, const KAstNode *d);
+bool emit_instances_verb_on_modifier(const Emit *e, const KAstNode *fn);
 /* emit.c: the .h of the instance e->inst, written by the module emitter over the
  * generic's tree and the instance's islands (k_collect_instance_islands) */
-void k_em_instance_h(Emit *e);
+void emit_files_instance_h(Emit *e);
 /* whether the file being written leaves the declaration `n` out (emit.c) */
 /* whether `n` belongs to another modifier of the generic than the instance's: a
  * modifier of another name, or a function whose signature names one (the instance
  * of that modifier writes it). False for a module without modifiers, or a protocol instance. */
-void k_em_instance_c(Emit *e);
+void emit_files_instance_c(Emit *e);
 
 /* the start of the line holding `off`, and just past the newline ending it */
 /* the .k line of `off`; the scan starts from the last answer */
@@ -146,7 +152,25 @@ void emit_shared_note_cap(Emit *e, const char *text);   /* e may be NULL: no ref
  * by `at` (insertion sort: few edits per line). */
 
 /* emit.c: the edits of every node that overlaps a line (the dispatcher of the constructions) */
-void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_nodes_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
+/* the analyzers of a function body, in the order nodes.k calls them (its table fn_analyzers):
+ * declared here, as the modules of the table are not imported by nodes.k (a table of C names) */
+void emit_roles_edits_roles(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_roles_edits_range_check(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_arrays_edits_array(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_traversals_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_constexpr_block_edits_constblock(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_indexing_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_elses_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_matches_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_parallels_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_parallels_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_subscript_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_rangelit_edits_rangelit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_routine_edits_routine(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_extents_edits_column(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_core_edits_core(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
+void emit_defers_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
 
 /* emit.lines (lines.k): a source line with its edits (emit_lines_copy_edited), written with its .k number
  * (emit_lines_emit_line); a one-line parallel block in two parts (emit_lines_emit_split); the lines
@@ -256,13 +280,13 @@ typedef struct {
  * places_instances: it has an `instance`; supported_placement: it has nothing
  * else, and each instance it places is one instance.c writes; placement_c:
  * the rest of its .c, after the own include. */
-bool k_em_places_instances(const KAst *ast);
-bool k_em_only_places(const KAst *ast);          /* nothing but module, import and instance */
-bool k_em_placed_supported(const KAst *ast);     /* each placed instance is one instance.c writes */
-bool k_em_supported_placement(const KAst *ast);  /* a module that only places, all of it supported */
-size_t k_em_placed_header(const KAst *ast, size_t closure_index, char *path, size_t cap);
-void k_em_placement_c(Emit *e);                  /* the whole .c of a module that only places */
-void k_em_placement_bodies(Emit *e);             /* the bodies placed, after the module's own code */
+bool emit_instances_places_instances(const KAst *ast);
+bool emit_instances_only_places(const KAst *ast);          /* nothing but module, import and instance */
+bool emit_instances_placed_supported(const KAst *ast);     /* each placed instance is one instance.c writes */
+bool emit_instances_supported_placement(const KAst *ast);  /* a module that only places, all of it supported */
+size_t emit_instances_placed_header(const KAst *ast, size_t closure_index, char *path, size_t cap);
+void emit_instances_placement_c(Emit *e);                  /* the whole .c of a module that only places */
+void emit_instances_placement_bodies(Emit *e);             /* the bodies placed, after the module's own code */
 
 /* the parts of a foreign use, `<written> -> <symbol> [marks]` (uses.k and common.k, L8) */
 typedef struct {

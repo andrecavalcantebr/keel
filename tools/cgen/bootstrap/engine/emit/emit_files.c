@@ -1,37 +1,64 @@
-/* engine/emit/files.c — the files of a module: the .h, the .type.h, the .c and
- * the entry unit, each written from the nodes of the module (emit_internal.h;
- * backend §4.1, §4.3.2, §5.8; cgen design §8.3). k_emit_file is the call the
- * tool makes. No I/O, no allocation. */
-#include <string.h>
-#include "engine/emit/emit_internal.h"
+/* emit/emit_files.c — generated from emit/files.k by cgen, C11 profile. */
+#include "emit/emit_files.h"
+#include "emit/emit_decls.h"
+#include "emit/emit_extents.h"
+#include "emit/emit_generic.h"
+#include "emit/emit_instances.h"
+#include "emit/emit_lines.h"
+#include "emit/emit_mangle.h"
+#include "emit/emit_shared.h"
+#include "emit/emit_supported.h"
+#include "emit/emit_uses.h"
+#include "emit/emit_writer.h"
+#line 1 "emit/files.k"
 
-#define EM_DASH "\xE2\x80\x94"  /* U+2014: the dash of every header comment */
 
-#define skip emit_decls_skip
 
-/* .type.h: the typedefs, the opaque C, the import_c lines and the body of
- * `extern_c [type_h]`, each with its own .k line (cgen design §8.3). A line
- * shared by two constructions (two typedefs) is written once. */
-/* an K_AST_OPAQUE node that is a run of preprocessor directive lines (engine/ast.k):
- * a file-level directive goes to the .type.h, in its place among the types and
- * preserved (linguagem §4.1, rule 13; backend §4.1, row "diretiva de topo"): it
- * precedes the types that use it, and the .type.h is the one layer an instance of
- * a generic reaches. An unrecognized top-level C declaration (the same AST kind, a
- * different source) is written here too, "o conteúdo, intacto". */
-static bool is_directive_opaque(const KAst *ast, const KAstNode *n) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+static void emit_files_raw(Emit *e, const char *s) { emit_writer_raw(&e->w, (keel_slice_char){ strlen(s), (char *)s }); }
+static void emit_files_raw_slice(Emit *e, keel_slice_char s) { emit_writer_raw(&e->w, s); }
+
+
+
+
+
+
+
+
+
+
+
+static bool emit_files_is_directive_opaque(const KAst *ast, const KAstNode *n) {
     return n->kind == K_AST_OPAQUE && keel_buffer_KLexeme_ptr(&ast->tokens, n->first)->directive;
 }
 
-static void type_h_body(Emit *e) {
+static void emit_files_type_h_body(Emit *e) {
     const KAst *ast = e->ast;
     for (size_t i = 0; i < ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         size_t a, b;
         if (emit_generic_generic_out(ast, n)) continue;
-        if (is_directive_opaque(ast, n)) {
+        if (emit_files_is_directive_opaque(ast, n)) {
             a = emit_shared_line_start(e, emit_shared_first_off(e, n));
             if (a < e->done) a = e->done;
-            b = emit_shared_line_end(e, emit_shared_last_end(e, n) - 1);   /* a directive token ends past its newline */
+            b = emit_shared_line_end(e, emit_shared_last_end(e, n) - 1);
             if (a < b) { emit_lines_emit_opaque_range(e, a, b); e->done = b; }
             continue;
         }
@@ -62,7 +89,7 @@ static void type_h_body(Emit *e) {
             break;
         }
         case K_AST_EXTERN_C:
-            if (!emit_decls_extern_c_type_h(ast, n)) break;   /* the plain and the priv forms: h_body and emit_c */
+            if (!emit_decls_extern_c_type_h(ast, n)) break;
             if (emit_decls_extern_c_inline(ast, n)) {
                 emit_decls_extern_c_text(e, n);
                 e->done = emit_shared_line_end(e, emit_shared_last_end(e, n));
@@ -78,68 +105,67 @@ static void type_h_body(Emit *e) {
     }
 }
 
-static void raw(Emit *e, const char *s);
 
-/* A function of the .h: a `pub` one, or any `inline` one — `priv inline` is
- * `static inline` too, under its own name, never exported (backend §4.3.2,
- * rule 6: privacy is by name, not by linkage). In a generic module this
- * reaches a `priv inline` that names neither `T` nor the modifier: it does
- * not belong to any one instance (emit_decls_skip keeps it out of those), so it is
- * the bare module's own .h that writes it once — the same file a `pub` one
- * of these already shares, never replicated, so two instances in the same
- * translation unit cannot redefine it. */
-static bool header_function(const Emit *e, const KAstNode *n) {
+
+
+
+
+
+
+
+
+static bool emit_files_header_function(const Emit *e, const KAstNode *n) {
     (void)e;
     return n->kind == K_AST_FUNCTION && n->body_first != SIZE_MAX && (n->is_public || n->is_inline);
 }
 
-/* a `pub inline` function, any other `inline` one (same note as above), or in
- * an instance a function over a protocol: its body is in the .h */
-static bool header_body(const Emit *e, const KAstNode *n) {
+
+
+static bool emit_files_header_body(const Emit *e, const KAstNode *n) {
     if (n->body_first == SIZE_MAX) return false;
     if (e->inst && e->inst->proto_fn.len) return true;
     return emit_decls_is_pub_inline(e->ast, n) || (n->kind == K_AST_FUNCTION && n->is_inline);
 }
 
-static void h_body(Emit *e) {
+static void emit_files_h_body(Emit *e) {
     emit_uses_h_forward_decls(e);
     for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (skip(e, n)) continue;
-        if (header_function(e, n)) emit_decls_emit_proto(e, n);
+        if (emit_decls_skip(e, n)) continue;
+        if (emit_files_header_function(e, n)) emit_decls_emit_proto(e, n);
         else if (n->kind == K_AST_VARIABLE && n->is_public) {
-            /* a declaration of several declarators: written at its first node only */
+
             const KAstNode *prev = i ? keel_buffer_KAstNode_ptr(&e->ast->nodes, i - 1) : NULL;
             if (!prev || prev->first != n->first) emit_decls_emit_extern(e, i, NULL);
             else if (emit_shared_aggregate_declarators(e->ast, prev) != SIZE_MAX) emit_decls_emit_extern(e, i, prev);
         }
         else if (n->kind == K_AST_TYPE && emit_shared_is_extent(e->ast, n)) emit_extents_extent_protos(e, n);
         else if (n->kind == K_AST_EXTERN_C && !emit_decls_extern_c_type_h(e->ast, n) && !emit_decls_extern_c_priv(e->ast, n)) {
-            /* a plain extern_c: its text, in its place among the prototypes (backend §4.3.2, rule 9) */
+
             if (emit_decls_extern_c_inline(e->ast, n)) { emit_decls_extern_c_text(e, n); continue; }
             size_t a, b;
             emit_decls_extern_c_lines(e, n, &a, &b);
             if (a < b) emit_lines_emit_opaque_range(e, a, b);
         }
     }
-    /* then the bodies of the `pub inline` functions, each with its own .k lines */
+
     bool blank = false;
     for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        bool extent = n->kind == K_AST_TYPE && emit_shared_is_extent(e->ast, n);
-        if (skip(e, n) || !(header_body(e, n) || extent)) continue;
+        bool is_ext = n->kind == K_AST_TYPE && emit_shared_is_extent(e->ast, n);
+        if (emit_decls_skip(e, n) || !(emit_files_header_body(e, n) || is_ext)) continue;
         if (!blank) {
-            raw(e, "\n");
-            /* section 3: the .h of what the bodies call (backend §4.3.2, rule 3) */
-            if (emit_uses_h_body_includes(e)) raw(e, "\n");
+            emit_files_raw(e, "\n");
+
+            if (emit_uses_h_body_includes(e)) emit_files_raw(e, "\n");
             blank = true;
         }
-        if (extent) { emit_extents_extent_bodies(e, n); continue; }
+        if (is_ext) { emit_extents_extent_bodies(e, n); continue; }
         emit_lines_emit_range(e, emit_shared_line_start(e, emit_shared_first_off(e, n)), emit_shared_line_end(e, emit_shared_last_end(e, n)), K_EMIT_H);
     }
 }
 
-static bool type_h_has_content(const Emit *e) {
+static bool emit_files_type_h_has_content(const Emit *e) {
     for (size_t i = 0; i < e->ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
         if (emit_generic_generic_out(e->ast, n)) continue;
@@ -150,140 +176,138 @@ static bool type_h_has_content(const Emit *e) {
     return false;
 }
 
-static bool h_has_content(const Emit *e) {
+static bool emit_files_h_has_content(const Emit *e) {
     for (size_t i = 0; i < e->ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (skip(e, n)) continue;
-        if (header_function(e, n) || (n->kind == K_AST_VARIABLE && n->is_public)) return true;
+        if (emit_decls_skip(e, n)) continue;
+        if (emit_files_header_function(e, n) || (n->kind == K_AST_VARIABLE && n->is_public)) return true;
         if (n->kind == K_AST_TYPE && emit_shared_is_extent(e->ast, n)) return true;
         if (n->kind == K_AST_EXTERN_C && !emit_decls_extern_c_type_h(e->ast, n) && !emit_decls_extern_c_priv(e->ast, n)) return true;
     }
     return false;
 }
 
-/* ---- raw text and names ---- */
 
-static void raw(Emit *e, const char *s) { emit_writer_raw(&e->w, (keel_slice_char){ strlen(s), (char *)s }); }
-static void raw_slice(Emit *e, keel_slice_char s) { emit_writer_raw(&e->w, s); }
 
-/* A name a mangle function wrote into buf; ok drops when it did not fit. */
-static keel_slice_char fit(Emit *e, char *buf, size_t need) {
+
+
+static keel_slice_char emit_files_fit(Emit *e, char *buf, size_t need) {
     if (need > NAME_CAP) emit_shared_limit(e, K_EMIT_LIMIT_NAME);
     return (keel_slice_char){ need <= NAME_CAP ? need : 0, buf };
 }
 
-/* ---- the files ---- */
 
-/* The frame of a header (backend §4.1; cgen design §8.3):
- *   R0 always a blank line after #define; R1 only after a block and before
- *   content; R5 before #endif unless the file is empty (no block, no content). */
-static void emit_header(Emit *e, KEmitFile which) {
-    bool type_h = which == K_EMIT_TYPE_H;
+
+
+
+
+static void emit_files_emit_header(Emit *e, KEmitFile which) {
+    bool type_file = which == K_EMIT_TYPE_H;
     bool c23 = e->opt.c23;
-    bool keel_mod = emit_shared_is_keel(e->module);
+    bool in_keel = emit_shared_is_keel(e->module);
     char path_buf[NAME_CAP], guard_buf[NAME_CAP], type_buf[NAME_CAP];
     char own_buf[NAME_CAP];
-    const char *ext = type_h ? ".type.h" : ".h";
-    keel_slice_char path = fit(e, path_buf, e->inst
+    const char *ext = type_file ? ".type.h" : ".h";
+    keel_slice_char path = emit_files_fit(e, path_buf, e->inst
         ? emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ext, (keel_slice_char){ NAME_CAP, path_buf })
         : emit_mangle_path(e->module, ext, (keel_slice_char){ NAME_CAP, path_buf }));
-    keel_slice_char guard = fit(e, guard_buf, emit_mangle_guard(path, (keel_slice_char){ NAME_CAP, guard_buf }));
-    keel_slice_char type_path = fit(e, type_buf, e->inst
+    keel_slice_char guard = emit_files_fit(e, guard_buf, emit_mangle_guard(path, (keel_slice_char){ NAME_CAP, guard_buf }));
+    keel_slice_char type_path = emit_files_fit(e, type_buf, e->inst
         ? emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".type.h", (keel_slice_char){ NAME_CAP, type_buf })
         : emit_mangle_path(e->module, ".type.h", (keel_slice_char){ NAME_CAP, type_buf }));
-    /* an instance reaches what is the generic's through the module's .type.h (backend §4.4.1, rule 4) */
-    keel_slice_char own_type = fit(e, own_buf, emit_mangle_path(e->module, ".type.h", (keel_slice_char){ NAME_CAP, own_buf }));
+
+    keel_slice_char own_type = emit_files_fit(e, own_buf, emit_mangle_path(e->module, ".type.h", (keel_slice_char){ NAME_CAP, own_buf }));
     if (!e->ok) return;
 
-    bool has_content = type_h ? type_h_has_content(e) : h_has_content(e);
-    /* the synthetic block (backend §4.1): under C11 the prelude's type header
-     * includes stdbool and assert; the other modules include keel.type.h; the
-     * C23 prelude has none */
-    bool block = !(type_h && keel_mod) || !c23;
+    bool has_content = type_file ? emit_files_type_h_has_content(e) : emit_files_h_has_content(e);
 
-    raw(e, "/* ");
-    raw_slice(e, path);
-    raw(e, " " EM_DASH " generated from ");
-    raw_slice(e, e->src_path);
-    raw(e, c23 ? " by cgen, C23 profile. */\n" : " by cgen, C11 profile. */\n");
-    raw(e, "#ifndef "); raw_slice(e, guard);
-    raw(e, "\n#define "); raw_slice(e, guard);
-    raw(e, "\n\n");
-    if (type_h && keel_mod) {
-        if (!c23) raw(e, "#include <stdbool.h>\n#include <assert.h>\n");
-    } else if (type_h) {
-        raw(e, "#include \"keel.type.h\"\n");
+
+
+    bool block = !(type_file && in_keel) || !c23;
+
+    emit_files_raw(e, "/* ");
+    emit_files_raw_slice(e, path);
+    emit_files_raw(e, " " EM_DASH " generated from ");
+    emit_files_raw_slice(e, e->src_path);
+    emit_files_raw(e, c23 ? " by cgen, C23 profile. */\n" : " by cgen, C11 profile. */\n");
+    emit_files_raw(e, "#ifndef "); emit_files_raw_slice(e, guard);
+    emit_files_raw(e, "\n#define "); emit_files_raw_slice(e, guard);
+    emit_files_raw(e, "\n\n");
+    if (type_file && in_keel) {
+        if (!c23) emit_files_raw(e, "#include <stdbool.h>\n#include <assert.h>\n");
+    } else if (type_file) {
+        emit_files_raw(e, "#include \"keel.type.h\"\n");
         if (!e->inst) emit_uses_type_h_includes(e);
     } else {
-        raw(e, "#include \""); raw_slice(e, type_path); raw(e, "\"\n");
-        if (e->inst && emit_decls_uses_share(e)) { raw(e, "#include \""); raw_slice(e, own_type); raw(e, "\"\n"); }
+        emit_files_raw(e, "#include \""); emit_files_raw_slice(e, type_path); emit_files_raw(e, "\"\n");
+        if (e->inst && emit_decls_uses_share(e)) { emit_files_raw(e, "#include \""); emit_files_raw_slice(e, own_type); emit_files_raw(e, "\"\n"); }
         emit_uses_h_type_includes(e);
     }
-    if (block && has_content) raw(e, "\n");
-    if (type_h) type_h_body(e);
-    else h_body(e);
-    if (block || has_content) raw(e, "\n");
-    raw(e, "#endif /* "); raw_slice(e, guard); raw(e, " */\n");
+    if (block && has_content) emit_files_raw(e, "\n");
+    if (type_file) emit_files_type_h_body(e);
+    else emit_files_h_body(e);
+    if (block || has_content) emit_files_raw(e, "\n");
+    emit_files_raw(e, "#endif /* "); emit_files_raw_slice(e, guard); emit_files_raw(e, " */\n");
 }
 
-void k_em_instance_h(Emit *e) { emit_header(e, K_EMIT_H); }
+void emit_files_instance_h(Emit *e) { emit_files_emit_header(e, K_EMIT_H); }
 
-/* The .c of an instance compiled by itself (cgen design §2.8): its .h, then the
- * bodies of its `pub` functions without `inline`, each from the generic source */
-void k_em_instance_c(Emit *e) {
+
+
+void emit_files_instance_c(Emit *e) {
     char c_buf[NAME_CAP], h_buf[NAME_CAP];
-    keel_slice_char c_path = fit(e, c_buf, emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".c", (keel_slice_char){ NAME_CAP, c_buf }));
-    keel_slice_char h_path = fit(e, h_buf, emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".h", (keel_slice_char){ NAME_CAP, h_buf }));
+    keel_slice_char c_path = emit_files_fit(e, c_buf, emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".c", (keel_slice_char){ NAME_CAP, c_buf }));
+    keel_slice_char h_path = emit_files_fit(e, h_buf, emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".h", (keel_slice_char){ NAME_CAP, h_buf }));
     if (!e->ok) return;
-    raw(e, "/* ");
-    raw_slice(e, c_path);
-    raw(e, " " EM_DASH " generated from ");
-    raw_slice(e, e->src_path);
-    raw(e, e->opt.c23 ? " by cgen, C23 profile. */\n" : " by cgen, C11 profile. */\n");
-    raw(e, "#include \""); raw_slice(e, h_path); raw(e, "\"\n");
+    emit_files_raw(e, "/* ");
+    emit_files_raw_slice(e, c_path);
+    emit_files_raw(e, " " EM_DASH " generated from ");
+    emit_files_raw_slice(e, e->src_path);
+    emit_files_raw(e, e->opt.c23 ? " by cgen, C23 profile. */\n" : " by cgen, C11 profile. */\n");
+    emit_files_raw(e, "#include \""); emit_files_raw_slice(e, h_path); emit_files_raw(e, "\"\n");
     for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (skip(e, n) || !n->is_public || n->is_inline || n->body_first == SIZE_MAX) continue;
+        if (emit_decls_skip(e, n) || !n->is_public || n->is_inline || n->body_first == SIZE_MAX) continue;
         emit_lines_emit_range(e, emit_shared_line_start(e, emit_shared_first_off(e, n)), emit_shared_line_end(e, emit_shared_last_end(e, n)), K_EMIT_C);
     }
 }
 
-/* The .c: every source line, in order. A line of a construction that does not
- * go to C is empty (backend §6, rule 3: the breaks stay); the rest is copied,
- * with the function's edits. */
-static void emit_c(Emit *e) {
+
+
+
+static void emit_files_emit_c(Emit *e) {
     char c_buf[NAME_CAP], h_buf[NAME_CAP];
-    keel_slice_char c_path = fit(e, c_buf, emit_mangle_path(e->module, ".c", (keel_slice_char){ NAME_CAP, c_buf }));
-    keel_slice_char h_path = fit(e, h_buf, emit_mangle_path(e->module, ".h", (keel_slice_char){ NAME_CAP, h_buf }));
+    keel_slice_char c_path = emit_files_fit(e, c_buf, emit_mangle_path(e->module, ".c", (keel_slice_char){ NAME_CAP, c_buf }));
+    keel_slice_char h_path = emit_files_fit(e, h_buf, emit_mangle_path(e->module, ".h", (keel_slice_char){ NAME_CAP, h_buf }));
     if (!e->ok) return;
-    raw(e, "/* ");
-    raw_slice(e, c_path);
-    raw(e, " " EM_DASH " generated from ");
-    raw_slice(e, e->src_path);
-    raw(e, e->opt.c23 ? " by cgen, C23 profile. */\n" : " by cgen, C11 profile. */\n");
-    raw(e, "#include \""); raw_slice(e, h_path); raw(e, "\"\n");
-    /* a module that only places has no code of its own; one that also declares things emits them
-       like any module, and its placed bodies follow (§4.9 asks for a module of the program that
-       places, not for one that does nothing else) */
-    bool places = k_em_places_instances(e->ast);
-    if (places && k_em_only_places(e->ast)) { k_em_placement_c(e); return; }
+    emit_files_raw(e, "/* ");
+    emit_files_raw_slice(e, c_path);
+    emit_files_raw(e, " " EM_DASH " generated from ");
+    emit_files_raw_slice(e, e->src_path);
+    emit_files_raw(e, e->opt.c23 ? " by cgen, C23 profile. */\n" : " by cgen, C11 profile. */\n");
+    emit_files_raw(e, "#include \""); emit_files_raw_slice(e, h_path); emit_files_raw(e, "\"\n");
+
+
+
+    bool places = emit_instances_places_instances(e->ast);
+    if (places && emit_instances_only_places(e->ast)) { emit_instances_placement_c(e); return; }
     emit_uses_use_includes(e);
 
     size_t len = e->ast->source.len;
     char nl[] = "\n";
-    size_t written = 0;   /* the lines before this offset went out with an edit that spans them */
+    size_t written = 0;
     for (size_t a = 0; a < len && e->ok; ) {
         size_t b = emit_shared_line_end(e, a);
         if (a < written) { a = b; continue; }
         bool empty = false, fn = false, opaque = false;
-        const KAstNode *inl = NULL;   /* a one-line priv extern_c: its line is its text */
+        const KAstNode *inl = NULL;
         for (size_t i = emit_shared_nodes_from(e, a); i < e->ast->nodes.len; i++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
             if (emit_shared_node_past(e, n, b)) break;
             if (n->is_draft || !emit_shared_overlaps(e, n, a, b)) continue;
             size_t declarators = emit_shared_aggregate_declarators(e->ast, n);
             if (declarators != SIZE_MAX) {
-                /* Only the declarator part belongs to this translation unit. */
+
                 if (emit_shared_tok_off(e->ast, declarators) < b) fn = true;
                 while (i + 1 < e->ast->nodes.len) {
                     const KAstNode *next = keel_buffer_KAstNode_ptr(&e->ast->nodes, i + 1);
@@ -292,25 +316,25 @@ static void emit_c(Emit *e) {
                 }
                 continue;
             }
-            if (emit_decls_is_pub_inline(e->ast, n)) empty = true;   /* its body is in the .h */
-            /* a function over a protocol (spec §4.14): one instance per concrete type, none of
-               them this module's own common translation (backend §5.19) */
+            if (emit_decls_is_pub_inline(e->ast, n)) empty = true;
+
+
             else if (n->kind == K_AST_FUNCTION && emit_generic_generic_out(e->ast, n)) empty = true;
             else if (n->kind == K_AST_FUNCTION || n->kind == K_AST_VARIABLE) fn = true;
             else if (n->kind == K_AST_EXTERN_C && emit_decls_extern_c_priv(e->ast, n)) {
-                /* a priv extern_c: its text is the .c's (backend §4.3.2, rule 10); its braces are not.
-                   Its content is opaque: no comment stripped, no name renamed (linguagem §2.1). */
+
+
                 if (emit_decls_extern_c_inline(e->ast, n)) { inl = n; continue; }
                 size_t ba, bb;
                 emit_decls_extern_c_lines(e, n, &ba, &bb);
                 if (a < ba || b > bb) empty = true;
                 else opaque = true;
             }
-            else empty = true;   /* every other kind in the slice has no C in the .c */
+            else empty = true;
         }
         if (fn && empty) { e->ok = false; return; }
         if (inl) {
-            /* the line of the `{` is the text, alone on it (supported() checks it) */
+
             if (inl->body_first >= inl->body_end) {
                 if (!emit_writer_at(&e->w, emit_shared_line_at(e, a), (keel_slice_char){ 1, nl })) e->ok = false;
             } else {
@@ -327,14 +351,14 @@ static void emit_c(Emit *e) {
         }
         a = b;
     }
-    if (places && e->ok) k_em_placement_bodies(e);
+    if (places && e->ok) emit_instances_placement_bodies(e);
 }
 
-/* whether the module's `main` takes (argc, argv); `main()` and `main(void)` do not
- * (backend §5.8, rule 3; the parser has already refused any other signature) */
-static bool main_takes_args(const Emit *e) {
+
+
+static bool emit_files_main_takes_args(const Emit *e) {
     const KAst *ast = e->ast;
-    if (!ast) return true;   /* no tree (a unit test): the general form */
+    if (!ast) return true;
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end || !emit_shared_text_is(emit_shared_tok(ast, n->name_first), "main")) continue;
@@ -345,32 +369,32 @@ static bool main_takes_args(const Emit *e) {
     return true;
 }
 
-/* main_<symbol>.c (backend §5.8): a fixed unit that calls the module's main */
-static void emit_entry(Emit *e) {
+
+static void emit_files_emit_entry(Emit *e) {
     char entry_buf[NAME_CAP], h_buf[NAME_CAP], sym_buf[NAME_CAP];
-    keel_slice_char entry = fit(e, entry_buf, emit_mangle_entry(e->module, (keel_slice_char){ NAME_CAP, entry_buf }));
-    keel_slice_char header = fit(e, h_buf, emit_mangle_path(e->module, ".h", (keel_slice_char){ NAME_CAP, h_buf }));
+    keel_slice_char entry = emit_files_fit(e, entry_buf, emit_mangle_entry(e->module, (keel_slice_char){ NAME_CAP, entry_buf }));
+    keel_slice_char header = emit_files_fit(e, h_buf, emit_mangle_path(e->module, ".h", (keel_slice_char){ NAME_CAP, h_buf }));
     keel_slice_char main_name = { 4, (char *)"main" };
-    keel_slice_char sym = fit(e, sym_buf, emit_mangle_decl(e->module, main_name, false, (keel_slice_char){ NAME_CAP, sym_buf }));
+    keel_slice_char sym = emit_files_fit(e, sym_buf, emit_mangle_decl(e->module, main_name, false, (keel_slice_char){ NAME_CAP, sym_buf }));
     if (!e->ok) return;
-    raw(e, "/* "); raw_slice(e, entry); raw(e, " " EM_DASH " entry unit, generated by --main ");
-    raw_slice(e, e->module); raw(e, ". */\n");
-    raw(e, "#include \""); raw_slice(e, header); raw(e, "\"\n");
-    if (main_takes_args(e)) {
-        raw(e, "int main(int argc, char **argv) { return "); raw_slice(e, sym);
-        raw(e, "(argc, argv); }\n");
+    emit_files_raw(e, "/* "); emit_files_raw_slice(e, entry); emit_files_raw(e, " " EM_DASH " entry unit, generated by --main ");
+    emit_files_raw_slice(e, e->module); emit_files_raw(e, ". */\n");
+    emit_files_raw(e, "#include \""); emit_files_raw_slice(e, header); emit_files_raw(e, "\"\n");
+    if (emit_files_main_takes_args(e)) {
+        emit_files_raw(e, "int main(int argc, char **argv) { return "); emit_files_raw_slice(e, sym);
+        emit_files_raw(e, "(argc, argv); }\n");
     } else {
-        raw(e, "int main(void) { return "); raw_slice(e, sym);
-        raw(e, "(); }\n");
+        emit_files_raw(e, "int main(void) { return "); emit_files_raw_slice(e, sym);
+        emit_files_raw(e, "(); }\n");
     }
 }
 
-/* The text of a limit, named and valued from the defines (cgen-tool-spec §7.1). The
- * stringizing gives the value the code is built with, so the text cannot drift. */
-#define EM_STR2(x) #x
-#define EM_STR(x) EM_STR2(x)
 
-const char *k_emit_limit_text(size_t code) {
+
+
+
+
+const char *emit_files_limit_text(size_t code) {
     switch (code) {
     case K_EMIT_LIMIT_LINE:
         return "a generated line needs more than LINE_CAP = " EM_STR(LINE_CAP)
@@ -395,8 +419,8 @@ const char *k_emit_limit_text(size_t code) {
     }
 }
 
-/* the site of the refusal, for the message: line and column of its first token */
-static void say_refusal(Emit *e, KEmitRefusal *r) {
+
+static void emit_files_say_refusal(Emit *e, KEmitRefusal *r) {
     if (!r || e->refuse_tok == SIZE_MAX) return;
     KToken t = emit_shared_tok(e->ast, e->refuse_tok);
     size_t off = emit_shared_tok_off(e->ast, e->refuse_tok);
@@ -407,11 +431,11 @@ static void say_refusal(Emit *e, KEmitRefusal *r) {
     r->what = e->refuse_what ? e->refuse_what : "this construction";
 }
 
-size_t k_emit_file(const KAst *ast, keel_slice_char module, keel_slice_char src_path,
+size_t emit_files_file(const KAst *ast, keel_slice_char mod_name, keel_slice_char src_path,
                    KEmitFile which, KEmitOptions opt, keel_slice_char out) {
     Emit e;
     e.ast = ast;
-    e.module = module;
+    e.module = mod_name;
     e.src_path = src_path;
     e.opt = opt;
     e.inst = NULL;
@@ -435,15 +459,15 @@ size_t k_emit_file(const KAst *ast, keel_slice_char module, keel_slice_char src_
     emit_writer_init(&e.w, out, src_path, opt.line_on);
 
     if (which == K_EMIT_ENTRY) {
-        emit_entry(&e);
+        emit_files_emit_entry(&e);
     } else {
-        if (!emit_supported_supported(&e)) { say_refusal(&e, opt.refusal); return K_EMIT_UNSUPPORTED; }
-        if (which == K_EMIT_C) emit_c(&e);
-        else emit_header(&e, which);
+        if (!emit_supported_supported(&e)) { emit_files_say_refusal(&e, opt.refusal); return K_EMIT_UNSUPPORTED; }
+        if (which == K_EMIT_C) emit_files_emit_c(&e);
+        else emit_files_emit_header(&e, which);
     }
     if (!e.ok) {
-        if (!e.limit) say_refusal(&e, opt.refusal);
-        else if (opt.refusal) opt.refusal->line = e.limit_line;   /* the .k line of the limit, 0 when unknown */
+        if (!e.limit) emit_files_say_refusal(&e, opt.refusal);
+        else if (opt.refusal) opt.refusal->line = e.limit_line;
         return e.limit ? e.limit : K_EMIT_UNSUPPORTED;
     }
     return emit_writer_len(&e.w);

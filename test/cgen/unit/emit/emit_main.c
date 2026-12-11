@@ -37,10 +37,10 @@ static void check(const KAst *ast, const char *module, const char *src_path, KEm
                   bool c23, const char *expected_path) {
     KEmitOptions opt = { .c23 = c23, .line_on = true };
     size_t want_len; char *want = slurp(expected_path, &want_len);
-    size_t need = k_emit_file(ast, SL(module), SL(src_path), which, opt, (keel_slice_char){0});
+    size_t need = emit_files_file(ast, SL(module), SL(src_path), which, opt, (keel_slice_char){0});
     if (need == K_EMIT_UNSUPPORTED) { fprintf(stderr, "FAIL: %s: unsupported\n", expected_path); failures++; return; }
     char *buf = malloc(need + 1);
-    size_t got = k_emit_file(ast, SL(module), SL(src_path), which, opt, (keel_slice_char){ need, buf });
+    size_t got = emit_files_file(ast, SL(module), SL(src_path), which, opt, (keel_slice_char){ need, buf });
     if (got != need) { fprintf(stderr, "FAIL: %s: sizing pass %zu != filling pass %zu\n", expected_path, need, got); failures++; }
     if (need != want_len || memcmp(buf, want, want_len) != 0) {
         fprintf(stderr, "FAIL: %s differs\n--- got (%zu bytes) ---\n%.*s\n--- want (%zu bytes) ---\n%s\n",
@@ -49,7 +49,7 @@ static void check(const KAst *ast, const char *module, const char *src_path, KEm
     }
     /* A short buffer: the length is still the full one and nothing is written past it. */
     char small[8]; memset(small, 'Z', sizeof small);
-    size_t again = k_emit_file(ast, SL(module), SL(src_path), which, opt, (keel_slice_char){ 4, small });
+    size_t again = emit_files_file(ast, SL(module), SL(src_path), which, opt, (keel_slice_char){ 4, small });
     if (again != need || small[4] != 'Z') { fprintf(stderr, "FAIL: %s: short buffer\n", expected_path); failures++; }
     free(buf); free(want);
 }
@@ -79,9 +79,9 @@ int main(void) {
     /* --line=off: the same hello.c with no #line (backend §6). */
     {
         KEmitOptions opt = { .c23 = true, .line_on = false };
-        size_t need = k_emit_file(&hello_ast, SL("hello"), SL("hello.k"), K_EMIT_C, opt, (keel_slice_char){0});
+        size_t need = emit_files_file(&hello_ast, SL("hello"), SL("hello.k"), K_EMIT_C, opt, (keel_slice_char){0});
         char *buf = malloc(need + 1);
-        k_emit_file(&hello_ast, SL("hello"), SL("hello.k"), K_EMIT_C, opt, (keel_slice_char){ need, buf });
+        emit_files_file(&hello_ast, SL("hello"), SL("hello.k"), K_EMIT_C, opt, (keel_slice_char){ need, buf });
         buf[need] = 0;
         if (strstr(buf, "#line") || !strstr(buf, "int hello_main(int argc, char **argv) {")) {
             fprintf(stderr, "FAIL: --line=off still writes #line or lost the function\n"); failures++;
@@ -103,10 +103,10 @@ int main(void) {
                 KEmitOptions opt = { .c23 = pi == 0, .line_on = true };
                 KEmitFile which = w == 0 ? K_EMIT_TYPE_H : K_EMIT_H;
                 size_t want_len; char *want = slurp(path, &want_len);
-                size_t need = k_emit_instance(&gen, &inst, SL("coll.k"), which, opt, (keel_slice_char){0});
+                size_t need = emit_instances_instance_file(&gen, &inst, SL("coll.k"), which, opt, (keel_slice_char){0});
                 if (need == K_EMIT_UNSUPPORTED) { fprintf(stderr, "FAIL: %s: unsupported\n", path); failures++; continue; }
                 char *buf = malloc(need + 1);
-                k_emit_instance(&gen, &inst, SL("coll.k"), which, opt, (keel_slice_char){ need, buf });
+                emit_instances_instance_file(&gen, &inst, SL("coll.k"), which, opt, (keel_slice_char){ need, buf });
                 if (need != want_len || memcmp(buf, want, want_len) != 0) {
                     fprintf(stderr, "FAIL: %s differs\n--- got ---\n%.*s\n--- want ---\n%s\n", path, (int)need, buf, want);
                     failures++;

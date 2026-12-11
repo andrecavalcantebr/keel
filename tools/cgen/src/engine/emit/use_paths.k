@@ -44,7 +44,7 @@ priv int instance_of(const KAst *ast, const char *sym, size_t len) {
         if (prefix_of(sym, len, k->symbol, k->symbol_len) && k->symbol_len > best_len) { best = (int)c; best_len = k->symbol_len; }
         /* the unit of a module instance (`keel_routine_ag2_Ag_seq`) */
         char unit[NAME_CAP];
-        keel_slice_char file_symbol = k_em_closure_file_symbol(ast, k, unit, sizeof unit);
+        keel_slice_char file_symbol = emit_instances_closure_file_symbol(ast, k, unit, sizeof unit);
         if (file_symbol.ptr == unit && prefix_of(sym, len, unit, file_symbol.len) && file_symbol.len > best_len)
             { best = (int)c; best_len = file_symbol.len; }
     }
@@ -94,7 +94,7 @@ size_t header_of_instance(const KAst *ast, const char *sym, size_t len, const ch
     const KClosure *k = keel_buffer_KClosure_ptr(&ast->closure, (size_t)c);
     if (!k->module) return 0;
     char unit[NAME_CAP];
-    keel_slice_char file_symbol = k_em_closure_file_symbol(ast, k, unit, sizeof unit);
+    keel_slice_char file_symbol = emit_instances_closure_file_symbol(ast, k, unit, sizeof unit);
     size_t pl = emit.mangle.instance_path(k->module->name, file_symbol, ext,
                                        (keel_slice_char){ cap, path });
     return pl <= cap ? pl : 0;
@@ -110,7 +110,7 @@ size_t header_of_module(const KAst *ast, const KModule *owner, const char *sym, 
         const KClosure *k = keel_buffer_KClosure_ptr(&ast->closure, (size_t)c);
         if (!k->module) return 0;
         char unit[NAME_CAP];
-        keel_slice_char file_symbol = k_em_closure_file_symbol(ast, k, unit, sizeof unit);
+        keel_slice_char file_symbol = emit_instances_closure_file_symbol(ast, k, unit, sizeof unit);
         size_t pl = emit.mangle.instance_path(k->module->name, file_symbol, ext,
                                            (keel_slice_char){ cap, path });
         return pl <= cap ? pl : 0;
@@ -270,7 +270,7 @@ size_t arg_header(const Emit *e, const char *sym, size_t len, const char *ext, c
         keel_slice_char a = e->inst->arg[k];
         if (!e->inst->arg_module[k].len || a.len != len || memcmp(a.ptr, sym, len) != 0) continue;
         size_t pl = emit.mangle.instance_path(e->inst->arg_module[k], k_emit_arg_file(e->inst, k), ext, (keel_slice_char){ cap, path });
-        if (k_em_binder_use(e, k) == 2) return SIZE_MAX;   /* the instance's own .type.h includes it */
+        if (emit_instances_binder_use(e, k) == 2) return SIZE_MAX;   /* the instance's own .type.h includes it */
         return pl <= cap ? pl : 0;
     }
     return 0;

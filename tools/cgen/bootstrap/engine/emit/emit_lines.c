@@ -173,7 +173,7 @@ static size_t emit_lines_aggregate_edits(Emit *e, const KAstNode *ty, size_t i, 
     if (file == K_EMIT_TYPE_H) {
         size_t close = emit_shared_tok_end(ast, first - 1);
         if (a < close)
-            k_em_node_edits(e, ty, a, b < close ? b : close, ed, cnt);
+            emit_nodes_node_edits(e, ty, a, b < close ? b : close, ed, cnt);
         if (close >= a && close < b)
             emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = close, .text = ";", .text_len = 1 });
         from = close;
@@ -183,7 +183,7 @@ static size_t emit_lines_aggregate_edits(Emit *e, const KAstNode *ty, size_t i, 
         if (declarators < b) {
             size_t start = declarators > a ? declarators : a;
             for (size_t j = i + 1; j < next; j++)
-                k_em_node_edits(e, keel_buffer_KAstNode_ptr(&ast->nodes, j), start, b, ed, cnt);
+                emit_nodes_node_edits(e, keel_buffer_KAstNode_ptr(&ast->nodes, j), start, b, ed, cnt);
             if (declarators >= a) {
                 e->n = 0;
                 if (!ty->is_public) emit_shared_put_bytes(e, "static ", 7);
@@ -218,7 +218,7 @@ static void emit_lines_write_line(Emit *e, size_t ln, size_t a, size_t b, KEmitF
         if (!emit_shared_overlaps(e, n, a, b)) continue;
         size_t first = !e->inst && (file == K_EMIT_C || file == K_EMIT_TYPE_H)
             ? emit_shared_aggregate_declarators(e->ast, n) : SIZE_MAX;
-        if (first == SIZE_MAX) k_em_node_edits(e, n, a, b, ed, &cnt);
+        if (first == SIZE_MAX) emit_nodes_node_edits(e, n, a, b, ed, &cnt);
         else {
             i = emit_lines_aggregate_edits(e, n, i, first, a, b, file, ed, &cnt);
             partitioned = true;

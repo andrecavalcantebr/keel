@@ -130,7 +130,7 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
                 if (at >= b) break;
                 KToken token = emit_shared_tok(ast, i);
                 keel_slice_char arg;
-                if (e->inst && token_is_ident(token) && k_em_binder_arg(e, token, &arg)) {
+                if (e->inst && token_is_ident(token) && emit_instances_binder_arg(e, token, &arg)) {
                     emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
                         .skip = token.len, .text = arg.ptr, .text_len = arg.len });
                     continue;
@@ -154,11 +154,11 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
                     size_t tl = 0;
                     bool selection = i > 0 && emit_shared_text_is(emit_shared_tok(ast, i - 1), "type");
                     if (selection) continue;
-                    if (!member && token_is_ident(t) && k_em_binder_arg(e, t, &arg)) {
+                    if (!member && token_is_ident(t) && emit_instances_binder_arg(e, t, &arg)) {
 
 
                         bool signature = n->kind == K_AST_FUNCTION && n->body_first != (size_t)-1 && i < n->body_first;
-                        if (signature && !(i + 1 < n->end && emit_shared_text_is(emit_shared_tok(ast, i + 1), "*"))) arg = k_em_unqualified(arg);
+                        if (signature && !(i + 1 < n->end && emit_shared_text_is(emit_shared_tok(ast, i + 1), "*"))) arg = emit_instances_unqualified(arg);
                         txt = arg.ptr; tl = arg.len;
                     } else if (!member && t.len == e->inst->modifier.len && memcmp(t.ptr, e->inst->modifier.ptr, t.len) == 0) {
                         txt = e->inst->symbol.ptr; tl = e->inst->symbol.len;
@@ -172,7 +172,7 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
                     } else if (d && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR) && emit_generic_generic_out(ast, d)) {
 
 
-                        bool own = k_em_unit_typedef(e, d);
+                        bool own = emit_instances_is_unit_typedef(e, d);
                         keel_slice_char pre = own ? k_emit_unit(e->inst) : e->inst->symbol;
                         char *w = emit_shared_scratch(e, pre.len + (own ? 0 : 1 + t.len));
                         if (!w) return false;
@@ -182,8 +182,8 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
                     } else if (d && d->kind == K_AST_FUNCTION && emit_generic_generic_out(ast, d)) {
 
                         keel_slice_char rank = {0};
-                        bool r = d == n && k_em_rank_suffix(e, d, &rank);
-                        keel_slice_char pre = k_em_verb_on_modifier(e, d) ? e->inst->symbol : k_emit_unit(e->inst);
+                        bool r = d == n && emit_instances_rank_suffix(e, d, &rank);
+                        keel_slice_char pre = emit_instances_verb_on_modifier(e, d) ? e->inst->symbol : k_emit_unit(e->inst);
                         char *w = emit_shared_scratch(e, pre.len + 1 + t.len + (r ? 1 + rank.len : 0));
                         if (!w) return false;
                         size_t q = 0;
@@ -238,7 +238,7 @@ void emit_decls_emit_proto(Emit *e, const KAstNode *n) {
     Edit ed[MAX_EDITS];
     size_t cnt = 0;
     e->at_line = emit_shared_line_at(e, tail);
-    k_em_node_edits(e, n, tail, b, ed, &cnt);
+    emit_nodes_node_edits(e, n, tail, b, ed, &cnt);
     emit_lines_comment_edits(e, tail, b, ed, &cnt);
     if (!e->ok) return;
     e->n = 0;
@@ -293,7 +293,7 @@ void emit_decls_emit_extern(Emit *e, size_t i, const KAstNode *aggregate) {
             for (size_t j = i; j < ast->nodes.len; j++) {
                 const KAstNode *d = keel_buffer_KAstNode_ptr(&ast->nodes, j);
                 if (d->first != n->first) break;
-                k_em_node_edits(e, d, from, to, ed, &cnt);
+                emit_nodes_node_edits(e, d, from, to, ed, &cnt);
             }
             emit_lines_comment_edits(e, from, to, ed, &cnt);
         }

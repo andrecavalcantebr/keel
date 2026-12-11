@@ -1,9 +1,9 @@
 #!/bin/sh
-# Oracle of engine/emit/emit.c (M3, tools/agents/tasks/T7-emit.md): expected
+# Oracle of engine/emit/nodes.k (M3, tools/agents/tasks/T7-emit.md): expected
 # values written by hand from cgen design §8.3 and golden/<p>/keel.*. Not
 # model-generated. Run from the repository root (test/cgen/run.sh does).
 set -u
-SRC=tools/cgen/src/engine/emit/emit.c
+SRC=tools/cgen/gen-k/engine/emit/emit_nodes.c
 TESTMAIN=test/cgen/unit/emit/emit_main.c
 DEPS=""
 for f in $(find tools/cgen/src/engine tools/cgen/gen-k/engine -name '*.c' | sort); do

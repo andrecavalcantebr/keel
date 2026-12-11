@@ -32,5 +32,8 @@
 #include "engine/emit/emit_common.h"    /* generated: module emit.common */
 #include "engine/emit/emit_uses.h"      /* generated: module emit.uses */
 #include "engine/emit/emit_traversals.h" /* generated: module emit.traversals */
+#include "engine/emit/emit_nodes.h"     /* generated: module emit.nodes */
+#include "engine/emit/emit_files.h"     /* generated: module emit.files */
+#include "engine/emit/emit_instances.h" /* generated: module emit.instances */
 
 #endif /* CGEN_ENGINE_EMIT_EMIT_INTERNAL_H */

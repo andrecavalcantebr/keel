@@ -264,7 +264,7 @@ void emit_shared_put_range(Emit *e, size_t tok_a, size_t tok_b) {
         const KAstNode *d;
         keel_slice_char arg;
         bool member = i > 0 && (emit_shared_text_is(emit_shared_tok(ast, i - 1), ".") || emit_shared_text_is(emit_shared_tok(ast, i - 1), "->"));
-        if (e->inst && !member && token_is_ident(emit_shared_tok(ast, i)) && k_em_binder_arg(e, emit_shared_tok(ast, i), &arg))
+        if (e->inst && !member && token_is_ident(emit_shared_tok(ast, i)) && emit_instances_binder_arg(e, emit_shared_tok(ast, i), &arg))
             emit_shared_put_bytes(e, arg.ptr, arg.len);
         else if (emit_shared_constblock_rename(e, i, name, sizeof name, &len)) emit_shared_put_bytes(e, name, len);
         else if ((d = emit_shared_declared_at(e, i)) != NULL)

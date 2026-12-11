@@ -45,7 +45,7 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
     if (memchr(start, '.', (size_t)(wend - start))) {
         KModule *m = NULL;
         KLoadResult r = cgen_load(tool, (keel_slice_char){ (size_t)(wend - start), (char *)start }, &m);
-        if ((r == K_LOAD_OK || r == K_LOAD_ALREADY) && m && m->ast && k_emit_generic_without_modifier(m->ast, &verb)) {
+        if ((r == K_LOAD_OK || r == K_LOAD_ALREADY) && m && m->ast && emit_instances_generic_without_modifier(m->ast, &verb)) {
             family = m;
             generic_name = start;
             generic_len = (size_t)(wend - start);
@@ -65,7 +65,7 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
         for (const char *q = start; q < wend; q++) if (*q == '.') dot = q;
         KModule *m = NULL;
         if (dot && cgen_load(tool, (keel_slice_char){ (size_t)(dot - start), (char *)start }, &m) != K_LOAD_NOT_FOUND && m && m->ast &&
-            k_emit_protocol_function(m->ast, (keel_slice_char){ (size_t)(wend - dot - 1), (char *)dot + 1 })) {
+            emit_instances_protocol_function(m->ast, (keel_slice_char){ (size_t)(wend - dot - 1), (char *)dot + 1 })) {
             proto_fn = (keel_slice_char){ (size_t)(wend - dot - 1), (char *)dot + 1 };
             generic_name = start;
             generic_len = (size_t)(dot - start);
@@ -79,7 +79,7 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
             keel_slice_char unused;
             if (memchr(concrete, '.', (size_t)(ce - concrete)) &&
                 cgen_load(tool, (keel_slice_char){ (size_t)(ce - concrete), (char *)concrete }, &cm) != K_LOAD_NOT_FOUND &&
-                cm && cm->ast && k_emit_generic_without_modifier(cm->ast, &unused)) {
+                cm && cm->ast && emit_instances_generic_without_modifier(cm->ast, &unused)) {
                 proto_array = true;
                 if (!put(imports, &iw, "import ", 7) || !put(imports, &iw, concrete, (size_t)(ce - concrete)) ||
                     !put(imports, &iw, " as cgen_ma;\n", 13)) return too_long();
@@ -108,10 +108,10 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
         for (size_t k = 0; k < m->symbol_count; k++)
             if (m->symbols[k].kind == K_SYM_MODIFIER && m->symbols[k].name.len == mod.len &&
                 memcmp(m->symbols[k].name.ptr, mod.ptr, mod.len) == 0) declares = true;
-        if (!k_emit_module_is_generic(m->ast) || !declares) {
+        if (!emit_instances_module_is_generic(m->ast) || !declares) {
             fprintf(stderr, "cgen: error: '%.*s' does not name a modifier in full; module '%.*s' %s [invalid-instance]\n",
                     wl, start, (int)(dot - start), start,
-                    !k_emit_module_is_generic(m->ast) ? "is not generic" : "declares no such modifier");
+                    !emit_instances_module_is_generic(m->ast) ? "is not generic" : "declares no such modifier");
                 return 2;
         }
     }

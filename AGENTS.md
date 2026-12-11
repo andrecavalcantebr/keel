@@ -45,6 +45,25 @@ para cá.
   cgen ou lacuna da spec, com repro mínimo. O fluxo e o registro estão em
   [`achados/README.md`](achados/README.md). A linguagem está fechada, salvo
   bug ou erro de spec; a "stdlib" da v1 é só um conjunto de casos para depurá-la.
+- **Cabeçalho em todo arquivo (regra do André, restabelecida em 2026-12-11).** Todo
+  arquivo de código ou de documentação abre com este bloco; a data é mês abreviado em inglês
+  e ano (`Dec, 2026`), o que vale para a data de criação do arquivo:
+
+  ```c
+  /*
+     FILE: filename.ext
+     DESC: simple description of this file
+     AUTHOR: Andre Cavalcante with AI Partner
+     DATE: Dec, 2026
+     LICENSE: GPL v3
+   */
+  ```
+
+  Nos `.md` o delimitador é `<!-- ... -->` (o comentário do markdown) e a licença é
+  `LICENSE: CC BY-SA 4.0` (a documentação). Nos `.sh`/`.py`/`Makefile` use `#` por linha.
+  A descrição e os comentários são em inglês; a prosa dos documentos segue em pt-BR. Exceções:
+  arquivos cujo conteúdo é o oráculo (`golden/*/expected`, `test/**/expected*`) e arquivos
+  gerados (`gen/`, `gen-k/`, `bootstrap/`), que não levam cabeçalho.
 - **A prosa dos documentos é em pt-BR, e o código é em inglês**: nomes,
   comentários, ids de diagnóstico e mensagens do cgen, inclusive o código dentro
   dos documentos.

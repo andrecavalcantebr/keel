@@ -15,13 +15,17 @@ REF      ?= master
 VERSION  ?=
 DOCS     := keel-spec.md keel-rationale.md keel-c-backend.md cgen-tool-spec.md keel-manual.md
 LICENSES := LICENSE.md LICENSE.pt.md LICENSE-DOCS.md LICENSE-DOCS.pt.md
+HULL_VERSION := 0.1.0-dev
+HULL_ARCHIVE := extra/hull-$(HULL_VERSION).tar.gz
 
 dist:
 	$(MAKE) -C tools/cgen release
 	rm -rf $(DIST)
-	mkdir -p $(DIST)/bin $(DIST)/lib/base $(DIST)/lib/src $(DIST)/doc $(DIST)/editors
+	mkdir -p $(DIST)/bin $(DIST)/lib/base $(DIST)/lib/src $(DIST)/lib/extra $(DIST)/doc $(DIST)/editors
 	cp tools/cgen/cgen-release $(DIST)/bin/cgen
 	cp -r base/. $(DIST)/lib/base/
+	sha256sum -c $(HULL_ARCHIVE).sha256
+	tar -xzf $(HULL_ARCHIVE) -C $(DIST)/lib/extra/
 	cp -r tools/cgen/src tools/cgen/gen $(DIST)/lib/src/
 	cp tools/dist/build.sh $(DIST)/lib/src/
 	cp tools/dist/install.sh tools/dist/uninstall.sh $(DIST)/

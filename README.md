@@ -233,6 +233,12 @@ Baixe a [distribuição da 0.5.0](https://github.com/andrecavalcantebr/keel/rele
 extraia o tarball e execute `./install.sh` de dentro da pasta extraída.
 `cgen --cgen-version` mostra a versão e o commit do executável.
 
+A distribuição montada por `make dist` inclui o conjunto `hull` em
+`lib/extra/hull-0.1.0-dev/`. São bibliotecas de fonte versionadas à parte da
+keel; para importar uma delas, passe `-I lib/extra/hull-0.1.0-dev/<biblioteca>/src`
+ao `cgen` a partir da pasta da distribuição. `matrix` também precisa da raiz
+`tensor/src`. As instruções de uso estão no `INSTALL.md` da distribuição.
+
 `cgen` é um driver no molde do `gcc`: transpila e chama o compilador C sobre o
 que gerou. Trocar `gcc` por `cgen` num Makefile existente é a forma pretendida
 de uso.

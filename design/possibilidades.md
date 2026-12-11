@@ -27,7 +27,7 @@ e fica apenas como histórico da proposta.
 
 A biblioteca padrão passou a ter documento próprio:
 [`libs-spec.md`](libs-spec.md), com o contrato comum e um catálogo que começou
-com `coll` e matrizes. O catálogo atual é `../keel_libs/LIB_INDEX.md`: hoje há
+com `coll` e matrizes. O catálogo atual é `../hull/LIB_INDEX.md`: hoje há
 pastas `coll`, `str`, `matrix` e `tensor`, com módulos e versões próprios. As
 seções de candidatos em `libs-spec.md` conservam propostas históricas;
 `bitbuffer`/`bitslice` pertencem à base.

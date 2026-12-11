@@ -1,21 +1,21 @@
-# keel_libs — especificação das bibliotecas
+# hull — especificação das bibliotecas
 
 **Estado editorial em 2026-12-03:** o contrato comum das §§1–3 e os critérios
 da §6 continuam neste documento. O catálogo e os números das §§4–5, 7–9 são
 fotografias de 2026-11-20 e precisam ser conferidos com
-`../keel_libs/LIB_INDEX.md` e com o `SPEC.md` de cada biblioteca antes de
+`../hull/LIB_INDEX.md` e com o `SPEC.md` de cada biblioteca antes de
 serem usados. O repositório tem hoje as pastas `coll/`, `str/`, `matrix/` e
 `tensor/`; `maths/` deixou de ser o nome da pasta de matrizes. Esta nota não
 altera o contrato das bibliotecas.
 
-Documento **normativo para as bibliotecas** de `keel_libs`, e **não normativo
+Documento **normativo para as bibliotecas** de `hull`, e **não normativo
 para a keel**: ele diz o que as bibliotecas mantidas por nós prometem, e não o
 que a linguagem exige. A linguagem é a dos quatro documentos normativos
 (`keel-spec.md`, `keel-rationale.md`, `keel-c-backend.md`, `cgen-tool-spec.md`),
 e este documento não os altera. Rascunho iniciado em 2026-11-20. Sai da §1 de
 [`possibilidades.md`](possibilidades.md), que passa a apontar para cá, e junta o
 que `coll` (coleções) e as matrizes já haviam provado naquela data. O catálogo
-corrente das quatro bibliotecas fica no repositório `../keel_libs`.
+corrente das quatro bibliotecas fica no repositório `../hull`.
 
 Os módulos de uma biblioteca são módulos comuns (`module`/`modifier` com `dim`,
 `type` e `tags`, spec §4.3), e o que falta à linguagem para eles volta ao
@@ -32,7 +32,7 @@ repositório da keel como relatório de bug
    | Camada | Onde mora | Quem manda |
    | --- | --- | --- |
    | **Base** (a biblioteca padrão) | `base/` deste repositório | a spec e o backend |
-   | **Bibliotecas mantidas** | pastas de `keel_libs` (`coll`, `str`, `matrix`, `tensor`, ...) | este documento e o `SPEC.md` de cada pasta |
+   | **Bibliotecas mantidas** | pastas de `hull` (`coll`, `str`, `matrix`, `tensor`, ...) | este documento e o `SPEC.md` de cada pasta |
    | **Bibliotecas de terceiros** | repositório de cada autor | o autor; o índice e a conformidade estão na §2 |
    | **Candidatos** | só neste documento (§7) | nada: viram módulo quando um caso real o pedir |
 
@@ -58,15 +58,15 @@ e `keel.<nome>` são a base (ferramenta §8), donos dos nomes `keel_`/`KEEL_`
 
 | Família | Projeto | Módulos hoje |
 | --- | --- | --- |
-| `coll` | `keel_libs/coll` | `coll.stack`, `coll.queue`, `coll.set`, `coll.pairs`, `coll.pair`, `coll.map`, `coll.list`, `coll.bstree`; vistas `coll.segments`, `coll.chain`, `coll.treeview` |
-| `str` | `keel_libs/str` | `strbuf`, `strview` |
-| `matrix` | `keel_libs/matrix` | `matrix`, `mview`, `matrix.mpart`, `matrix.storage`, `matrix.span`, `matrix.linalg`, `matrix.kernel`, `matrix.product` |
-| `tensor` | `keel_libs/tensor` | `tensor`, `tview`, `tensor.grid` |
+| `coll` | `hull/coll` | `coll.stack`, `coll.queue`, `coll.set`, `coll.pairs`, `coll.pair`, `coll.map`, `coll.list`, `coll.bstree`; vistas `coll.segments`, `coll.chain`, `coll.treeview` |
+| `str` | `hull/str` | `strbuf`, `strview` |
+| `matrix` | `hull/matrix` | `matrix`, `mview`, `matrix.mpart`, `matrix.storage`, `matrix.span`, `matrix.linalg`, `matrix.kernel`, `matrix.product` |
+| `tensor` | `hull/tensor` | `tensor`, `tview`, `tensor.grid` |
 
 - Imports qualificados. Cada módulo de coleção exporta um tipo `cursor`, então
   `types` em vários deles colide.
 - A superfície pública e as dependências de cada família são descritas no
-  `SPEC.md` da pasta correspondente em `keel_libs`.
+  `SPEC.md` da pasta correspondente em `hull`.
 
 **Distribuição.** Independente não quer dizer que a equipe não a construa e a
 disponibilize: as bibliotecas mantidas são versionadas à parte do cgen e
@@ -75,7 +75,7 @@ publicadas num lugar conhecido, **como fonte**. O onde e o como estão na decis�
 **Terceiros.** Uma biblioteca de terceiros (um aluno, um grupo, outra
 instituição) mora no repositório do autor, no ritmo e com a autoria dele. Não há
 gerenciador de pacotes, então a descoberta é por um **índice** (`LIBS.md`): nome, repositório, versão do cgen testada e o resultado da conferência
-da §6. Entra em `keel_libs`, por pull request, a biblioteca que cumpre os
+da §6. Entra em `hull`, por pull request, a biblioteca que cumpre os
 critérios da §6 e que alguém se dispõe a manter. As duas formas usam o mesmo
 molde: uma pasta com `README`, `Makefile`, `src/` e testes próprios.
 
@@ -141,7 +141,7 @@ escolhendo. Se for regra, as demais coleções a seguem.
 
 Estado: **implementado** na `coll` 0.2.0, com 79 casos de execução, golden
 e contrato de segurança, e benchmarks em `bench/`. A especificação detalhada,
-por coleção, está em `keel_libs/coll/SPEC.md` e `docs/`.
+por coleção, está em `hull/coll/SPEC.md` e `docs/`.
 
 ### Donas da memória (todas `byref`)
 
@@ -270,7 +270,7 @@ base desde a 0.4.0 (spec §5.8).
 | # | Decisão | Inclinação |
 | --- | --- | --- |
 | D1 | ~~Prefixo das bibliotecas~~ | **Decidido (2026-11-20):** sem `keel.`; as famílias são `coll` e `maths` |
-| D2 | Onde publicar `keel_libs` (um repositório, pasta por biblioteca) e como instalar | **Fonte, um repositório, pasta por biblioteca** (decidido em 2026-11-20); o nome do repositório, `keel_libs`. Falta: se a dist do cgen traz uma cópia (`lib/`) ou o usuário clona e passa `-I` |
+| D2 | Onde publicar `hull` (um repositório, pasta por biblioteca) e como instalar | **Fonte, um repositório, pasta por biblioteca** (decidido em 2026-11-20); o nome do repositório, `hull`. Falta: se a dist do cgen traz uma cópia (`lib/`) ou o usuário clona e passa `-I` |
 | D3 | `list`: vetor denso com deslocamento, ou como está | Decidir com benchmark; sem investimento até lá |
 | D4 | `put_over` em `queue`; `void` como valor em `pairs` (`pairs K void` como conjunto); chave duplicada em `pairs` (recusa, sobrescreve ou aceita) | Só com caso real |
 | D5 | Igualdade inline para `T` escalar; comparador como eixo de instanciação para struct e string | Eixo de instanciação (ROADMAP §4, B3/B6) |
@@ -285,9 +285,9 @@ base desde a 0.4.0 (spec §5.8).
 
 ## 9. Pendências de edição
 
-- `LIBS.md` e `CONTRIBUTING.md` de `keel_libs`: escritos (2026-11-20).
+- `LIBS.md` e `CONTRIBUTING.md` de `hull`: escritos (2026-11-20).
 - `cgen-tool-spec.md` §4.1: a exceção das entradas de ligação, *(desde 0.4.0)*:
   escrita (2026-11-20).
-- A licença de `keel_libs` como um todo: a decidir.
+- A licença de `hull` como um todo: a decidir.
 - `possibilidades.md`: a §1 deixou de existir; o que dela entrou aqui está nas
   §4, §5 e §7.

@@ -1,9 +1,10 @@
-# cgen em keel — diário do porte
+# cgen em keel — diário de bordo (logbook)
 
 Documento **não normativo**. Registra, fase por fase, como o `cgen` passa de C
 para keel: o que foi portado, o que tropeçou, o que ganhou e o que vale para
 quem for portar um projeto C médio. É o rascunho do relato de adoção da 1.0.0;
 o plano está em [`cgen-em-keel.md`](cgen-em-keel.md) (§12 define este modelo).
+Todo `vessel` tem um logbook: este é o do porte.
 
 Regras do diário:
 
@@ -19,6 +20,18 @@ Regras do diário:
 > © 2026 Faculdade de Engenharia Elétrica e de Computação, Universidade
 > Federal do Amazonas (FEEC/UFAM). Licenciado sob
 > [CC BY-SA 4.0](../LICENSE-DOCS.md) ([tradução](../LICENSE-DOCS.pt.md)).
+
+---
+
+## Caderno de atrito
+
+Uma linha por tropeço, escrita **na hora** em que ele acontece; as entradas de
+fase saem daqui. Formato: `data · módulo · o que tropeçou · destino` (achado
+`E0n`, correção no porte, ou "fronteira da linguagem"). Se esta seção passar de
+uns 80 itens, ela se muda para `cgen-em-keel-atrito.md` e o logbook passa a só
+apontar para lá.
+
+*(vazio: o primeiro módulo ainda não foi portado)*
 
 ---
 

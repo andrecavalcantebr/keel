@@ -127,7 +127,7 @@ o registro do que o port revelou. Os números de versão são a proposta da §8.
    compensar medir, um cache por hash de (entrada, binário do `cgen`) para não
    regenerar o que não mudou.
 7. **Oráculo de `#line 0`.** Um `#line 0` já apareceu numa saída gerada durante
-   o uso da `keel_libs` (achado não localizado ainda); nenhuma saída do
+   o uso do `hull` (achado não localizado ainda); nenhuma saída do
    `golden/` deveria conter isso. Vira checagem barata do `golden/run.sh`.
 
 ### Fase 1 — o piloto e as folhas (0.5.0)
@@ -303,7 +303,7 @@ Todas fechadas em 2026-11-26.
 
 - **O `cgen` em keel só funciona se o `cgen` em C funciona nos recursos que o
   próprio código dele usa.** Risco baixo: o `cgen` já está em uso real (o
-  próprio `keel_libs`, os casos do golden), então `match`, `defer` e o
+  próprio `hull`, os casos do golden), então `match`, `defer` e o
   resto já são exercitados. Se ainda assim um bug do estágio 0 bloquear o
   port de um módulo, o remédio é o fluxo de achados: o bug entra no `golden/`,
   é consertado em C, e o estágio 0 passa a ser a release seguinte.
@@ -320,7 +320,7 @@ Todas fechadas em 2026-11-26.
   isso mais. Medir no piloto e ajustar o `Makefile` (dependência por módulo,
   não por arquivo); a Fase 0 já entra com paralelização e cache dos casos do
   `golden/` (§4).
-- **Um `#line 0` já apareceu numa saída gerada**, ao usar a `keel_libs` (achado
+- **Um `#line 0` já apareceu numa saída gerada**, ao usar o `hull` (achado
   ainda não localizado com precisão). A Fase 0 ganha uma checagem barata no
   `golden/run.sh` contra isso (§4), para não deixar passar de novo sem ser
   notado.
@@ -341,7 +341,7 @@ ambiente mais seguro, com mais produtividade na escrita do que C, num software
 médio — não um exercício de brinquedo. Essa história é parte da entrega, não
 um subproduto; é matéria-prima do relato de adoção da 1.0.0 (§8).
 
-Cada fase fechada (§4) ganha uma entrada em `design/cgen-em-keel-diario.md`,
+Cada fase fechada (§4) ganha uma entrada em `design/cgen-em-keel-logbook.md`,
 com o mesmo modelo:
 
 - **O que portou.** Módulos, de que nível (§5) para que nível.

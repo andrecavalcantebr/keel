@@ -9,7 +9,7 @@ só a sequência e os gatilhos.
 ## Onde estamos
 
 A versão publicada é a 0.5.0 em `master` (2026-11-29), com correções
-para os repros da `keel_libs` e do `xprk`. O `CHANGELOG.md` registra
+para os repros do `hull` e do `xprk`. O `CHANGELOG.md` registra
 as mudanças. O porte do cgen para keel segue o plano da §5.
 
 ## 1. Agora: documentação e bibliotecas
@@ -24,13 +24,13 @@ as mudanças. O porte do cgen para keel segue o plano da §5.
 ## 2. Em seguida: uso real alimenta o cgen
 
 Os achados mais valiosos vieram de usar keel em bibliotecas de verdade
-(`../keel_libs`: `coll`, `maths`), não de teste sintético. A regra é a mesma de
+(`../hull`: `coll`, `str`, `matrix`, `tensor`), não de teste sintético. A regra é a mesma de
 sempre: cada achado vira um caso no `golden/` (ou um teste em `test/cgen/`)
 antes do conserto, e o que é fronteira da linguagem volta como prosa, sem
 mudar o normativo às pressas.
 
-- Coleções genéricas em `keel_libs/coll` como carga de prova.
-- Matrizes e tensores em `keel_libs/maths`.
+- Coleções genéricas em `hull/coll` como carga de prova.
+- Matrizes e tensores em `hull/matrix`.
 - Lacunas de cobertura dos diagnósticos e novas auditorias externas.
 
 ## 3. v1: casos que depuram a linguagem
@@ -41,8 +41,8 @@ protocolos e papéis conferidos em todos os módulos, qualquer biblioteca pode
 ser "da stdlib", então o que se chamar de stdlib é só a escolha de um conjunto
 de casos de uso que servem para depurar keel e o cgen.
 
-As bibliotecas vivem em projetos independentes (`../keel_libs`, um repositório com `coll`,
-`maths`). Os módulos de `base/` estão neste repositório porque as próprias
+As bibliotecas vivem em projetos independentes (`../hull`, um repositório com `coll`, `str`,
+`matrix`, `tensor`). Os módulos de `base/` estão neste repositório porque as próprias
 construções da keel dependem deles, e por nenhum outro motivo. O que as
 bibliotecas acham volta para cá como relatório de bug (`achados/README.md`),
 nunca como pedido de módulo novo.
@@ -57,11 +57,11 @@ linguagem:
 2. ~~`buffer(N)` / `slice(N)` e `slice.from`~~ — **não é preciso:** N colunas
    contíguas com o mesmo `len` e `cap` são exatamente um `extent` (spec §4.11), que a
    linguagem já tem. O que falta é a álgebra, que vem com o tensor
-   (`keel_libs/maths`).
-3. Coleções (`stack`, `queue`, `ring`) — já em `keel_libs/coll`.
+   (`hull/matrix`).
+3. Coleções (`stack`, `queue`, `ring`) — já em `hull/coll`.
 4. `string` / `strview`.
 5. `bitbuffer(W)` / `bitslice(W)`.
-6. `grid` (`box(N)`, `index(N)`) — em parte em `keel_libs/maths`.
+6. `grid` (`box(N)`, `index(N)`) — em parte em `hull/matrix`.
 7. Cooperativo: `atomic`, `chan`, `barrier`.
 
 ## 4. v2+: extensões da linguagem
@@ -91,11 +91,11 @@ está em [`design/cgen-em-keel.md`](design/cgen-em-keel.md). Aqui, só o resumo.
   `cgen` não os usa). De `str`: `strbuf`/`strview` com comparação contra
   literal C e `join_path`; de `coll`: `map` de hash com chave `strview` e
   ordenação por comparador. Não adianta iniciar o `cgen` em keel sem elas. A
-  `keel_libs` mais a base compilada em keel já é, sozinha, um passo na direção
+  `hull` mais a base compilada em keel já é, sozinha, um passo na direção
   de keel escrita em keel.
 - **Antes do porte: a varredura crítica do gerador e da spec** (decidida em
   2026-11-27, depois de fechadas as pendências da Fase 0 e liberada a versão
-  estável para a `keel_libs` e o `xprk`). O código de geração tem muitos `if`s e
+  estável para o `hull` e o `xprk`). O código de geração tem muitos `if`s e
   caminhos alternativos para coisas que são, na essência, a mesma: o que varia
   é a sintaxe com que a coisa é escrita, e não o que ela é (um `typedef`, uma
   variável de topo, um campo e um parâmetro carregam o mesmo símbolo, o mesmo
@@ -108,7 +108,7 @@ está em [`design/cgen-em-keel.md`](design/cgen-em-keel.md). Aqui, só o resumo.
   Entra em `design/` como relatório, com o que consolidar e o que cortar do
   normativo, e só então o porte começa; portar o gerador com os caminhos
   paralelos de hoje levaria a duplicação para keel.
-- **0.5.0** fecha a rodada de correções para a `keel_libs` e o `xprk`.
+- **0.5.0** fecha a rodada de correções para o `hull` e o `xprk`.
 - **A partir da 0.6.0**, após a varredura, seguem os achados da revisão 03,
   a troca do bootstrap pela base real, o léxico e `diag`. O porte então
   avança por símbolos, AST, declarações, ilhas do parser e emissor.

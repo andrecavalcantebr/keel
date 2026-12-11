@@ -127,6 +127,68 @@ aprendidas **usando** a linguagem em código de verdade, não testando-a.
   byte. *Lição:* um porte sem oráculo externo ao código portado só mede se o
   porte concorda consigo mesmo.
 
-## Fase 0 — arrumar a casa (em andamento)
+## Fase 0 — arrumar a casa (0.6.0, 2026-12-10; item 4 aberto)
 
-*(a preencher quando fechar)*
+A Fase 0 do plano (§4) estava com tudo por fazer em 2026-11-27 (a 0.5.0 foi para a
+estabilidade dos achados da `hull` e saiu sem ela). Fechou-se em 2026-12-10, na branch
+`0.6.0`, **menos o item 4 (a base real no lugar do `transform`)**, que se mostrou um
+problema de projeto, não de execução.
+
+- **O que portou.** Nada ainda: é a fase de arrumação em C. Feitos: item 1 (revisão 03:
+  X2, X3, X4, H1, Q1–Q8, Q10–Q12; X1 e Q13 são do `transform`, que sai com o item 4), item 2
+  (S2), item 3 (Q9 e M3), item 5 (linha de base), item 6 (tempo da suíte), item 7 (`#line 0`).
+- **Dificuldades.** (a) A revisão 03 contava 4 estáticas, o `grep` achou 15 variáveis de arquivo (S2 trata as 4;
+  o resto está no caderno acima). (b) O Q9 acusou 38 protótipos duplicados à mão, e ao
+  corrigi-los apareceu o Q5 de graça. (c) Dois testes antigos codificavam um acidente (Q10).
+  (d) O Q7 não se reproduz (o limite de escrita dispara antes). (e) **Item 4, a base real:**
+  a sondagem abaixo.
+- **Ganhos e prejuízos.** `stop_gen.c` 759 → 622 linhas (+ `instance_use.c`, 151);
+  `-Wshadow -Wmissing-prototypes` ligados nos três perfis, **zero** avisos; `Emit` e `Ctx`
+  não dependem mais de estado de arquivo nas 4 estáticas do S2; a suíte do `cgen` (sem o
+  golden) de mais de 10 min para 2 min 21 s, com o golden 36 s. Prejuízo: `Ctx` cresceu
+  ~190 KB (a tabela de seeds agora mora nele; ele já tinha 260 KB e é local de pilha).
+- **Métricas.** Linha de base em `test/cgen/perf-baseline.txt` (commit `v0.5.0-38`,
+  Ryzen 7 5825U): `gen_golden` 21,4 s, só o `cgen` 16,6 s, pico de arena **3 272 014** bytes
+  numa invocação, **299 731 396** somados em todas as invocações do `gen_golden`. Suíte do `cgen` 2 min 21 s.
+- **Lições.** Ver o caderno: contar com `grep` e não com a revisão; `-Wmissing-prototypes`
+  é o primeiro filtro do porte; um oráculo que depende de efeito colateral quebra; medir
+  antes de otimizar; um teste que não consegue ficar vermelho (Q7) mostra que o defeito
+  não existe, e isso também é achado.
+
+### Item 4 — a base real sob o `cgen` (aberto): o que a sondagem mostrou
+
+O plano (§4, item 4) supunha `cgen --instance` para `KLexeme`, `KAstNode`, `KSymbol` etc.
+Foi testado com o `cgen` da `ef23a34c` (o estágio 0 de hoje):
+
+1. **A API é a mesma.** Os nomes que o motor usa (`keel_buffer_T_ptr` em 308 pontos,
+   `keel_slice_char` em 862, `from`, `push`, `at`, `keel_arena_*`) existem iguais na
+   base real. A base real acrescenta `keel_arena_generation` e faz `ptr` checar contra
+   `len` (era o que se queria medir).
+2. **`--instance` não aceita tipo C do motor:** `--instance "keel.buffer.buffer KLexeme"`
+   → `invalid-instance`; `instance buffer.buffer CLex;` (typedef vindo de `import_c`) →
+   `instance-not-modifier`. É a fronteira da spec (`known-type`), não bug.
+3. **A instância nasce por uso, não por declaração, para tipo C:** `pub int f(buffer.buffer
+   CLex *b)` compila e gera os cabeçalhos; `instance buffer.buffer CLex;` não. Um módulo
+   `cgen_storage.k` que *use* cada contêiner é a via provável.
+4. **Achado A (aberto, repro mínimo):**
+   ```
+   module m;
+   import keel.buffer as buffer;
+   typedef struct { int a; } KLex;
+   instance buffer.buffer KLex;      // implementation-limit, sem posição
+   ```
+   a mesma `KLex` usada numa assinatura compila. Está no registro (`achados/README.md`).
+5. **O bloqueio de fundo é de ordem:** `engine/lexer/lexer.h` inclui
+   `keel/keel_slice_char.type.h`, ou seja, o motor em C depende da base *gerada* já para
+   declarar `KToken`, e `KToken` é o elemento de `KLexeme`. Gerar a base real exige duas
+   etapas (primeiro a família de `char`, que `--instance` faz; depois os oito tipos do
+   motor, com os cabeçalhos da primeira no caminho), e o `Makefile` do `cgen` hoje as faz
+   numa só passada pelo `transform`.
+6. **Não se testou** a troca nas 308 chamadas de `ptr` com a checagem ligada (a medida
+   que o plano pede): fica para quando o passo 5 existir.
+
+**Próximo passo exato do item 4:** (i) conferir o achado A (fix ou fronteira); (ii)
+`cgen_storage.k` com o uso de cada contêiner e a ordem em duas etapas no `Makefile`;
+(iii) com isso gerando `gen/`, rodar a suíte inteira contra a base real e tratar cada
+escrita entre `len` e `cap` como achado; (iv) só então aposentar `tools/transform`.
+Se a conferência do (i) mostrar fronteira, o `cgen_storage.k` usa uma função-âncora.

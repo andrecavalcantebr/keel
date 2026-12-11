@@ -9,7 +9,7 @@ TESTMAIN=test/cgen/unit/tool/read_source_main.c
 BIN=$(mktemp)
 trap 'rm -f "$BIN"' EXIT
 
-gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -Wall -Wextra \
+gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -I tools/cgen/gen-k/tool -Wall -Wextra \
     -fsanitize=address,undefined -fno-sanitize-recover=all -g -O0 \
     $SRC "$TESTMAIN" -o "$BIN" || {
     echo "FAIL: compile error"

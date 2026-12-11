@@ -22,7 +22,7 @@ TMPD=$(mktemp -d)
 trap 'rm -rf "$BIN" "$TMPD"' EXIT
 
 make -s -C tools/cgen >/dev/null 2>&1 || { echo "FAIL: make -C tools/cgen"; make -s -C tools/cgen 2>&1 | tail -20; exit 1; }
-gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -Wall -Wextra \
+gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -I tools/cgen/gen-k/tool -Wall -Wextra \
     -fsanitize=address,undefined -fno-sanitize-recover=all -g -O0 \
     $(find tools/cgen/src tools/cgen/gen-k -name '*.c') -o "$BIN" || { echo "FAIL: compile error (sanitized build)"; exit 1; }
 

@@ -34,17 +34,17 @@
 typedef struct { KToken name; bool wanted; } Field;
 
 static bool tok_is(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && k_em_text_is(k_em_tok(ast, i), s);
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && token_is_ident(k_em_tok(ast, i));
+    return i < ast->tokens.len && token_is_ident(emit_shared_tok(ast, i));
 }
 
 /* a name or a dimension written as a number: what an instance's arguments are */
 static bool word_or_number(const KAst *ast, size_t i) {
     if (i >= ast->tokens.len) return false;
-    KToken t = k_em_tok(ast, i);
+    KToken t = emit_shared_tok(ast, i);
     if (t.len == 0) return false;
     char c = t.ptr[0];
     return token_is_ident(t) || (c >= '0' && c <= '9');
@@ -67,7 +67,7 @@ static bool declared_in(const KAst *m, KToken name) {
     for (size_t k = 0; k < m->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&m->nodes, k);
         if (n->name_first >= n->name_end) continue;
-        KToken t = k_em_tok(m, n->name_first);
+        KToken t = emit_shared_tok(m, n->name_first);
         if (t.len == name.len && memcmp(t.ptr, name.ptr, name.len) == 0) return true;
     }
     return false;
@@ -93,7 +93,7 @@ static size_t fields_of(const KAst *m, KToken name, Field *out, size_t cap) {
     for (size_t k = 0; k < m->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&m->nodes, k);
         if (n->kind != K_AST_MODIFIER || n->name_first >= n->name_end) continue;
-        KToken t = k_em_tok(m, n->name_first);
+        KToken t = emit_shared_tok(m, n->name_first);
         if (t.len == name.len && memcmp(t.ptr, name.ptr, name.len) == 0) { mod = n; break; }
     }
     if (!mod || mod->body_first >= mod->body_end) return 0;
@@ -108,9 +108,9 @@ static size_t fields_of(const KAst *m, KToken name, Field *out, size_t cap) {
          * before the name, and the module must not declare it */
         bool value = true;
         for (size_t j = i; j < end; j++) if (tok_is(m, j, "*")) value = false;
-        if (value && end - i == 2 && ident(m, i) && ident(m, end - 1) && !declared_in(m, k_em_tok(m, i))) {
+        if (value && end - i == 2 && ident(m, i) && ident(m, end - 1) && !declared_in(m, emit_shared_tok(m, i))) {
             if (n >= cap) return 0;
-            out[n++] = (Field){ .name = k_em_tok(m, end - 1), .wanted = true };
+            out[n++] = (Field){ .name = emit_shared_tok(m, end - 1), .wanted = true };
         }
         i = end + 1;
     }
@@ -122,10 +122,10 @@ static size_t fields_of(const KAst *m, KToken name, Field *out, size_t cap) {
 static bool instance_at(const KAst *ast, const KIsland *is, const KAst **m, KToken *modifier) {
     if (is->kind != K_ISLAND_TYPE || !ident(ast, is->anchor)) return false;
     if (!tok_is(ast, is->anchor + 1, ".") || !ident(ast, is->anchor + 2)) return false;
-    const KAst *g = module_of(ast, k_em_tok(ast, is->anchor));
+    const KAst *g = module_of(ast, emit_shared_tok(ast, is->anchor));
     if (!g) return false;
     *m = g;
-    *modifier = k_em_tok(ast, is->anchor + 2);
+    *modifier = emit_shared_tok(ast, is->anchor + 2);
     return true;
 }
 
@@ -158,7 +158,7 @@ static void element_edits(Emit *e, size_t open, size_t close, const Field *f, si
         if (tok_is(ast, i, "{") || tok_is(ast, i, "(") || tok_is(ast, i, "[")) depth++;
         else if (tok_is(ast, i, "}") || tok_is(ast, i, ")") || tok_is(ast, i, "]")) depth--;
         else if (depth == 1 && tok_is(ast, i, ".") && ident(ast, i + 1)) {
-            KToken t = k_em_tok(ast, i + 1);
+            KToken t = emit_shared_tok(ast, i + 1);
             for (size_t k = 0; k < nf; k++)
                 if (f[k].name.len == t.len && memcmp(f[k].name.ptr, t.ptr, t.len) == 0) written[k] = true;
         }
@@ -168,13 +168,13 @@ static void element_edits(Emit *e, size_t open, size_t close, const Field *f, si
     if (!missing) return;
     size_t last = close - 1;                /* the element's last value token */
     if (last <= open) return;               /* `{}`: nothing written, nothing to follow */
-    size_t at = k_em_tok_end(ast, last);
+    size_t at = emit_shared_tok_end(ast, last);
     if (at <= a || at > b) return;
     /* `, .state = {0}` after the last value; after a trailing comma, no comma */
     bool comma = !tok_is(ast, last, ",");
     size_t need = 0;
     for (size_t k = 0; k < nf; k++) if (!written[k]) need += f[k].name.len + 11;
-    char *w = k_em_scratch(e, need + 1);
+    char *w = emit_shared_scratch(e, need + 1);
     if (!w) return;
     size_t q = 0;
     for (size_t k = 0; k < nf; k++) {
@@ -186,7 +186,7 @@ static void element_edits(Emit *e, size_t open, size_t close, const Field *f, si
         memcpy(w + q, f[k].name.ptr, f[k].name.len); q += f[k].name.len;
         memcpy(w + q, " = {0}", 6); q += 6;
     }
-    k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = w, .text_len = q });
+    emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = w, .text_len = q });
 }
 
 void k_em_edits_routine(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt) {

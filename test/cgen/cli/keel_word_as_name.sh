@@ -1,9 +1,9 @@
 #!/bin/sh
 # A keel word as a file-scope name, followed by a declaration whose visibility word has the same
-# spelling (achados 2026-11-25, A1): `k_em_decl_edits` pushed the visibility edit for the keyword
+# spelling (achados 2026-11-25, A1): `emit_decls_decl_edits` pushed the visibility edit for the keyword
 # position, and the renaming loop pushed a second `EDIT_RENAME` at that same offset (the parser
 # leaves a named island there too, since the spelling matches a declared symbol). The subtraction in
-# `k_em_copy_edited` underflowed and read past the source, caught only by accident at `LINE_CAP`.
+# `emit_lines_copy_edited` underflowed and read past the source, caught only by accident at `LINE_CAP`.
 # Expected by hand: the warning stays (keel-name-shadowed; the word is still legal as a name), but the
 # module compiles, with the symbol renamed like any other — `owner_pub`, `owner_value` — and nothing
 # else. The control (no homonymous declaration using the word as a construction) keeps working.

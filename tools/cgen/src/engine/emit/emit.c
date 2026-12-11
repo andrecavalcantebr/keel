@@ -38,12 +38,12 @@ static bool analyzer_is_idle(Emit *e, const KAstNode *fn, unsigned j) {
         bool ok = e->ok;
         size_t limit = e->limit, limit_line = e->limit_line, refuse_tok = e->refuse_tok, n = e->n, scratch_n = e->scratch_n;
         const char *refuse_what = e->refuse_what;
-        const char *cap = k_em_take_cap(e);
+        const char *cap = emit_shared_take_cap(e);
         fn_analyzers[j](e, fn, 0, e->ast->source.len, probe, &cnt);
         bool idle = cnt == 0 && e->ok == ok && e->limit == limit && e->refuse_tok == refuse_tok;
         e->ok = ok; e->limit = limit; e->limit_line = limit_line; e->refuse_tok = refuse_tok;
         e->refuse_what = refuse_what; e->n = n; e->scratch_n = scratch_n;
-        k_em_note_cap(e, cap);
+        emit_shared_note_cap(e, cap);
         e->idle_probed |= 1u << j;
         if (idle) e->idle_mask |= 1u << j;
     }
@@ -53,15 +53,15 @@ static bool analyzer_is_idle(Emit *e, const KAstNode *fn, unsigned j) {
 void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     if (n->is_draft) {
-        size_t start = k_em_first_off(e, n), end = k_em_last_end(e, n);
+        size_t start = emit_shared_first_off(e, n), end = emit_shared_last_end(e, n);
         if (start < a) start = a;
         if (end >= b) end = b - (b > a && ast->source.ptr[b - 1] == '\n');
         if (end > start)
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = start, .skip = end - start });
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = start, .skip = end - start });
         return;
     }
     size_t entry = *cnt;
-    if (!k_em_decl_edits(e, n, a, b, ed, cnt)) return;
+    if (!emit_decls_decl_edits(e, n, a, b, ed, cnt)) return;
     /* the constructions of a function body (backend §5): each file adds its edits
      * in [a, b); the new ones are sorted in among the rename edits of this node */
     if (n->kind == K_AST_FUNCTION) {
@@ -72,20 +72,20 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
                 Edit probe[MAX_EDITS];
                 size_t pc = 0;
                 fn_analyzers[j](e, n, a, b, probe, &pc);
-                if (pc != 0) k_em_refuse(e, n->first, "an analyzer judged idle made edits (CGEN_CHECK_IDLE)");
+                if (pc != 0) emit_shared_refuse(e, n->first, "an analyzer judged idle made edits (CGEN_CHECK_IDLE)");
 #endif
                 continue;
             }
             fn_analyzers[j](e, n, a, b, ed, cnt);
         }
-        k_em_sort_edits(ed, before, *cnt);
+        emit_shared_sort_edits(ed, before, *cnt);
     }
     /* an `array` variable at file scope (array.c) */
     if (n->kind == K_AST_VARIABLE) {
         size_t before = *cnt;
         k_em_edits_array(e, n, a, b, ed, cnt);
         k_em_edits_routine(e, n, a, b, ed, cnt);
-        k_em_sort_edits(ed, before, *cnt);
+        emit_shared_sort_edits(ed, before, *cnt);
     }
     /* the uses of another module's names, by their islands (uses.c) */
     if (n->kind != K_AST_MODULE && n->kind != K_AST_IMPORT) k_em_edits_uses(e, n, a, b, ed, cnt);
@@ -93,17 +93,17 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
     if (n->kind == K_AST_FUNCTION) {
         size_t before = *cnt;
         k_em_edits_else_tail(e, n, a, b, ed, cnt);
-        k_em_sort_edits(ed, before, *cnt);
+        emit_shared_sort_edits(ed, before, *cnt);
     }
     /* the `array` fields of a struct (array.c); an extent's columns are its own (extent.c) */
     if (n->kind == K_AST_TYPE && !k_em_is_extent(ast, n)) {
         k_em_edits_struct_arrays(e, n, a, b, ed, cnt);
-        k_em_sort_edits(ed, entry, *cnt);
+        emit_shared_sort_edits(ed, entry, *cnt);
     }
     /* the prelude's static_assert in C11 (backend §4.2, §9): only the keyword changes */
-    if (n->kind == K_AST_OPAQUE && !e->opt.c23 && k_em_text_is(k_em_tok(ast, n->first), "static_assert")) {
-        size_t at = k_em_tok_off(ast, n->first);
+    if (n->kind == K_AST_OPAQUE && !e->opt.c23 && emit_shared_text_is(emit_shared_tok(ast, n->first), "static_assert")) {
+        size_t at = emit_shared_tok_off(ast, n->first);
         if (at >= a && at < b)
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_ASSERT, .at = at, .skip = k_em_tok(ast, n->first).len, .name_tok = 0, .is_type = false });
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_ASSERT, .at = at, .skip = emit_shared_tok(ast, n->first).len, .name_tok = 0, .is_type = false });
     }
 }

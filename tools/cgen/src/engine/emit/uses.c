@@ -7,7 +7,7 @@
  *   call  `length/1 → coll_stack_i32_length &1`    a verb; `&k`: argument k by address
  *
  * A use whose name the module declares itself is renamed by the lexical rule of
- * emit.c (k_em_declared_at); the rest, the foreign uses, are renamed here: the
+ * emit.c (emit_shared_declared_at); the rest, the foreign uses, are renamed here: the
  * written tokens are replaced by the symbol, and `&` goes before each argument
  * a mark names. The .c then includes the .h of each module and instance it
  * uses (rule 4): the imported modules in the order of the imports, then the
@@ -57,7 +57,7 @@ static size_t span_end(const KAst *ast, size_t anchor, const Detail *d) {
     while (q < d->left_len) {
         if (d->left[q] == ' ') { q++; continue; }
         if (i >= ast->tokens.len) return NO_TOKEN;
-        KToken t = k_em_tok(ast, i);
+        KToken t = emit_shared_tok(ast, i);
         if (t.len == 0 || q + t.len > d->left_len || memcmp(d->left + q, t.ptr, t.len) != 0) return NO_TOKEN;
         q += t.len;
         i++;
@@ -67,7 +67,7 @@ static size_t span_end(const KAst *ast, size_t anchor, const Detail *d) {
 
 /* The qualifier from its first identifier through its last. */
 static const KModule *qualifier_at(const KAst *ast, size_t first, size_t last, bool published) {
-    KToken start = k_em_tok(ast, first), end = k_em_tok(ast, last);
+    KToken start = emit_shared_tok(ast, first), end = emit_shared_tok(ast, last);
     keel_slice_char name = { (size_t)(end.ptr + end.len - start.ptr), start.ptr };
     return names_module_qualifier(ast->symbols, name, published);
 }
@@ -78,14 +78,14 @@ static size_t header_of_use(const KAst *ast, const KIsland *is, const Detail *d,
                             const char *ext, char *path, size_t cap) {
     const KModule *owner = NULL;
     size_t i = is->anchor;
-    KToken first = k_em_tok(ast, i);
+    KToken first = emit_shared_tok(ast, i);
     if (is->kind == K_ISLAND_TYPE &&
-        (k_em_text_is(first, "struct") || k_em_text_is(first, "union") || k_em_text_is(first, "enum")))
-        first = k_em_tok(ast, ++i);
+        (emit_shared_text_is(first, "struct") || emit_shared_text_is(first, "union") || emit_shared_text_is(first, "enum")))
+        first = emit_shared_tok(ast, ++i);
 
     if (ast->symbols && token_is_ident(first)) {
         size_t last = i;
-        while (k_em_text_is(k_em_tok(ast, last + 1), ".") && token_is_ident(k_em_tok(ast, last + 2)))
+        while (emit_shared_text_is(emit_shared_tok(ast, last + 1), ".") && token_is_ident(emit_shared_tok(ast, last + 2)))
             last += 2;
         /* Leave at least one component for the member. A tag may leave two. */
         for (size_t q = last; q >= i + 4 && !owner; q -= 2)
@@ -102,7 +102,7 @@ static bool declared_here(const KAst *ast, const Detail *d) {
         /* `import bview types;` names a module, not a declaration of this one: the type `bview` it
            injects is foreign (an import's name is a qualifier, spec §4.1) */
         if (n->kind == K_AST_IMPORT || n->kind == K_AST_IMPORT_C || k == ast->module) continue;
-        KToken t = k_em_tok(ast, n->name_first);
+        KToken t = emit_shared_tok(ast, n->name_first);
         size_t nm = 0;
         while (nm < d->left_len && d->left[nm] != ' ') nm++;
         if (t.len == nm && memcmp(t.ptr, d->left, nm) == 0) return true;
@@ -117,7 +117,7 @@ static bool own_protocol_call(const KAst *ast, const Detail *d) {
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end) continue;
-        KToken t = k_em_tok(ast, n->name_first);
+        KToken t = emit_shared_tok(ast, n->name_first);
         size_t nm = 0;
         while (nm < d->left_len && d->left[nm] != ' ') nm++;
         if (t.len == nm && memcmp(t.ptr, d->left, nm) == 0) return k_em_over_protocol(ast, n);
@@ -159,21 +159,21 @@ static bool marks_of3(const Detail *d, unsigned *amp, unsigned *type, unsigned *
 /* The first token of each argument of the call whose `(` is `open`; false when
  * the call is not well formed. */
 static bool call_args(const KAst *ast, size_t open, size_t first[17], size_t last[17], size_t *argc) {
-    if (open >= ast->tokens.len || !k_em_text_is(k_em_tok(ast, open), "(")) return false;
+    if (open >= ast->tokens.len || !emit_shared_text_is(emit_shared_tok(ast, open), "(")) return false;
     size_t depth = 0, start = open + 1;
     *argc = 0;
     for (size_t j = open + 1; j < ast->tokens.len; j++) {
-        KToken t = k_em_tok(ast, j);
-        if (k_em_text_is(t, "(") || k_em_text_is(t, "[") || k_em_text_is(t, "{")) depth++;
-        else if (depth > 0 && (k_em_text_is(t, ")") || k_em_text_is(t, "]") || k_em_text_is(t, "}"))) depth--;
-        else if (depth == 0 && (k_em_text_is(t, ",") || k_em_text_is(t, ")"))) {
+        KToken t = emit_shared_tok(ast, j);
+        if (emit_shared_text_is(t, "(") || emit_shared_text_is(t, "[") || emit_shared_text_is(t, "{")) depth++;
+        else if (depth > 0 && (emit_shared_text_is(t, ")") || emit_shared_text_is(t, "]") || emit_shared_text_is(t, "}"))) depth--;
+        else if (depth == 0 && (emit_shared_text_is(t, ",") || emit_shared_text_is(t, ")"))) {
             if (j > start) {
                 if (*argc == 16) return false;
                 first[++*argc] = start;
                 last[*argc] = j;
             }
             start = j + 1;
-            if (k_em_text_is(t, ")")) return true;
+            if (emit_shared_text_is(t, ")")) return true;
         }
     }
     return false;
@@ -207,18 +207,18 @@ bool k_em_foreign_island(const KAst *ast, const KIsland *is) {
 static const KAst *callee_module(const KAst *ast, size_t anchor, size_t end, size_t *name) {
     if (!ast->symbols) return NULL;
     *name = end - 1;
-    if (end - anchor >= 3 && k_em_text_is(k_em_tok(ast, end - 2), ".")) {
+    if (end - anchor >= 3 && emit_shared_text_is(emit_shared_tok(ast, end - 2), ".")) {
         const KModule *module = qualifier_at(ast, anchor, end - 3, false);
         return module ? module->ast : NULL;
     }
     if (end - anchor != 1) return NULL;
-    KToken f = k_em_tok(ast, anchor);
+    KToken f = emit_shared_tok(ast, anchor);
     const KSymbol *s = names_resolve(ast->symbols, (keel_slice_char){ f.len, (char *)f.ptr });
     if (s && s->kind == K_SYM_FUNCTION && s->origin) return s->origin->ast;
     for (size_t k = 0; k < ast->nodes.len; k++) {   /* a verb of this module */
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->kind == K_AST_FUNCTION && n->name_first < n->name_end) {
-            KToken t = k_em_tok(ast, n->name_first);
+            KToken t = emit_shared_tok(ast, n->name_first);
             if (t.len == f.len && memcmp(t.ptr, f.ptr, f.len) == 0) return ast;
         }
     }
@@ -232,30 +232,30 @@ static int returns_type_pointer(const KAst *m, KToken name, size_t argc, size_t 
     for (size_t i = 0; i < m->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&m->nodes, i);
         if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end || n->name_first < 2) continue;
-        KToken t = k_em_tok(m, n->name_first);
+        KToken t = emit_shared_tok(m, n->name_first);
         if (t.len != name.len || memcmp(t.ptr, name.ptr, t.len) != 0) continue;
         size_t open = n->name_first + 1;
-        if (open >= n->end || !k_em_text_is(k_em_tok(m, open), "(")) continue;
+        if (open >= n->end || !emit_shared_text_is(emit_shared_tok(m, open), "(")) continue;
         /* the parameters: their first tokens, top-level */
         size_t pf[17], count = 0, depth = 0, start = open + 1;
         for (size_t j = open + 1; j < n->end; j++) {
-            KToken x = k_em_tok(m, j);
-            if (k_em_text_is(x, "(") || k_em_text_is(x, "[")) depth++;
-            else if (depth > 0 && (k_em_text_is(x, ")") || k_em_text_is(x, "]"))) depth--;
-            else if (depth == 0 && (k_em_text_is(x, ",") || k_em_text_is(x, ")"))) {
-                if (j > start && !(j == start + 1 && k_em_text_is(k_em_tok(m, start), "void"))) {
+            KToken x = emit_shared_tok(m, j);
+            if (emit_shared_text_is(x, "(") || emit_shared_text_is(x, "[")) depth++;
+            else if (depth > 0 && (emit_shared_text_is(x, ")") || emit_shared_text_is(x, "]"))) depth--;
+            else if (depth == 0 && (emit_shared_text_is(x, ",") || emit_shared_text_is(x, ")"))) {
+                if (j > start && !(j == start + 1 && emit_shared_text_is(emit_shared_tok(m, start), "void"))) {
                     if (count == 16) break;
                     pf[++count] = start;
                 }
                 start = j + 1;
-                if (k_em_text_is(x, ")")) break;
+                if (emit_shared_text_is(x, ")")) break;
             }
         }
         if (count != argc || k > count) continue;
-        if (!k_em_text_is(k_em_tok(m, pf[k]), "type")) continue;
-        KToken x = k_em_tok(m, pf[k] + 1);
-        bool ptr = k_em_text_is(k_em_tok(m, n->name_first - 1), "*");
-        KToken r = k_em_tok(m, n->name_first - 2);
+        if (!emit_shared_text_is(emit_shared_tok(m, pf[k]), "type")) continue;
+        KToken x = emit_shared_tok(m, pf[k] + 1);
+        bool ptr = emit_shared_text_is(emit_shared_tok(m, n->name_first - 1), "*");
+        KToken r = emit_shared_tok(m, n->name_first - 2);
         return ptr && r.len == x.len && memcmp(r.ptr, x.ptr, x.len) == 0;
     }
     return -1;
@@ -271,27 +271,27 @@ static unsigned selection_mask(const KAst *m, KToken name, size_t argc) {
     for (size_t i = 0; i < m->nodes.len && !mask; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&m->nodes, i);
         if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end) continue;
-        KToken t = k_em_tok(m, n->name_first);
+        KToken t = emit_shared_tok(m, n->name_first);
         if (t.len != name.len || memcmp(t.ptr, name.ptr, t.len) != 0) continue;
         size_t open = n->name_first + 1;
-        if (open >= n->end || !k_em_text_is(k_em_tok(m, open), "(")) continue;
+        if (open >= n->end || !emit_shared_text_is(emit_shared_tok(m, open), "(")) continue;
         size_t pf[17], count = 0, depth = 0, start = open + 1;
         for (size_t j = open + 1; j < n->end; j++) {
-            KToken x = k_em_tok(m, j);
-            if (k_em_text_is(x, "(") || k_em_text_is(x, "[")) depth++;
-            else if (depth > 0 && (k_em_text_is(x, ")") || k_em_text_is(x, "]"))) depth--;
-            else if (depth == 0 && (k_em_text_is(x, ",") || k_em_text_is(x, ")"))) {
+            KToken x = emit_shared_tok(m, j);
+            if (emit_shared_text_is(x, "(") || emit_shared_text_is(x, "[")) depth++;
+            else if (depth > 0 && (emit_shared_text_is(x, ")") || emit_shared_text_is(x, "]"))) depth--;
+            else if (depth == 0 && (emit_shared_text_is(x, ",") || emit_shared_text_is(x, ")"))) {
                 if (j > start && count < 16) pf[++count] = start;
                 start = j + 1;
-                if (k_em_text_is(x, ")")) break;
+                if (emit_shared_text_is(x, ")")) break;
             }
         }
         if (count != argc) continue;
         for (size_t k = 1; k <= count; k++) {
-            if (!k_em_text_is(k_em_tok(m, pf[k]), "type")) continue;
-            KToken x = k_em_tok(m, pf[k] + 1);
+            if (!emit_shared_text_is(emit_shared_tok(m, pf[k]), "type")) continue;
+            KToken x = emit_shared_tok(m, pf[k] + 1);
             for (size_t b = mn->type_first; b < mn->type_end; b++) {
-                KToken y = k_em_tok(m, b);
+                KToken y = emit_shared_tok(m, b);
                 if (token_is_ident(y) && y.len == x.len && memcmp(y.ptr, x.ptr, x.len) == 0) mask |= 1u << k;
             }
         }
@@ -312,7 +312,7 @@ static bool foreign_in(const KAst *ast, size_t a, size_t b) {
  * declaration writes it (a decimal), from the array island `name [d0, ...]`. */
 static bool array_dim0(const KAst *ast, size_t tok, const char **p, size_t *len, bool *binder) {
     if (binder) *binder = false;
-    KToken t = k_em_tok(ast, tok);
+    KToken t = emit_shared_tok(ast, tok);
     /* the declaration the use sees: the nearest one before it, in its function (two
      * functions may name their tables alike, `steps[3]` and `steps[2]`) */
     const KIsland *best = NULL;
@@ -391,7 +391,7 @@ bool k_em_handles_use(const KAst *ast, const KIsland *is) {
         if (foreign_in(ast, first[k], last[k])) return false;
         size_t name;
         const KAst *m = callee_module(ast, is->anchor, end, &name);
-        if (!m || returns_type_pointer(m, k_em_tok(ast, name), argc, k) < 0) return false;
+        if (!m || returns_type_pointer(m, emit_shared_tok(ast, name), argc, k) < 0) return false;
     }
     return true;
 }
@@ -400,14 +400,14 @@ bool k_em_handles_use(const KAst *ast, const KIsland *is) {
  * rule 8): the island's anchor is the declarator's name */
 bool k_em_handles_implicit_init(const KAst *ast, const KIsland *is) {
     if (is->kind != K_ISLAND_IMPLICIT_INIT || is->anchor + 1 >= ast->tokens.len) return false;
-    KToken next = k_em_tok(ast, is->anchor + 1);
-    return k_em_text_is(next, ";") || k_em_text_is(next, ",");
+    KToken next = emit_shared_tok(ast, is->anchor + 1);
+    return emit_shared_text_is(next, ";") || emit_shared_text_is(next, ",");
 }
 
 /* `ref` in a declaration (spec §4.12) is the language's: the word goes, with
  * the blanks after it */
 bool k_em_handles_ref(const KAst *ast, const KIsland *is) {
-    return is->kind == K_ISLAND_REF && is->anchor + 1 < ast->tokens.len && k_em_text_is(k_em_tok(ast, is->anchor), "ref");
+    return is->kind == K_ISLAND_REF && is->anchor + 1 < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, is->anchor), "ref");
 }
 
 /* A type or a constant of the generic that the instance declares (backend §4.3, rule 1):
@@ -419,9 +419,9 @@ bool k_em_own_declaration(const Emit *e, const char *sym, size_t len) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, k);
         if ((n->kind != K_AST_TYPE && n->kind != K_AST_CONSTEXPR) || n->name_first >= n->name_end) continue;
         if (!k_em_generic_out(e->ast, n)) continue;
-        KToken t = k_em_tok(e->ast, n->name_first);
+        KToken t = emit_shared_tok(e->ast, n->name_first);
         char m[NAME_CAP];
-        size_t ml = k_mangle_decl(e->module, (keel_slice_char){ t.len, (char *)t.ptr }, false, (keel_slice_char){ sizeof m, m });
+        size_t ml = emit_mangle_decl(e->module, (keel_slice_char){ t.len, (char *)t.ptr }, false, (keel_slice_char){ sizeof m, m });
         if (ml <= sizeof m && ml == len && memcmp(m, sym, len) == 0) return true;
     }
     return false;
@@ -435,15 +435,15 @@ void k_em_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
         if (is->anchor < n->first || is->anchor >= n->end) continue;
         if (k_em_parallel_interrupted(e, is, a, b, ed, cnt)) continue;
         if (k_em_handles_implicit_init(ast, is)) {
-            size_t at = k_em_tok_end(ast, is->anchor);
+            size_t at = emit_shared_tok_end(ast, is->anchor);
             if (at > a && at <= b)
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = " = {0}", .text_len = 6 });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = " = {0}", .text_len = 6 });
             continue;
         }
         if (k_em_handles_ref(ast, is)) {
-            size_t at = k_em_tok_off(ast, is->anchor), to = k_em_tok_off(ast, is->anchor + 1);
+            size_t at = emit_shared_tok_off(ast, is->anchor), to = emit_shared_tok_off(ast, is->anchor + 1);
             if (at >= a && at < b)
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = to - at });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = to - at });
             continue;
         }
         if (!k_em_handles_use(ast, is)) {
@@ -455,11 +455,11 @@ void k_em_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
                 !marks_of3(&o, &amp, &type, &dim, &deref) || dim || (amp | deref) == 0 ||
                 (end = span_end(ast, is->anchor, &o)) == NO_TOKEN || !call_args(ast, end, f, l, &n_args)) continue;
             for (size_t k = 1; k <= n_args; k++) {
-                size_t p = k_em_tok_off(ast, f[k]);
+                size_t p = emit_shared_tok_off(ast, f[k]);
                 if ((amp & (1u << k)) && p >= a && p < b)
-                    k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "&", .text_len = 1 });
+                    emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "&", .text_len = 1 });
                 if ((deref & (1u << k)) && p >= a && p < b)
-                    k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "*", .text_len = 1 });
+                    emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "*", .text_len = 1 });
             }
             continue;
         }
@@ -467,7 +467,7 @@ void k_em_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
         detail_of(ast, is, &d);
         if (is->kind == K_ISLAND_TYPE && k_em_own_declaration(e, d.sym, d.sym_len)) continue;   /* decls.c names it */
         size_t end = span_end(ast, is->anchor, &d);
-        size_t at = k_em_tok_off(ast, is->anchor);
+        size_t at = emit_shared_tok_off(ast, is->anchor);
         unsigned amp = 0, type = 0, dim = 0, deref = 0;
         size_t first[17], last[17], argc = 0;
         unsigned sel = 0;
@@ -476,82 +476,82 @@ void k_em_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
             call_args(ast, end, first, last, &argc);
             size_t name;
             const KAst *m = callee_module(ast, is->anchor, end, &name);
-            if (m && m != ast) sel = selection_mask(m, k_em_tok(ast, name), argc);
+            if (m && m != ast) sel = selection_mask(m, emit_shared_tok(ast, name), argc);
         }
         if (at >= a && at < b) {
             /* the written name is replaced whole: a rename inside it (`grid(DIM) f32`) goes */
-            k_em_drop_edits(ed, cnt, at, k_em_tok_end(ast, end - 1));
+            emit_shared_drop_edits(ed, cnt, at, emit_shared_tok_end(ast, end - 1));
             /* the cast of a `X *` result, before the call (backend §5.16, rule 2) */
             for (size_t k = 1; k <= argc; k++) {
                 if (!(type & (1u << k))) continue;
                 size_t name;
                 const KAst *m = callee_module(ast, is->anchor, end, &name);
-                if (m && returns_type_pointer(m, k_em_tok(ast, name), argc, k) == 1) {
-                    k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = "(", .text_len = 1 });
-                    k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = at, .skip = 0, .tok_a = first[k], .tok_b = last[k] });
-                    k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = " *)", .text_len = 3 });
+                if (m && returns_type_pointer(m, emit_shared_tok(ast, name), argc, k) == 1) {
+                    emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = "(", .text_len = 1 });
+                    emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = at, .skip = 0, .tok_a = first[k], .tok_b = last[k] });
+                    emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = " *)", .text_len = 3 });
                 }
             }
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok_end(ast, end - 1) - at,
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit_shared_tok_end(ast, end - 1) - at,
                 .text = d.sym, .text_len = d.sym_len });
         }
         for (size_t k = 1; k <= argc; k++) {
-            size_t p = k_em_tok_off(ast, first[k]), q = k_em_tok_end(ast, last[k] - 1);
+            size_t p = emit_shared_tok_off(ast, first[k]), q = emit_shared_tok_end(ast, last[k] - 1);
             if (p < a || p >= b) continue;
             if (sel & (1u << k)) {
                 /* a selecting type leaves the call, with its comma (backend §5.16, rule 3) */
-                size_t from = p, to = k < argc ? k_em_tok_off(ast, first[k + 1]) : q;
-                if (k == argc && k > 1) from = k_em_tok_end(ast, last[k - 1] - 1);
+                size_t from = p, to = k < argc ? emit_shared_tok_off(ast, first[k + 1]) : q;
+                if (k == argc && k > 1) from = emit_shared_tok_end(ast, last[k - 1] - 1);
                 if (to > b) { e->ok = false; return; }
-                k_em_drop_edits(ed, cnt, from, to);
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = from, .skip = to - from });
+                emit_shared_drop_edits(ed, cnt, from, to);
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = from, .skip = to - from });
                 continue;
             }
             if (amp & (1u << k))
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "&", .text_len = 1 });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "&", .text_len = 1 });
             if (deref & (1u << k))
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "*", .text_len = 1 });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "*", .text_len = 1 });
             if (dim & (1u << k)) {
                 /* the array's dimension 0, from the declaration, as one argument more */
                 const char *dp;
                 size_t dl;
                 bool bound;
                 if (!array_dim0(ast, first[k], &dp, &dl, &bound) || q > b) {
-                    k_em_refuse(e, first[k], "an `array` dimension that is not a number or a binder");
+                    emit_shared_refuse(e, first[k], "an `array` dimension that is not a number or a binder");
                     return;
                 }
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = ", ", .text_len = 2 });
-                if (bound) k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = "keel__", .text_len = 6 });
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = dp, .text_len = dl });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = ", ", .text_len = 2 });
+                if (bound) emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = "keel__", .text_len = 6 });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = dp, .text_len = dl });
             }
             if (type & (1u << k)) {
                 /* T -> sizeof(T), alignof(T): the type is copied twice, with its renames */
                 if (q > b) { e->ok = false; return; }
-                k_em_drop_edits(ed, cnt, p, q);
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "sizeof(", .text_len = 7 });
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = p, .skip = q - p, .tok_a = first[k], .tok_b = last[k] });
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = "), ", .text_len = 3 });
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = align, .text_len = strlen(align) });
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = q, .skip = 0, .tok_a = first[k], .tok_b = last[k] });
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = ")", .text_len = 1 });
+                emit_shared_drop_edits(ed, cnt, p, q);
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = 0, .text = "sizeof(", .text_len = 7 });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = p, .skip = q - p, .tok_a = first[k], .tok_b = last[k] });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = "), ", .text_len = 3 });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = align, .text_len = strlen(align) });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = q, .skip = 0, .tok_a = first[k], .tok_b = last[k] });
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = q, .skip = 0, .text = ")", .text_len = 1 });
             }
         }
     }
     /* C11 spells the C23 keywords of alignment with an underscore (backend §9.1) */
     if (!e->opt.c23)
-        for (size_t i = k_em_first_tok_from(ast, n->first, n->end, a); i < n->end && e->ok; i++) {
-            KToken t = k_em_tok(ast, i);
-            size_t at = k_em_tok_off(ast, i);
+        for (size_t i = emit_shared_first_tok_from(ast, n->first, n->end, a); i < n->end && e->ok; i++) {
+            KToken t = emit_shared_tok(ast, i);
+            size_t at = emit_shared_tok_off(ast, i);
             if (at >= b) break;
             bool taken = false;   /* already rewritten whole (an erased `alignof(T)`) */
             for (size_t k = 0; k < *cnt; k++) if (ed[k].at == at && ed[k].skip > t.len) taken = true;
             if (taken) continue;
-            if (k_em_text_is(t, "alignof"))
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = t.len, .text = "_Alignof", .text_len = 8 });
-            else if (k_em_text_is(t, "alignas"))
-                k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = t.len, .text = "_Alignas", .text_len = 8 });
+            if (emit_shared_text_is(t, "alignof"))
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = t.len, .text = "_Alignof", .text_len = 8 });
+            else if (emit_shared_text_is(t, "alignas"))
+                emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = t.len, .text = "_Alignas", .text_len = 8 });
         }
-    k_em_sort_edits(ed, 0, *cnt);
+    emit_shared_sort_edits(ed, 0, *cnt);
 }
 
 /* The symbol of a type spelled `spelled` ("buffer i32"): the one a type island
@@ -588,14 +588,14 @@ bool k_em_type_by_value(const KAst *ast, const char *sym, size_t len) {
             const KAstNode *m = keel_buffer_KAstNode_ptr(&g->nodes, q);
             if (m->kind != K_AST_MODIFIER) continue;
             for (size_t j = m->name_first; j < m->end; j++)
-                if (k_em_text_is(k_em_tok(g, j), "byref")) return false;
+                if (emit_shared_text_is(emit_shared_tok(g, j), "byref")) return false;
             return true;
         }
     }
     return false;
 }
 
-/* For k_em_put_range, the copy by tokens: the use anchored at token i. 1 with
+/* For emit_shared_put_range, the copy by tokens: the use anchored at token i. 1 with
  * the symbol to write instead of tokens [i, end) (none for a call of the
  * module's own verb, which emit.c renames) and the first tokens of the
  * arguments that take `&`; 0 when there is no use there; -1 when the use needs
@@ -645,7 +645,7 @@ void k_em_h_forward_decls(Emit *e) {
             Detail d;
             detail_of(ast, is, &d);
             size_t end = span_end(ast, is->anchor, &d);
-            if (end >= ast->tokens.len || !k_em_text_is(k_em_tok(ast, end), "*")) continue;   /* by value: k_em_h_type_includes */
+            if (end >= ast->tokens.len || !emit_shared_text_is(emit_shared_tok(ast, end), "*")) continue;   /* by value: k_em_h_type_includes */
             if (k_em_sym_is_tags_named(ast, d.sym, d.sym_len, d.left, d.left_len)) continue;   /* an enum: its .type.h, see k_em_h_type_includes */
             if (k_em_own_instance(e, d.sym, d.sym_len)) continue;
             char own[NAME_CAP], hp[NAME_CAP];
@@ -659,7 +659,7 @@ void k_em_h_forward_decls(Emit *e) {
                 Detail od;
                 if (o->kind != K_ISLAND_TYPE || !k_em_handles_use(ast, o) || !detail_of(ast, o, &od)) continue;
                 size_t oe = span_end(ast, o->anchor, &od);
-                if (oe >= ast->tokens.len || !k_em_text_is(k_em_tok(ast, oe), "*")) continue;
+                if (oe >= ast->tokens.len || !emit_shared_text_is(emit_shared_tok(ast, oe), "*")) continue;
                 const KAstNode *on = NULL;
                 for (size_t q = 0; q < ast->nodes.len; q++) {
                     const KAstNode *x = keel_buffer_KAstNode_ptr(&ast->nodes, q);
@@ -669,11 +669,11 @@ void k_em_h_forward_decls(Emit *e) {
                 seen = on && od.sym_len == d.sym_len && memcmp(od.sym, d.sym, d.sym_len) == 0;
             }
             if (seen) continue;
-            k_emit_raw(&e->w, (keel_slice_char){ 15, (char *)"typedef struct " });
-            k_emit_raw(&e->w, (keel_slice_char){ d.sym_len, (char *)d.sym });
-            k_emit_raw(&e->w, (keel_slice_char){ 1, (char *)" " });
-            k_emit_raw(&e->w, (keel_slice_char){ d.sym_len, (char *)d.sym });
-            k_emit_raw(&e->w, (keel_slice_char){ 2, (char *)";\n" });
+            emit_writer_raw(&e->w, (keel_slice_char){ 15, (char *)"typedef struct " });
+            emit_writer_raw(&e->w, (keel_slice_char){ d.sym_len, (char *)d.sym });
+            emit_writer_raw(&e->w, (keel_slice_char){ 1, (char *)" " });
+            emit_writer_raw(&e->w, (keel_slice_char){ d.sym_len, (char *)d.sym });
+            emit_writer_raw(&e->w, (keel_slice_char){ 2, (char *)";\n" });
         }
     }
 }
@@ -687,7 +687,7 @@ void k_em_h_type_includes(Emit *e) {
     size_t rank[MAX_INCLUDES];
     char own[NAME_CAP];
     size_t ol = k_em_own_type_path(e, own, sizeof own);
-    if (ol && !k_em_add_include(&s, own, ol)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+    if (ol && !k_em_add_include(&s, own, ol)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     size_t first = s.n;   /* the own .type.h is written by emit.c */
     if (e->inst && e->inst->proto_fn.len && !e->inst->proto_array) {
         /* the concrete type of a function over a protocol, ahead (backend §5.19, rule 4):
@@ -696,7 +696,7 @@ void k_em_h_type_includes(Emit *e) {
         char cp[NAME_CAP];
         size_t cl = k_em_header_of(ast, e->inst->proto_concrete.ptr, e->inst->proto_concrete.len, ".type.h", cp, sizeof cp);
         if (cl) {
-            if (!k_em_add_include(&s, cp, cl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+            if (!k_em_add_include(&s, cp, cl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
             rank[s.n - 1] = 0;
         }
     }
@@ -713,7 +713,7 @@ void k_em_h_type_includes(Emit *e) {
         Detail d;
         detail_of(ast, is, &d);
         size_t end = span_end(ast, is->anchor, &d);
-        if (end < ast->tokens.len && k_em_text_is(k_em_tok(ast, end), "*") && !k_em_sym_is_tags_named(ast, d.sym, d.sym_len, d.left, d.left_len)) continue;   /* by pointer: forward */
+        if (end < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, end), "*") && !k_em_sym_is_tags_named(ast, d.sym, d.sym_len, d.left, d.left_len)) continue;   /* by pointer: forward */
         if (k_em_own_instance(e, d.sym, d.sym_len)) continue;
         char path[NAME_CAP];
         size_t pl = k_em_arg_header(e, d.sym, d.sym_len, ".type.h", path, sizeof path);
@@ -723,7 +723,7 @@ void k_em_h_type_includes(Emit *e) {
         if (!pl && k_em_plain_arg(e, d.sym, d.sym_len)) continue;   /* a C type: no header of keel */
         if (!pl) { e->ok = false; return; }
         size_t before = s.n;
-        if (!k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (!k_em_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
         if (s.n > before) rank[s.n - 1] = k_em_import_rank(ast, d.sym, d.sym_len);
     }
     /* A binder may need a complete type in a public signature or in an extent
@@ -737,17 +737,17 @@ void k_em_h_type_includes(Emit *e) {
         size_t end = extent ? n->end : n->body_first - 1;
         for (size_t j = n->first; j < end && e->ok; j++) {
             keel_slice_char arg;
-            KToken t = k_em_tok(ast, j);
-            bool member = j > 0 && (k_em_text_is(k_em_tok(ast, j - 1), ".") || k_em_text_is(k_em_tok(ast, j - 1), "->"));
+            KToken t = emit_shared_tok(ast, j);
+            bool member = j > 0 && (emit_shared_text_is(emit_shared_tok(ast, j - 1), ".") || emit_shared_text_is(emit_shared_tok(ast, j - 1), "->"));
             if (member || !token_is_ident(t) || !k_em_binder_arg(e, t, &arg)) continue;
-            if (extent ? !k_em_extent_column_uses(ast, n, t) : k_em_text_is(k_em_tok(ast, j + 1), "*")) continue;
+            if (extent ? !k_em_extent_column_uses(ast, n, t) : emit_shared_text_is(emit_shared_tok(ast, j + 1), "*")) continue;
             char path[NAME_CAP];
             /* A pointer field may have left only a forward declaration. */
             size_t pl = k_em_arg_header(e, arg.ptr, arg.len, ".type.h", path, sizeof path);
             if (!pl) pl = k_em_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
             if (!pl || pl == SIZE_MAX) continue;
             size_t before = s.n;
-            if (!k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+            if (!k_em_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
             if (s.n > before) rank[s.n - 1] = (size_t)-1;
         }
     }
@@ -766,7 +766,7 @@ void k_em_use_includes(Emit *e) {
     const KAst *ast = e->ast;
     Includes s = { .n = 0 };
     char self[NAME_CAP];   /* the module's own .h is the first include already (a tag of its own set is a use too) */
-    size_t sl = k_mangle_path(e->module, ".h", (keel_slice_char){ sizeof self, self });
+    size_t sl = emit_mangle_path(e->module, ".h", (keel_slice_char){ sizeof self, self });
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         Detail d;
@@ -774,7 +774,7 @@ void k_em_use_includes(Emit *e) {
         char path[NAME_CAP];
         size_t pl = header_of_use(ast, is, &d, ".h", path, sizeof path);
         if (pl == sl && memcmp(path, self, pl) == 0) continue;
-        if (pl && !k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (pl && !k_em_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
     /* a range over an `array` (subscript.c) calls the verbs of the array's instance, which no
      * closure names: its header is the symbol less `_as_slice` and its arity (`keel_array_i32_as_slice2`
@@ -794,22 +794,22 @@ void k_em_use_includes(Emit *e) {
         if (n < 9 || memcmp(d.sym + n - 9, "_as_slice", 9) != 0) continue;
         size_t stem = n - 9;
         char path[NAME_CAP];
-        if (5 + stem + 2 > sizeof path) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+        if (5 + stem + 2 > sizeof path) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
         memcpy(path, "keel/", 5);
         memcpy(path + 5, d.sym, stem);
         memcpy(path + 5 + stem, ".h", 2);
-        if (!k_em_add_include(&s, path, 5 + stem + 2)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (!k_em_add_include(&s, path, 5 + stem + 2)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
     /* the control symbol of a `parallel` block is a type of keel.parallel */
     for (size_t i = 0; i < ast->islands.len && e->ok; i++)
-        if (k_em_handles_parallel(e, keel_buffer_KIsland_ptr(&ast->islands, i)) && !k_em_add_include(&s, "keel/keel_parallel.h", 20)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (k_em_handles_parallel(e, keel_buffer_KIsland_ptr(&ast->islands, i)) && !k_em_add_include(&s, "keel/keel_parallel.h", 20)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     /* a module that also places instances: their .h come with it, whether or not its own code uses them */
     for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
         char path[NAME_CAP];
         size_t pl = k_em_placed_header(ast, i, path, sizeof path);
         if (pl == 0) continue;
-        if (pl == SIZE_MAX) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
-        if (!k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (pl == SIZE_MAX) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
+        if (!k_em_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
     /* the order of the path: an insertion sort, few includes */
     for (size_t i = 1; i < s.n; i++)
@@ -829,8 +829,8 @@ void k_em_use_includes(Emit *e) {
 bool k_em_h_body_includes(Emit *e) {
     const KAst *ast = e->ast;
     char self[NAME_CAP];
-    size_t sl = e->inst ? k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".h", (keel_slice_char){ sizeof self, self })
-                        : k_mangle_path(e->module, ".h", (keel_slice_char){ sizeof self, self });
+    size_t sl = e->inst ? emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".h", (keel_slice_char){ sizeof self, self })
+                        : emit_mangle_path(e->module, ".h", (keel_slice_char){ sizeof self, self });
     Includes s = { .n = 0 };
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
@@ -859,7 +859,7 @@ bool k_em_h_body_includes(Emit *e) {
         char path[NAME_CAP];
         size_t pl = header_of_use(ast, is, &d, ".h", path, sizeof path);
         if (!pl || (pl == sl && memcmp(path, self, pl) == 0)) continue;
-        if (!k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+        if (!k_em_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
     }
     for (size_t i = 1; i < s.n; i++)
         for (size_t j = i; j > 0; j--) {
@@ -893,12 +893,12 @@ void k_em_type_h_includes(Emit *e) {
         Detail d;
         detail_of(ast, is, &d);
         size_t end = span_end(ast, is->anchor, &d);
-        if (end < ast->tokens.len && k_em_text_is(k_em_tok(ast, end), "*")) continue;
+        if (end < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, end), "*")) continue;
         char path[NAME_CAP];
         size_t pl = header_of_use(ast, is, &d, ".type.h", path, sizeof path);
         if (!pl) { e->ok = false; return; }
         size_t before = s.n;
-        if (!k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (!k_em_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
         if (s.n > before) rank[s.n - 1] = k_em_import_rank(ast, d.sym, d.sym_len);
     }
     for (size_t i = 1; i < s.n; i++)
@@ -926,12 +926,12 @@ void k_em_instance_type_includes(Emit *e) {
             char path[NAME_CAP];
             size_t pl = 0;
             keel_slice_char arg;
-            KToken t = k_em_tok(ast, j);
-            bool member = j > 0 && (k_em_text_is(k_em_tok(ast, j - 1), ".") || k_em_text_is(k_em_tok(ast, j - 1), "->"));
+            KToken t = emit_shared_tok(ast, j);
+            bool member = j > 0 && (emit_shared_text_is(emit_shared_tok(ast, j - 1), ".") || emit_shared_text_is(emit_shared_tok(ast, j - 1), "->"));
             if (!member && token_is_ident(t) && k_em_binder_arg(e, t, &arg)) {
                 if (e->inst->user && !k_em_unqualified(arg).len) continue;
                 if (e->inst->user) pl = k_em_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
-            } else if (!(k_em_declared_at(e, j) && k_em_generic_out(ast, k_em_declared_at(e, j)))) {
+            } else if (!(emit_shared_declared_at(e, j) && k_em_generic_out(ast, emit_shared_declared_at(e, j)))) {
                 for (size_t q = 0; q < ast->islands.len && !pl; q++) {
                     const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, q);
                     Detail d;
@@ -939,7 +939,7 @@ void k_em_instance_type_includes(Emit *e) {
                     pl = header_of_use(ast, is, &d, ".type.h", path, sizeof path);
                 }
             }
-            if (pl && pl != SIZE_MAX && !k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+            if (pl && pl != SIZE_MAX && !k_em_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
         }
     }
     for (size_t k = 0; k < s.n; k++) k_em_raw_include(e, s.path[k], s.len[k]);

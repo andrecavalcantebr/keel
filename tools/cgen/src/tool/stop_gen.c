@@ -14,7 +14,7 @@
 #include "tool/tool.h"
 #include "tool/cli_limits.h"
 #include "engine/emit/emit.h"
-#include "engine/emit/mangle.h"
+#include "engine/emit/emit_mangle.h"
 #include "engine/islands.h"
 #include "engine/names.h"
 
@@ -114,8 +114,8 @@ static int emit_one(keel_arena *arena, const char *dest, const KAst *ast, keel_s
 
     char rel[4096];
     size_t rel_len;
-    if (which == K_EMIT_ENTRY) rel_len = k_mangle_entry(module, (keel_slice_char){ sizeof rel, rel });
-    else rel_len = k_mangle_path(module, ext, (keel_slice_char){ sizeof rel, rel });
+    if (which == K_EMIT_ENTRY) rel_len = emit_mangle_entry(module, (keel_slice_char){ sizeof rel, rel });
+    else rel_len = emit_mangle_path(module, ext, (keel_slice_char){ sizeof rel, rel });
     char path[8192];
     if (rel_len >= sizeof rel) return write_failed(dest);
     int n = snprintf(path, sizeof path, "%s/%.*s", dest, (int)rel_len, rel);
@@ -215,7 +215,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
         if (c->kind != K_CLOSURE_PROTOCOL_FUNCTION || !c->module || !c->module->ast) continue;
         keel_slice_char gen = c->module->name;
         char pre[4096];
-        size_t pl = k_mangle_module(gen, (keel_slice_char){ sizeof pre, pre });
+        size_t pl = emit_mangle_module_name(gen, (keel_slice_char){ sizeof pre, pre });
         if (pl >= sizeof pre || pl + 1 >= c->symbol_len || memcmp(c->symbol, pre, pl) != 0 || c->symbol[pl] != '_') continue;
         /* <name>_<concrete>: the concrete type is an instance of the closure, or (the common
            case: an ordinary `typedef`) the type `c->proto_concrete_module` names directly */
@@ -294,7 +294,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
             if (!data) { rc = 2; break; }
             k_emit_instance(generic, &inst, src_path, which, opt, (keel_slice_char){ need, data });
             char rel[4096], path[8192];
-            size_t rel_len = k_mangle_instance_path(gen, k_emit_unit(&inst), ext, (keel_slice_char){ sizeof rel, rel });
+            size_t rel_len = emit_mangle_instance_path(gen, k_emit_unit(&inst), ext, (keel_slice_char){ sizeof rel, rel });
             if (rel_len >= sizeof rel) { rc = write_failed(dest); break; }
             int n = snprintf(path, sizeof path, "%s/%.*s", dest, (int)rel_len, rel);
             if (n < 0 || (size_t)n >= sizeof path || !make_parents(path)) { rc = write_failed(dest); break; }
@@ -394,7 +394,7 @@ static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, 
             if (!data) return 2;
             k_emit_instance(c->module->ast, &inst, src_path, which, opt, (keel_slice_char){ need, data });
             char rel[4096], path[8192];
-            size_t rel_len = k_mangle_instance_path(gen, k_emit_unit(&inst), ext, (keel_slice_char){ sizeof rel, rel });
+            size_t rel_len = emit_mangle_instance_path(gen, k_emit_unit(&inst), ext, (keel_slice_char){ sizeof rel, rel });
             if (rel_len >= sizeof rel) return write_failed(dest);
             int n = snprintf(path, sizeof path, "%s/%.*s", dest, (int)rel_len, rel);
             if (n < 0 || (size_t)n >= sizeof path || !make_parents(path)) return write_failed(dest);
@@ -493,12 +493,12 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
             if (!rc && units) {
                 /* the translation units the C compiler is given (cgen-tool-spec §4.3, §4.7) */
                 char rel[4096];
-                size_t rl = k_mangle_path(mod, ".c", (keel_slice_char){ sizeof rel, rel });
+                size_t rl = emit_mangle_path(mod, ".c", (keel_slice_char){ sizeof rel, rel });
                 if (rl >= sizeof rel || snprintf(units->unit, sizeof units->unit, "%s/%.*s", dest, (int)rl, rel) >= (int)sizeof units->unit) rc = write_failed(dest);
                 units->entry[0] = '\0';
                 if (cgen_record_sources(tool, units)) rc = 2;
                 if (!rc && main_module) {
-                    rl = k_mangle_entry(mod, (keel_slice_char){ sizeof rel, rel });
+                    rl = emit_mangle_entry(mod, (keel_slice_char){ sizeof rel, rel });
                     if (rl >= sizeof rel || snprintf(units->entry, sizeof units->entry, "%s/%.*s", dest, (int)rl, rel) >= (int)sizeof units->entry) rc = write_failed(dest);
                 }
             }
@@ -620,7 +620,7 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
                             (int)target->module->name.len, target->module->name.ptr, inst.modifier.len ? "." : "",
                             (int)inst.modifier.len, inst.modifier.ptr);
                 char rel[4096], path[8192];
-                size_t rel_len = k_mangle_instance_path(target->module->name, k_emit_unit(&inst), ".c", (keel_slice_char){ sizeof rel, rel });
+                size_t rel_len = emit_mangle_instance_path(target->module->name, k_emit_unit(&inst), ".c", (keel_slice_char){ sizeof rel, rel });
                 int w = rel_len < sizeof rel ? snprintf(path, sizeof path, "%s/%.*s", dest, (int)rel_len, rel) : -1;
                 if (w < 0 || (size_t)w >= sizeof path || !make_parents(path)) rc = write_failed(dest);
                 else rc = cgen_write_output(path, data, need);

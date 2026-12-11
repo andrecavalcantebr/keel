@@ -11,13 +11,13 @@
 #define NO_TOKEN ((size_t)-1)
 
 static bool word(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && k_em_text_is(k_em_tok(ast, i), s);
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 /* an identifier or a keyword-like word (a type name, a binder), not a number */
 bool k_em_word_like(const KAst *ast, size_t i) {
     if (i >= ast->tokens.len) return false;
-    KToken t = k_em_tok(ast, i);
+    KToken t = emit_shared_tok(ast, i);
     char c = t.len ? t.ptr[0] : 0;
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
 }
@@ -48,7 +48,7 @@ const KAstNode *k_em_fn_of(const KAst *ast, size_t tok) {
 
 /* an identifier token (a label's name) */
 static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && token_is_ident(k_em_tok(ast, i));
+    return i < ast->tokens.len && token_is_ident(emit_shared_tok(ast, i));
 }
 
 /* The `{` that opens the block holding token `from`, searched back from from-1
@@ -134,11 +134,11 @@ bool k_em_at_fn_scope(const KAst *ast, const KAstNode *fn, size_t j) {
  * label is `<name> :` at the start of a statement. */
 size_t k_em_goto_target(const KAst *ast, const KAstNode *fn, size_t g) {
     if (!word(ast, g + 1, ";") && !ident(ast, g + 1)) return NO_TOKEN;
-    KToken name = k_em_tok(ast, g + 1);
+    KToken name = emit_shared_tok(ast, g + 1);
     if (name.len == 0 || !word(ast, g + 2, ";")) return NO_TOKEN;
     size_t lo = fn->body_first - 1, label = NO_TOKEN;
     for (size_t i = fn->body_first; i < fn->body_end; i++) {
-        KToken t = k_em_tok(ast, i);
+        KToken t = emit_shared_tok(ast, i);
         if (t.len != name.len || memcmp(t.ptr, name.ptr, t.len) != 0) continue;
         if (!word(ast, i + 1, ":")) continue;
         if (!(word(ast, i - 1, ";") || word(ast, i - 1, "{") || word(ast, i - 1, "}") || word(ast, i - 1, ":")))
@@ -182,7 +182,7 @@ KEmJump k_em_jump_target(const KAst *ast, const KAstNode *fn, size_t token) {
 
 KEmExit k_em_lowered_exit(const KAst *ast, const KAstNode *fn,
                           const Edit *ed, size_t count, size_t token) {
-    size_t at = k_em_tok_off(ast, token);
+    size_t at = emit_shared_tok_off(ast, token);
     for (size_t i = 0; i < count; i++) {
         if (ed[i].flow_exit && ed[i].at == at)
             return (KEmExit){ K_EM_EXIT_GOTO,

@@ -67,11 +67,11 @@ typedef struct {
 #define BREAK_DEEP 2
 
 static bool word(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && k_em_text_is(k_em_tok(ast, i), s);
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && token_is_ident(k_em_tok(ast, i));
+    return i < ast->tokens.len && token_is_ident(emit_shared_tok(ast, i));
 }
 
 /* the start of the source line holding `off` */
@@ -109,7 +109,7 @@ static size_t line_end(const KAst *ast, size_t off) {
 
 /* a word of the keel text, keywords included (`void` is one): a letter or `_` first */
 static bool word_like(const KAst *ast, size_t i) {
-    KToken t = k_em_tok(ast, i);
+    KToken t = emit_shared_tok(ast, i);
     return t.len && ((t.ptr[0] >= 'a' && t.ptr[0] <= 'z') || (t.ptr[0] >= 'A' && t.ptr[0] <= 'Z') || t.ptr[0] == '_');
 }
 
@@ -126,7 +126,7 @@ static bool decl_of(const KAst *ast, size_t kw, KToken name, size_t *out) {
         if (fn->kind == K_AST_FUNCTION && kw >= fn->first && kw < fn->end) from = fn->first;
     }
     for (size_t j = from ? from : 1; j < kw; j++) {
-        KToken x = k_em_tok(ast, j);
+        KToken x = emit_shared_tok(ast, j);
         if (x.len != name.len || memcmp(x.ptr, name.ptr, x.len) != 0 || j == 0) continue;
         bool star = word(ast, j - 1, "*");
         /* a type word before the name: an identifier, or a C keyword such as `void` */
@@ -142,7 +142,7 @@ static const KAstNode *struct_type(const KAst *own, keel_slice_char name) {
     for (size_t k = 0; k < own->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&own->nodes, k);
         if (n->kind != K_AST_TYPE || n->name_end != n->name_first + 1) continue;
-        KToken t = k_em_tok(own, n->name_first);
+        KToken t = emit_shared_tok(own, n->name_first);
         if (t.len == name.len && memcmp(t.ptr, name.ptr, name.len) == 0) return n;
     }
     return NULL;
@@ -169,13 +169,13 @@ static const KSymbol *field_set(const KAst *ast, const KModule *owner, KToken se
  * declares it, and the set through field_set. What switch reads is the operand as written, with
  * the field's label: `h->state.tag`, or `->tag` for a pointer field. */
 static bool field_operand(const KAst *ast, Match *m) {
-    KToken var = k_em_tok(ast, m->operand), op = k_em_tok(ast, m->kw + 3), fld = k_em_tok(ast, m->kw + 4);
+    KToken var = emit_shared_tok(ast, m->operand), op = emit_shared_tok(ast, m->kw + 3), fld = emit_shared_tok(ast, m->kw + 4);
     size_t dj;
     if (!decl_of(ast, m->kw, var, &dj) || dj < 2) return false;
     size_t tt = word(ast, dj - 1, "*") ? dj - 2 : dj - 1;
     /* a qualified name (`other.Holder`) is written with its module: refused */
     if (tt == 0 || !word_like(ast, tt) || word(ast, tt - 1, ".")) return false;
-    KToken tname = k_em_tok(ast, tt);
+    KToken tname = emit_shared_tok(ast, tt);
     const KAst *own = ast;
     const KModule *owner = NULL;
     const KAstNode *n = struct_type(ast, (keel_slice_char){ tname.len, (char *)tname.ptr });
@@ -206,10 +206,10 @@ static bool field_operand(const KAst *ast, Match *m) {
         else if (!depth && word(own, j, "tagged") && (word(own, j - 1, "{") || word(own, j - 1, ";"))) {
             size_t semi = j;
             while (semi < c && !word(own, semi, ";")) semi++;
-            if (semi >= c || semi < j + 4 || !same_text(k_em_tok(own, semi - 1), fld)) continue;
+            if (semi >= c || semi < j + 4 || !same_text(emit_shared_tok(own, semi - 1), fld)) continue;
             size_t name = semi - 1;
             if (!ident(own, j + 1) || !(word_like(own, name - 1) || word(own, name - 1, "*"))) return false;
-            const KSymbol *sym = field_set(own, owner, k_em_tok(own, j + 1));
+            const KSymbol *sym = field_set(own, owner, emit_shared_tok(own, j + 1));
             if (!sym) return false;
             m->set_len = names_mangle(sym, (keel_slice_char){ sizeof m->set, m->set });
             if (m->set_len == 0 || m->set_len > sizeof m->set) return false;
@@ -345,20 +345,20 @@ static bool resolve_operand(const KAst *ast, const KIsland *is, Match *m, KToken
         const KAst *own = s->origin->ast;
         for (size_t n = 0; n < own->nodes.len; n++) {
             const KAstNode *fn = keel_buffer_KAstNode_ptr(&own->nodes, n);
-            if (fn->kind != K_AST_FUNCTION || fn->name_first >= fn->name_end || !k_em_text_is(k_em_tok(own, fn->name_first), "tag")) continue;
+            if (fn->kind != K_AST_FUNCTION || fn->name_first >= fn->name_end || !emit_shared_text_is(emit_shared_tok(own, fn->name_first), "tag")) continue;
             /* the return type: the word before the name; the parameter: by pointer or by value */
             size_t r = fn->first;
-            while (r < fn->name_first && (k_em_is_visibility(k_em_tok(own, r)) || k_em_text_is(k_em_tok(own, r), "inline"))) r++;
+            while (r < fn->name_first && (emit_shared_is_visibility(emit_shared_tok(own, r)) || emit_shared_text_is(emit_shared_tok(own, r), "inline"))) r++;
             if (r + 1 != fn->name_first) return false;
-            KToken ret = k_em_tok(own, r);
+            KToken ret = emit_shared_tok(own, r);
             bool vptr = false;
-            for (size_t j = fn->name_first + 1; j < fn->body_first && !k_em_text_is(k_em_tok(own, j), ")"); j++)
-                if (k_em_text_is(k_em_tok(own, j), "*")) vptr = true;
-            size_t sl = k_mangle_decl(s->origin->name, (keel_slice_char){ ret.len, (char *)ret.ptr }, true, (keel_slice_char){ sizeof m->set, m->set });
+            for (size_t j = fn->name_first + 1; j < fn->body_first && !emit_shared_text_is(emit_shared_tok(own, j), ")"); j++)
+                if (emit_shared_text_is(emit_shared_tok(own, j), "*")) vptr = true;
+            size_t sl = emit_mangle_decl(s->origin->name, (keel_slice_char){ ret.len, (char *)ret.ptr }, true, (keel_slice_char){ sizeof m->set, m->set });
             if (sl == 0 || sl > sizeof m->set) return false;
             m->set_len = sl;
             char verb[NAME_CAP];
-            size_t vl = k_mangle_decl(s->origin->name, (keel_slice_char){ 3, (char *)"tag" }, false, (keel_slice_char){ sizeof verb, verb });
+            size_t vl = emit_mangle_decl(s->origin->name, (keel_slice_char){ 3, (char *)"tag" }, false, (keel_slice_char){ sizeof verb, verb });
             if (vl > sizeof verb || vl + 4 + name.len + 2 > sizeof m->disc) return false;
             memcpy(m->disc, verb, vl);
             q = vl;
@@ -412,16 +412,16 @@ static bool analyze(const KAst *ast, const KIsland *is, Match *m) {
     m->close = k_em_block_close(ast, m->open);
     if (m->close == NO_TOKEN) return false;
     /* the whole match on one line (`match (s) { A: r = 1; B: r = 2; }`), its arms on that line too */
-    m->oneline = !has_newline(ast, k_em_tok_off(ast, m->open), k_em_tok_off(ast, m->close));
+    m->oneline = !has_newline(ast, emit_shared_tok_off(ast, m->open), emit_shared_tok_off(ast, m->close));
     if (m->oneline) {
-        if (m->column || !ends_line(ast, k_em_tok_end(ast, m->close))) return false;
-    } else if (!ends_line(ast, k_em_tok_end(ast, m->open)) || !starts_line(ast, k_em_tok_off(ast, m->close)) ||
-               !ends_line(ast, k_em_tok_end(ast, m->close))) {
+        if (m->column || !ends_line(ast, emit_shared_tok_end(ast, m->close))) return false;
+    } else if (!ends_line(ast, emit_shared_tok_end(ast, m->open)) || !starts_line(ast, emit_shared_tok_off(ast, m->close)) ||
+               !ends_line(ast, emit_shared_tok_end(ast, m->close))) {
         return false;
     }
 
     /* declared with a `*` or not: the first earlier use of the name that follows a type */
-    KToken name = k_em_tok(ast, m->operand);
+    KToken name = emit_shared_tok(ast, m->operand);
     if (m->column) goto labels;
     if (m->field) {
         if (!field_operand(ast, m)) return false;
@@ -444,9 +444,9 @@ labels:
             if (m->n == MAX_LABELS) return false;
             /* a label has its line to itself, or it follows the previous label's colon on that line
              * (`A: B:`), or the whole match is on one line */
-            size_t off = k_em_tok_off(ast, j);
+            size_t off = emit_shared_tok_off(ast, j);
             bool stacked = m->n > 0 && j == m->colon[m->n - 1] + 1 &&
-                           !has_newline(ast, k_em_tok_end(ast, m->colon[m->n - 1]), off);
+                           !has_newline(ast, emit_shared_tok_end(ast, m->colon[m->n - 1]), off);
             if (!m->oneline && !stacked && !starts_line(ast, off)) return false;
             m->label[m->n] = j;
             m->colon[m->n++] = j + 1;
@@ -460,14 +460,14 @@ labels:
      * a multi-line match that token is on the label's line. A comment after it is left out. */
     for (size_t i = 0; i < m->n; i++) {
         bool stacked_after = i + 1 < m->n && m->label[i + 1] == m->colon[i] + 1;
-        m->inl[i] = !stacked_after && !ends_line(ast, k_em_tok_end(ast, m->colon[i]));
+        m->inl[i] = !stacked_after && !ends_line(ast, emit_shared_tok_end(ast, m->colon[i]));
     }
     for (size_t i = 0; i < m->n; i++) {
         if (!m->inl[i]) continue;
         size_t lim = i + 1 < m->n ? m->label[i + 1] : m->close;
         if (lim <= m->colon[i] + 1) return false;                  /* no instruction after the label */
         size_t last = lim - 1;
-        if (!m->oneline && k_em_tok_off(ast, last) >= line_end(ast, k_em_tok_end(ast, m->colon[i]))) return false;
+        if (!m->oneline && emit_shared_tok_off(ast, last) >= line_end(ast, emit_shared_tok_end(ast, m->colon[i]))) return false;
         if (!word(ast, last, ";") && !word(ast, last, "}")) return false;
     }
 
@@ -520,7 +520,7 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
         Match m;
         if (is->kind != K_ISLAND_MATCH || is->anchor < fn->first || is->anchor >= fn->end || !analyze(ast, is, &m)) continue;
         size_t N = ordinal++;
-        size_t kw_off = k_em_tok_off(ast, m.kw), close_off = k_em_tok_off(ast, m.close);
+        size_t kw_off = emit_shared_tok_off(ast, m.kw), close_off = emit_shared_tok_off(ast, m.close);
         if (close_off < a && kw_off < a && !(m.close >= fn->first)) continue;
         /* the indentation of the match */
         size_t ind0 = line_start(ast, kw_off), ind_n = kw_off - ind0;
@@ -529,24 +529,24 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
         size_t idn = put_uint(id, 0, N);
 
         /* labels of the arm groups: [first, last] indices into m.label */
-        size_t ln_of_a = k_em_line_at(e, a);
+        size_t ln_of_a = emit_shared_line_at(e, a);
 
         /* the dispatch, in place of `match (x) {` */
         if (kw_off >= a && kw_off < b) {
             size_t width = 8;                                       /* `default:` */
             for (size_t i = 0; i < m.n; i++) {
-                size_t w = 5 + m.set_len + 1 + k_em_tok(ast, m.label[i]).len + 1;
+                size_t w = 5 + m.set_len + 1 + emit_shared_tok(ast, m.label[i]).len + 1;
                 if (w > width) width = w;
             }
             size_t need = 64 + m.n * (ind_n + width + 64 + 2 * (m.set_len + 16)) + 3 * ind_n + 128;
-            char *w = k_em_scratch(e, need);
+            char *w = emit_shared_scratch(e, need);
             if (!w) return;
             size_t q = 0;
             q = put(w, q, "switch (", sizeof "switch (" - 1);
             if (!m.column) q = put(w, q, m.disc, m.disc_len);
             q = put(w, q, ") {", 3);
             for (size_t i = 0; i < m.n; i++) {
-                KToken tag = k_em_tok(ast, m.label[i]);
+                KToken tag = emit_shared_tok(ast, m.label[i]);
                 q = put(w, q, "\n", sizeof "\n" - 1);
                 q = put(w, q, ind, ind_n);
                 q = put(w, q, "case ", sizeof "case " - 1);
@@ -573,14 +573,14 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             q = put(w, q, "}", sizeof "}" - 1);
             if (m.column) {
                 /* the operand stays where it is, for extent.c to lower: only `match (` and `) {` change */
-                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = k_em_tok_end(ast, m.kw + 1) - kw_off,
+                emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = emit_shared_tok_end(ast, m.kw + 1) - kw_off,
                     .text = w, .text_len = sizeof "switch (" - 1 });
-                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, m.rp), .skip = k_em_tok_end(ast, m.open) - k_em_tok_off(ast, m.rp),
+                emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, m.rp), .skip = emit_shared_tok_end(ast, m.open) - emit_shared_tok_off(ast, m.rp),
                     .text = w + sizeof "switch (" - 1, .text_len = q - (sizeof "switch (" - 1) });
             } else if (m.oneline) {
                 /* the first arm's label starts the arms' line, which follows the dispatch: the match's
                  * `{` and that label (`A:`) are replaced at once, and the arms go on from there */
-                KToken tag = k_em_tok(ast, m.label[0]);
+                KToken tag = emit_shared_tok(ast, m.label[0]);
                 q = put(w, q, "\n", 1);
                 q = put(w, q, ind, ind_n);
                 q = put(w, q, "keel__m", sizeof "keel__m" - 1);
@@ -588,45 +588,45 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
                 q = put(w, q, "_", 1);
                 q = put(w, q, tag.ptr, tag.len);
                 q = m.n > 1 && m.label[1] == m.colon[0] + 1 ? put(w, q, ":", 1) : put(w, q, ": {", 3);
-                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = k_em_tok_end(ast, m.colon[0]) - kw_off,
+                emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = emit_shared_tok_end(ast, m.colon[0]) - kw_off,
                     .text = w, .text_len = q });
             } else {
-                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = k_em_tok_end(ast, m.open) - kw_off,
+                emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = emit_shared_tok_end(ast, m.open) - kw_off,
                     .text = w, .text_len = q });
             }
         }
 
         /* the arms are one level out: the body loses what the label has over the `match` */
-        size_t lab0 = line_start(ast, k_em_tok_off(ast, m.label[0]));
+        size_t lab0 = line_start(ast, emit_shared_tok_off(ast, m.label[0]));
         size_t delta = 0;
         while (lab0 + delta < ast->source.len && src[lab0 + delta] == ' ') delta++;
         delta = delta > ind_n ? delta - ind_n : 0;
         if (delta && a > lab0 && a < close_off && ast->source.ptr[a] != '\n') {
             bool label_line = false;
-            for (size_t i = 0; i < m.n; i++) label_line = label_line || line_start(ast, k_em_tok_off(ast, m.label[i])) == a;
+            for (size_t i = 0; i < m.n; i++) label_line = label_line || line_start(ast, emit_shared_tok_off(ast, m.label[i])) == a;
             size_t lead = 0;
             while (a + lead < b && src[a + lead] == ' ') lead++;
             if (a == line_start(ast, close_off)) label_line = true;
             if (!label_line && lead >= delta && a + lead < b && src[a + lead] != '\n')
-                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = a, .skip = delta });
+                emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = a, .skip = delta });
         }
 
         /* the labels: an arm's label at the start of its line, or on the line of the previous label */
         for (size_t i = 0; i < m.n; i++) {
-            size_t first_off = k_em_tok_off(ast, m.label[i]);
+            size_t first_off = emit_shared_tok_off(ast, m.label[i]);
             if (first_off < a || first_off >= b) continue;
             if (m.oneline && i == 0) continue;                          /* written with the dispatch */
             bool stacked_after = i + 1 < m.n && m.label[i + 1] == m.colon[i] + 1;   /* the next label follows at once */
             bool starts_group = i == 0 || m.label[i] != m.colon[i - 1] + 1;
-            KToken tag = k_em_tok(ast, m.label[i]);
-            size_t to = k_em_tok_end(ast, m.colon[i]);
-            char *w = k_em_scratch(e, 3 * ind_n + 2 * tag.len + 128);
+            KToken tag = emit_shared_tok(ast, m.label[i]);
+            size_t to = emit_shared_tok_end(ast, m.colon[i]);
+            char *w = emit_shared_scratch(e, 3 * ind_n + 2 * tag.len + 128);
             if (!w) return;
             size_t q = 0;
             if (!starts_line(ast, first_off)) {
                 /* on the line of the previous label: a stacked one (`A: B:`) takes the blank before it;
                  * on a one-line match, a new group also closes the previous arm (`} goto keel__m0_end;`) */
-                size_t from = starts_group ? first_off : k_em_tok_end(ast, m.colon[i - 1]);
+                size_t from = starts_group ? first_off : emit_shared_tok_end(ast, m.colon[i - 1]);
                 if (starts_group) {
                     q = put(w, q, "} goto keel__m", sizeof "} goto keel__m" - 1);
                     q = put(w, q, id, idn);
@@ -639,7 +639,7 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
                 q = put(w, q, "_", sizeof "_" - 1);
                 q = put(w, q, tag.ptr, tag.len);
                 q = stacked_after ? put(w, q, ":", 1) : put(w, q, ": {", 3);
-                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from, .text = w, .text_len = q });
+                emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from, .text = w, .text_len = q });
             } else {
                 size_t from = line_start(ast, first_off);
                 if (starts_group && i > 0 && m.inl[i - 1]) {
@@ -672,38 +672,38 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
                 q = put(w, q, tag.ptr, tag.len);
                 q = stacked_after ? put(w, q, ":", 1) : put(w, q, ": {", 3);
                 if (starts_group && i > 0)
-                    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = from, .skip = to - from, .text = w, .text_len = q });
+                    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = from, .skip = to - from, .text = w, .text_len = q });
                 else
-                    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from, .text = w, .text_len = q });
+                    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from, .text = w, .text_len = q });
             }
             /* a multi-line arm whose instruction shares the group's last label's line closes at the
              * end of that instruction; a comment after it is dropped by comment_edits (one-line: the next
              * label or the match's `}` closes it) */
             if (!m.oneline && m.inl[i]) {
                 size_t lim = i + 1 < m.n ? m.label[i + 1] : m.close;
-                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_end(ast, lim - 1), .skip = 0, .text = " }", .text_len = 2 });
+                emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, lim - 1), .skip = 0, .text = " }", .text_len = 2 });
             }
         }
 
         /* the arm's `break` is the jump to the end, unless a construct of the arm owns it */
         for (size_t j = m.open + 1; j < m.close; j++) {
             if (!word(ast, j, "break")) continue;
-            size_t off = k_em_tok_off(ast, j);
+            size_t off = emit_shared_tok_off(ast, j);
             if (off < a || off >= b) continue;
             KEmJump jump = k_em_jump_target(ast, fn, j);
             if (jump.kind != K_EM_JUMP_MATCH || jump.target != m.open) continue;
-            char *w = k_em_scratch(e, 32);
+            char *w = emit_shared_scratch(e, 32);
             if (!w) return;
             size_t q = put(w, 0, "goto keel__m", sizeof "goto keel__m" - 1);
             q = put(w, q, id, idn);
             q = put(w, q, "_end", sizeof "_end" - 1);
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = off, .skip = 5, .text = w, .text_len = q,
+            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = off, .skip = 5, .text = w, .text_len = q,
                 .flow_exit = true, .flow_target = jump.target });
         }
 
         /* the closing `}`: the last arm's, and the end label */
         if (close_off >= a && close_off < b) {
-            char *w = k_em_scratch(e, 2 * ind_n + 48);
+            char *w = emit_shared_scratch(e, 2 * ind_n + 48);
             if (!w) return;
             size_t q = 0;
             if (m.oneline) {
@@ -717,7 +717,7 @@ void k_em_edits_match(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             q = put(w, q, "keel__m", sizeof "keel__m" - 1);
             q = put(w, q, id, idn);
             q = put(w, q, "_end: ;", sizeof "_end: ;" - 1);
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = close_off, .skip = 1, .text = w, .text_len = q });
+            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = close_off, .skip = 1, .text = w, .text_len = q });
         }
     }
 }

@@ -445,11 +445,11 @@ Duas fronteiras valem lembrar, porque passagem 3 e emissor se apoiam uma na
 outra:
 
 - **O renome é por ilha.** O emissor renomeia um token onde a passagem 3 deixou
-  uma ilha ancorada nele, e em nenhum outro lugar (`k_em_named_island_at`,
-  `emit_core.c`). Quem conhece os escopos é a passagem 3: um nome do módulo
+  uma ilha ancorada nele, e em nenhum outro lugar (`emit_shared_named_island_at`,
+  `shared.k`). Quem conhece os escopos é a passagem 3: um nome do módulo
   recebe ilha, e um local ou um parâmetro não recebe. Por isso a passagem 3
   registra como local também o declarador de uma declaração C
   (`isl_c_declares`, `isl_c_param_declares`), e lê como local — não como tipo —
   o token que tem o nome de um tipo do módulo quando há um local assim.
-- **O `#line` é só do `writer.c`.** Nenhum arquivo de construção escreve `#line`;
+- **O `#line` é só do `writer.k`.** Nenhum arquivo de construção escreve `#line`;
   ele sai exatamente quando os dois contadores divergem (backend §6).

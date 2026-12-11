@@ -1,44 +1,46 @@
-/* engine/emit/emit_core.c — the helpers that emit.c and the construction files
+/* engine/emit/shared.k — the helpers that emit.c and the construction files
  * share: token offsets, line arithmetic, the line builder, the edit list
- * (emit_internal.h). No I/O, no allocation. */
-#include <string.h>
-#include "engine/emit/emit_internal.h"
+ * (emit_types.h). No I/O, no allocation. */
+module emit.shared;
+import_c <string.h>;
+import emit.mangle;
+import_c "engine/emit/emit_types.h";
 
-static size_t off_of(const KAst *ast, const char *p) { return (size_t)(p - ast->source.ptr); }
+priv size_t off_of(const KAst *ast, const char *p) { return (size_t)(p - ast->source.ptr); }
 
-KToken k_em_tok(const KAst *ast, size_t i) {
+pub KToken tok(const KAst *ast, size_t i) {
     return keel_buffer_KLexeme_ptr(&ast->tokens, i)->token;
 }
-size_t k_em_tok_off(const KAst *ast, size_t i) { return off_of(ast, k_em_tok(ast, i).ptr); }
-size_t k_em_tok_end(const KAst *ast, size_t i) { return k_em_tok_off(ast, i) + k_em_tok(ast, i).len; }
+pub size_t tok_off(const KAst *ast, size_t i) { return off_of(ast, tok(ast, i).ptr); }
+pub size_t tok_end(const KAst *ast, size_t i) { return tok_off(ast, i) + tok(ast, i).len; }
 /* the first token in [lo, hi) that starts at or after offset `off` (hi when none): the tokens are in
  * source order, so a line's loop over a long span starts here and not at the span's first token */
-size_t k_em_first_tok_from(const KAst *ast, size_t lo, size_t hi, size_t off) {
+pub size_t first_tok_from(const KAst *ast, size_t lo, size_t hi, size_t off) {
     while (lo < hi) {
         size_t mid = lo + (hi - lo) / 2;
-        if (k_em_tok_off(ast, mid) >= off) hi = mid; else lo = mid + 1;
+        if (tok_off(ast, mid) >= off) hi = mid; else lo = mid + 1;
     }
     return lo;
 }
-size_t k_em_first_off(const Emit *e, const KAstNode *n) { return k_em_tok_off(e->ast, n->first); }
-size_t k_em_last_end(const Emit *e, const KAstNode *n) { return k_em_tok_end(e->ast, n->end - 1); }
+pub size_t first_off(const Emit *e, const KAstNode *n) { return tok_off(e->ast, n->first); }
+pub size_t last_end(const Emit *e, const KAstNode *n) { return tok_end(e->ast, n->end - 1); }
 
-bool k_em_text_is(KToken t, const char *s) {
+pub bool text_is(KToken t, const char *s) {
     size_t n = strlen(s);
     /* `..` asks for the dots of a range, with or without the marker of its bound (`..<`, `..=`; spec §4.5);
        a site that treats the marker differently asks token_is_inclusive_dots */
     if (n == 2 && s[0] == '.' && s[1] == '.') return token_is_dots(t);
     return t.len == n && memcmp(t.ptr, s, n) == 0;
 }
-bool k_em_is_visibility(KToken t) { return k_em_text_is(t, "pub") || k_em_text_is(t, "priv"); }
-bool k_em_is_keel(keel_slice_char m) { return m.len == 4 && memcmp(m.ptr, "keel", 4) == 0; }
+pub bool is_visibility(KToken t) { return text_is(t, "pub") || text_is(t, "priv"); }
+pub bool is_keel(keel_slice_char m) { return m.len == 4 && memcmp(m.ptr, "keel", 4) == 0; }
 
-size_t k_em_line_start(const Emit *e, size_t off) {
+pub size_t line_start(const Emit *e, size_t off) {
     const char *s = e->ast->source.ptr;
     while (off > 0 && s[off - 1] != '\n') off--;
     return off;
 }
-size_t k_em_line_end(const Emit *e, size_t off) {
+pub size_t line_end(const Emit *e, size_t off) {
     const char *s = e->ast->source.ptr;
     size_t len = e->ast->source.len;
     while (off < len && s[off] != '\n') off++;
@@ -46,7 +48,7 @@ size_t k_em_line_end(const Emit *e, size_t off) {
 }
 /* the scan starts from the last answer, so calls in source order cost one pass
  * over the file */
-size_t k_em_line_at(Emit *e, size_t off) {
+pub size_t line_at(Emit *e, size_t off) {
     const char *s = e->ast->source.ptr;
     if (off < e->cache_off) { e->cache_off = 0; e->cache_line = 1; }
     for (size_t i = e->cache_off; i < off; i++)
@@ -57,84 +59,84 @@ size_t k_em_line_at(Emit *e, size_t off) {
 
 /* ---- the line builder ---- */
 
-void k_em_limit(Emit *e, size_t code) {
+pub void limit(Emit *e, size_t code) {
     e->ok = false;
     if (!e->limit) { e->limit = code; e->limit_line = e->at_line; }
 }
 
 /* An analyzer of defer or parallel says here that it refused on a capacity: the text (begins with `!`,
  * a whole message) is taken by the refusal that follows, and the message names the limit. */
-void k_em_note_cap(Emit *e, const char *text) { if (e) e->pending_cap = text; }
-const char *k_em_take_cap(Emit *e) { const char *t = e->pending_cap; e->pending_cap = NULL; return t; }
+pub void note_cap(Emit *e, const char *text) { if (e) e->pending_cap = text; }
+pub const char *take_cap(Emit *e) { const char *t = e->pending_cap; e->pending_cap = NULL; return t; }
 
-void k_em_refuse(Emit *e, size_t tok, const char *what) {
+pub void refuse(Emit *e, size_t at_tok, const char *what) {
     e->ok = false;
-    if (e->refuse_tok == SIZE_MAX) { e->refuse_tok = tok; e->refuse_what = what; }
+    if (e->refuse_tok == SIZE_MAX) { e->refuse_tok = at_tok; e->refuse_what = what; }
 }
 
-void k_em_put_bytes(Emit *e, const char *p, size_t len) {
+pub void put_bytes(Emit *e, const char *p, size_t len) {
     for (size_t i = 0; i < len; i++) {
-        if (e->n >= LINE_CAP) { k_em_limit(e, K_EMIT_LIMIT_LINE); return; }
+        if (e->n >= LINE_CAP) { limit(e, K_EMIT_LIMIT_LINE); return; }
         e->buf[e->n++] = p[i];
     }
 }
 
 /* the mangled name of a declaration, written at the end of buf */
-void k_em_put_mangled(Emit *e, size_t name_tok, bool is_type) {
-    const KAstNode *decl = e->inst && is_type ? k_em_declared_at(e, name_tok) : NULL;
+pub void put_mangled(Emit *e, size_t name_tok, bool is_type) {
+    const KAstNode *decl = e->inst && is_type ? declared_at(e, name_tok) : NULL;
     if (decl && k_em_is_extent(e->ast, decl) && k_em_generic_out(e->ast, decl)) {
         keel_slice_char prefix = e->inst->symbol;
-        KToken name = k_em_tok(e->ast, name_tok);
-        k_em_put_bytes(e, prefix.ptr, prefix.len);
-        k_em_put_bytes(e, "_", 1);
-        k_em_put_bytes(e, name.ptr, name.len);
+        KToken name = tok(e->ast, name_tok);
+        put_bytes(e, prefix.ptr, prefix.len);
+        put_bytes(e, "_", 1);
+        put_bytes(e, name.ptr, name.len);
         return;
     }
     size_t room = LINE_CAP - e->n;
-    size_t need = k_mangle_decl(e->module, k_em_tok(e->ast, name_tok), is_type,
+    size_t need = emit.mangle.decl(e->module, tok(e->ast, name_tok), is_type,
                                 (keel_slice_char){ room, e->buf + e->n });
-    if (need > room) { k_em_limit(e, K_EMIT_LIMIT_LINE); return; }
+    if (need > room) { limit(e, K_EMIT_LIMIT_LINE); return; }
     e->n += need;
 }
 
 /* Adds one edit to the list of a line; a list past MAX_EDITS makes the call
  * refused, with the limit named. */
-void k_em_push_edit(Emit *e, Edit *ed, size_t *cnt, Edit x) {
-    if (*cnt >= MAX_EDITS) { k_em_limit(e, K_EMIT_LIMIT_EDITS); return; }
+pub void push_edit(Emit *e, Edit *ed, size_t *cnt, Edit x) {
+    if (*cnt >= MAX_EDITS) { limit(e, K_EMIT_LIMIT_EDITS); return; }
     ed[(*cnt)++] = x;
 }
 
 /* Append an edit whose start is inside the requested source span. */
-void k_em_push_in_line(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) k_em_push_edit(e, ed, cnt, x);
+pub void push_in_line(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
+    if (x.at >= a && x.at < b) push_edit(e, ed, cnt, x);
 }
 
 /* Remove edits starting in a span that will be rewritten. */
-void k_em_drop_edits(Edit *ed, size_t *cnt, size_t lo, size_t hi) {
+pub void drop_edits(Edit *ed, size_t *cnt, size_t lo, size_t hi) {
     size_t j = 0;
     for (size_t k = 0; k < *cnt; k++)
         if (ed[k].at < lo || ed[k].at >= hi) ed[j++] = ed[k];
     *cnt = j;
 }
 
-bool k_em_declares_value(KAstKind k) {
+pub bool declares_value(KAstKind k) {
     return k == K_AST_FUNCTION || k == K_AST_VARIABLE || k == K_AST_CONSTEXPR;
 }
 
 /* The module-level declaration that token `i` names, or NULL. A name after
  * `.` or `->` is a member, not the declaration. This answers by spelling only; scope is the
  * parser's: a local or parameter spelled like a module declaration is renamed only where the
- * parser left an island on it (k_em_named_island_at), and it leaves none on a local. */
-const KAstNode *k_em_declared_at(const Emit *e, size_t i) {
+ * parser left an island on it (named_island_at), and it leaves none on a local. */
+pub const KAstNode *declared_at(const Emit *e, size_t i) {
     const KAst *ast = e->ast;
-    if (i > 0 && (k_em_text_is(k_em_tok(ast, i - 1), ".") || k_em_text_is(k_em_tok(ast, i - 1), "->"))) return NULL;
-    KToken t = k_em_tok(ast, i);
+    if (i > 0 && (text_is(tok(ast, i - 1), ".") || text_is(tok(ast, i - 1), "->"))) return NULL;
+    KToken t = tok(ast, i);
     if (ast->decl_slots) return ast_decl_named(ast, t.ptr, t.len);
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *d = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (d->kind != K_AST_TYPE && d->kind != K_AST_TAGS && !k_em_declares_value(d->kind)) continue;
+        if (d->kind != K_AST_TYPE && d->kind != K_AST_TAGS && !declares_value(d->kind)) continue;
         if (d->name_first >= d->name_end) continue;
-        KToken n = k_em_tok(ast, d->name_first);
+        KToken n = tok(ast, d->name_first);
         if (n.len == t.len && memcmp(n.ptr, t.ptr, t.len) == 0) return d;
     }
     return NULL;
@@ -145,7 +147,7 @@ const KAstNode *k_em_declared_at(const Emit *e, size_t i) {
  * or a parameter; the emitter renames where it says there is a module name, and
  * nowhere else (backend §5.1). A name island is the plain case; a call, a type,
  * an index and a column name the module on the same token. */
-bool k_em_named_island_at(const KAst *ast, size_t i) {
+pub bool named_island_at(const KAst *ast, size_t i) {
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         if (is->anchor > i) break;              /* sorted by anchor */
@@ -155,7 +157,7 @@ bool k_em_named_island_at(const KAst *ast, size_t i) {
     return false;
 }
 
-void k_em_sort_edits(Edit *ed, size_t from, size_t cnt) {
+pub void sort_edits(Edit *ed, size_t from, size_t cnt) {
     for (size_t i = from; i < cnt; i++)
         /* at the same position an insertion (skip 0) goes before a replacement */
         for (size_t j = i; j > 0 && (ed[j - 1].at > ed[j].at ||
@@ -164,8 +166,8 @@ void k_em_sort_edits(Edit *ed, size_t from, size_t cnt) {
         }
 }
 
-char *k_em_scratch(Emit *e, size_t n) {
-    if (e->scratch_n + n > sizeof e->scratch) { k_em_limit(e, K_EMIT_LIMIT_SCRATCH); return NULL; }
+pub char *scratch(Emit *e, size_t n) {
+    if (e->scratch_n + n > sizeof e->scratch) { limit(e, K_EMIT_LIMIT_SCRATCH); return NULL; }
     char *p = e->scratch + e->scratch_n;
     e->scratch_n += n;
     return p;
@@ -174,7 +176,7 @@ char *k_em_scratch(Emit *e, size_t n) {
 /* Source [a, b) into the line, comments left out (backend §6, rule 3): a comment
  * goes, and so do the blanks before it when it ends the line; a line break stays.
  * The blanks are only taken back within this call, never before a. */
-void k_em_put_source(Emit *e, size_t a, size_t b) {
+pub void put_source(Emit *e, size_t a, size_t b) {
     const char *s = e->ast->source.ptr;
     size_t start = e->n;
     size_t p = a;
@@ -196,45 +198,45 @@ void k_em_put_source(Emit *e, size_t a, size_t b) {
             p = ce;
             continue;
         }
-        k_em_put_bytes(e, s + p, 1);
+        put_bytes(e, s + p, 1);
         p++;
     }
 }
 
 /* the text written since n0 with each line break of it made a continuation of a
  * `#define`: ` \` before it, and the blanks around it stay (backend §9.2, rule 1) */
-void k_em_continue_from(Emit *e, size_t n0) {
+pub void continue_from(Emit *e, size_t n0) {
     if (!e->ok) return;
     size_t len = e->n - n0;
-    char *copy = k_em_scratch(e, len + 1);
+    char *copy = scratch(e, len + 1);
     if (!copy) { e->ok = false; return; }
     memcpy(copy, e->buf + n0, len);
     e->n = n0;
     for (size_t i = 0; i < len; i++) {
-        if (copy[i] == '\n') k_em_put_bytes(e, " \\", 2);
-        k_em_put_bytes(e, copy + i, 1);
+        if (copy[i] == '\n') put_bytes(e, " \\", 2);
+        put_bytes(e, copy + i, 1);
     }
 }
 
-/* k_em_put_range for the body of a `#define`: each line break of the source becomes `\` and a
+/* put_range for the body of a `#define`: each line break of the source becomes `\` and a
  * line break, and the blanks around it stay (backend §9.2, rule 1). */
-void k_em_put_continued(Emit *e, size_t tok_a, size_t tok_b) {
+pub void put_continued(Emit *e, size_t tok_a, size_t tok_b) {
     size_t n0 = e->n;
-    k_em_put_range(e, tok_a, tok_b);
-    k_em_continue_from(e, n0);
+    put_range(e, tok_a, tok_b);
+    continue_from(e, n0);
 }
 
-void k_em_put_range(Emit *e, size_t tok_a, size_t tok_b) {
+pub void put_range(Emit *e, size_t tok_a, size_t tok_b) {
     const KAst *ast = e->ast;
     size_t amp[16], namp = 0;   /* the tokens that take `&` before them (uses.c) */
     size_t star[16], nstar = 0; /* the tokens that take `*` before them (uses.c) */
     for (size_t i = tok_a; i < tok_b && e->ok; i++) {
         if (i > tok_a) {   /* the gap between the two tokens, as written, without its comments */
-            size_t g0 = k_em_tok_end(ast, i - 1), g1 = k_em_tok_off(ast, i);
-            k_em_put_source(e, g0, g1);
+            size_t g0 = tok_end(ast, i - 1), g1 = tok_off(ast, i);
+            put_source(e, g0, g1);
         }
-        for (size_t k = 0; k < namp; k++) if (amp[k] == i) k_em_put_bytes(e, "&", 1);
-        for (size_t k = 0; k < nstar; k++) if (star[k] == i) k_em_put_bytes(e, "*", 1);
+        for (size_t k = 0; k < namp; k++) if (amp[k] == i) put_bytes(e, "&", 1);
+        for (size_t k = 0; k < nstar; k++) if (star[k] == i) put_bytes(e, "*", 1);
         KRangeUse u;
         int r = k_em_range_use(ast, i, &u);
         if (r < 0) { e->ok = false; return; }
@@ -243,7 +245,7 @@ void k_em_put_range(Emit *e, size_t tok_a, size_t tok_b) {
             for (size_t k = 0; k < u.nstar && nstar < 16; k++) star[nstar++] = u.star[k];
             if (u.sym) {
                 if (u.end > tok_b) { e->ok = false; return; }
-                k_em_put_bytes(e, u.sym, u.sym_len);
+                put_bytes(e, u.sym, u.sym_len);
                 i = u.end - 1;
                 continue;
             }
@@ -252,13 +254,13 @@ void k_em_put_range(Emit *e, size_t tok_a, size_t tok_b) {
         size_t len;
         const KAstNode *d;
         keel_slice_char arg;
-        bool member = i > 0 && (k_em_text_is(k_em_tok(ast, i - 1), ".") || k_em_text_is(k_em_tok(ast, i - 1), "->"));
-        if (e->inst && !member && token_is_ident(k_em_tok(ast, i)) && k_em_binder_arg(e, k_em_tok(ast, i), &arg))
-            k_em_put_bytes(e, arg.ptr, arg.len);   /* the instance's argument (instance mode) */
-        else if (k_em_constblock_rename(e, i, name, sizeof name, &len)) k_em_put_bytes(e, name, len);
-        else if ((d = k_em_declared_at(e, i)) != NULL)
-            k_em_put_mangled(e, d->name_first, d->kind == K_AST_TYPE || d->kind == K_AST_TAGS);
-        else k_em_put_bytes(e, k_em_tok(ast, i).ptr, k_em_tok(ast, i).len);
+        bool member = i > 0 && (text_is(tok(ast, i - 1), ".") || text_is(tok(ast, i - 1), "->"));
+        if (e->inst && !member && token_is_ident(tok(ast, i)) && k_em_binder_arg(e, tok(ast, i), &arg))
+            put_bytes(e, arg.ptr, arg.len);   /* the instance's argument (instance mode) */
+        else if (k_em_constblock_rename(e, i, name, sizeof name, &len)) put_bytes(e, name, len);
+        else if ((d = declared_at(e, i)) != NULL)
+            put_mangled(e, d->name_first, d->kind == K_AST_TYPE || d->kind == K_AST_TAGS);
+        else put_bytes(e, tok(ast, i).ptr, tok(ast, i).len);
     }
 }
 
@@ -266,29 +268,29 @@ void k_em_put_range(Emit *e, size_t tok_a, size_t tok_b) {
  * source order, so the nodes that ended at or before this one are not looked at again (the floor), and,
  * the nodes starting in source order, the ones that start past its end are not either (achados
  * 2026-11-25, A4): a module of N declarations costs N per line, not N lines of N. */
-size_t k_em_nodes_from(Emit *e, size_t a) {
+pub size_t nodes_from(Emit *e, size_t a) {
     const KAst *ast = e->ast;
     if (e->nodes_sorted == 0) {
         e->nodes_sorted = 1;
         for (size_t i = 1; i < ast->nodes.len; i++)
-            if (k_em_first_off(e, keel_buffer_KAstNode_ptr(&ast->nodes, i)) < k_em_first_off(e, keel_buffer_KAstNode_ptr(&ast->nodes, i - 1))) e->nodes_sorted = 2;
+            if (first_off(e, keel_buffer_KAstNode_ptr(&ast->nodes, i)) < first_off(e, keel_buffer_KAstNode_ptr(&ast->nodes, i - 1))) e->nodes_sorted = 2;
     }
     if (a < e->floor_a) e->nodes_floor = 0;
     e->floor_a = a;
     while (e->nodes_floor < ast->nodes.len &&
-           k_em_last_end(e, keel_buffer_KAstNode_ptr(&ast->nodes, e->nodes_floor)) <= a) e->nodes_floor++;
+           last_end(e, keel_buffer_KAstNode_ptr(&ast->nodes, e->nodes_floor)) <= a) e->nodes_floor++;
     return e->nodes_floor;
 }
-bool k_em_node_past(const Emit *e, const KAstNode *n, size_t b) {
-    return e->nodes_sorted == 1 && k_em_first_off(e, n) >= b;
+pub bool node_past(const Emit *e, const KAstNode *n, size_t b) {
+    return e->nodes_sorted == 1 && first_off(e, n) >= b;
 }
 
-bool k_em_overlaps(const Emit *e, const KAstNode *n, size_t a, size_t b) {
-    return k_em_first_off(e, n) < b && k_em_last_end(e, n) > a;
+pub bool overlaps(const Emit *e, const KAstNode *n, size_t a, size_t b) {
+    return first_off(e, n) < b && last_end(e, n) > a;
 }
 
 /* the foreach island anchored at token kw over a container (not a range literal) */
-static bool container_foreach_at(const KAst *ast, size_t kw) {
+priv bool container_foreach_at(const KAst *ast, size_t kw) {
     for (size_t i = 0; i < ast->islands.len; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->anchor != kw || (is->kind != K_ISLAND_FOREACH && is->kind != K_ISLAND_WALK && is->kind != K_ISLAND_PARALLEL)) continue;
@@ -298,13 +300,34 @@ static bool container_foreach_at(const KAst *ast, size_t kw) {
     return false;
 }
 
-size_t k_em_capture_ordinal(const KAst *ast, const KAstNode *fn, size_t tok) {
+pub size_t capture_ordinal(const KAst *ast, const KAstNode *fn, size_t at_tok) {
     size_t k = 0;
-    for (size_t i = fn->body_first; i < tok; i++) {
-        if (k_em_text_is(k_em_tok(ast, i), "defer") && i + 2 < ast->tokens.len &&
-            k_em_text_is(k_em_tok(ast, i + 1), "[") && k_em_text_is(k_em_tok(ast, i + 2), "now")) k++;
-        else if ((k_em_text_is(k_em_tok(ast, i), "foreach") || k_em_text_is(k_em_tok(ast, i), "walk") ||
-                  k_em_text_is(k_em_tok(ast, i), "parallel")) && container_foreach_at(ast, i)) k++;
+    for (size_t i = fn->body_first; i < at_tok; i++) {
+        if (text_is(tok(ast, i), "defer") && i + 2 < ast->tokens.len &&
+            text_is(tok(ast, i + 1), "[") && text_is(tok(ast, i + 2), "now")) k++;
+        else if ((text_is(tok(ast, i), "foreach") || text_is(tok(ast, i), "walk") ||
+                  text_is(tok(ast, i), "parallel")) && container_foreach_at(ast, i)) k++;
     }
     return k;
+}
+
+pub size_t aggregate_declarators(const KAst *ast, const KAstNode *ty) {
+    if (ty->kind != K_AST_TYPE || ty->body_end == SIZE_MAX ||
+        ty->body_end + 1 >= ty->end - 1)
+        return SIZE_MAX;
+    size_t first = ty->first;
+    if (is_visibility(tok(ast, first))) first++;
+    KToken kw = tok(ast, first);
+    if ((!text_is(kw, "struct") && !text_is(kw, "union")) ||
+        !text_is(tok(ast, ty->body_end), "}"))
+        return SIZE_MAX;
+    return ty->body_end + 1;
+}
+
+pub void put_aggregate_ref(Emit *e, const KAstNode *ty) {
+    KToken kw = tok(e->ast, ty->name_first - 1);
+    put_bytes(e, kw.ptr, kw.len);
+    put_bytes(e, " ", 1);
+    put_mangled(e, ty->name_first, true);
+    put_bytes(e, " ", 1);
 }

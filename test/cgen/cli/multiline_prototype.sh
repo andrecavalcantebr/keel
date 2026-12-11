@@ -1,6 +1,6 @@
 #!/bin/sh
 # A `pub inline` prototype with one parameter per line, whose total text passes 1024 bytes
-# while every physical line stays short (achados 2026-11-25, A6): `k_em_emit_proto` copied
+# while every physical line stays short (achados 2026-11-25, A6): `emit_decls_emit_proto` copied
 # the whole declaration, up to the `)`, into one buffer bounded by LINE_CAP — the limit the
 # message calls "per line, not per file" was in fact per declaration. Expected by hand: the
 # 30-parameter form (1048 bytes of declaration text, 33-byte lines) compiles, with every

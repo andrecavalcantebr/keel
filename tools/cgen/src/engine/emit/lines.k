@@ -1,27 +1,30 @@
-/* engine/emit/lines.c — the lines of a module file (emit_internal.h; backend §6,
+/* engine/emit/lines.k — the lines of a module file (emit_types.h; backend §6,
  * rule 3; §5.5, rule 4): the edits of a source line are applied to its text, and
  * each line is written with its own .k number. No I/O, no allocation. */
-#include <string.h>
-#include "engine/emit/emit_internal.h"
+module emit.lines;
+import_c <string.h>;
+import emit.shared;
+import emit.writer;
+import_c "engine/emit/emit_types.h";
 
 /* Comments leave the generated text and their lines stay (backend §6, rule 3):
  * a comment is dropped, and so are the blanks before it when it ended the
  * line. Tokens do not include comments, so they sit in the gaps between
  * tokens, which hold nothing else; that is where they are found. The edits
  * are merged into `ed` in source order. */
-void k_em_comment_edits(Emit *e, size_t a, size_t b, Edit *ed, size_t *cnt) {
+pub void comment_edits(Emit *e, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     const char *s = ast->source.ptr;
     size_t ntok = ast->tokens.len;
     size_t lo = 0, hi = ntok;
     while (lo < hi) {   /* the first token that ends after a */
         size_t mid = (lo + hi) / 2;
-        if (k_em_tok_end(ast, mid) > a) hi = mid; else lo = mid + 1;
+        if (emit.shared.tok_end(ast, mid) > a) hi = mid; else lo = mid + 1;
     }
     size_t before = *cnt;
-    size_t g0 = lo > 0 ? k_em_tok_end(ast, lo - 1) : 0;
+    size_t g0 = lo > 0 ? emit.shared.tok_end(ast, lo - 1) : 0;
     for (size_t i = lo; g0 < b; i++) {
-        size_t g1 = i < ntok ? k_em_tok_off(ast, i) : ast->source.len;
+        size_t g1 = i < ntok ? emit.shared.tok_off(ast, i) : ast->source.len;
         /* the scan starts at the gap's start, not at the line's: a block comment
          * that began on an earlier line still covers the start of this one */
         size_t p0 = g0;   /* resume where an earlier line of this gap left off: a gap of many spliced lines is scanned once */
@@ -43,18 +46,18 @@ void k_em_comment_edits(Emit *e, size_t a, size_t b, Edit *ed, size_t *cnt) {
             while (rest < b && (s[rest] == ' ' || s[rest] == '\t')) rest++;
             if (cs0 >= a && (rest >= b || s[rest] == '\n'))   /* it began here and ended the line */
                 while (cs > g0 && cs > a && (s[cs - 1] == ' ' || s[cs - 1] == '\t')) cs--;
-            if (end > cs) k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = cs, .skip = end - cs, .name_tok = 0, .is_type = false });
+            if (end > cs) emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = cs, .skip = end - cs, .name_tok = 0, .is_type = false });
             p = ce > p ? ce : p + 1;
         }
         if (i >= ntok) break;
-        g0 = k_em_tok_end(ast, i);
+        g0 = emit.shared.tok_end(ast, i);
     }
-    k_em_sort_edits(ed, before, *cnt);
+    emit.shared.sort_edits(ed, before, *cnt);
 }
 
 /* Copies source [a, b) into buf, applying the edits (sorted by position). */
-/* EDIT_LINES: the line is cut here (see emit_internal.h for the payload) */
-static void split_line(Emit *e, size_t ln, const char *p, size_t len) {
+/* EDIT_LINES: the line is cut here (see emit_types.h for the payload) */
+priv void split_line(Emit *e, size_t ln, const char *p, size_t len) {
     const char *end = p + len;
     const char *tail = NULL;
     size_t tail_len = 0;
@@ -63,14 +66,14 @@ static void split_line(Emit *e, size_t ln, const char *p, size_t len) {
         const char *nl = memchr(p, '\n', (size_t)(end - p));
         const char *rec_end = nl ? nl : end;
         if (*p == 'H') {
-            k_em_put_bytes(e, p + 2, (size_t)(rec_end - (p + 2)));
+            emit.shared.put_bytes(e, p + 2, (size_t)(rec_end - (p + 2)));
         } else {
             if (!flushed) {   /* the first half goes out now, unless it is only blanks */
                 size_t i = 0;
                 while (i < e->n && (e->buf[i] == ' ' || e->buf[i] == '\t')) i++;
                 if (i < e->n) {
-                    k_em_put_bytes(e, "\n", 1);
-                    if (e->ok && !k_emit_at(&e->w, ln, (keel_slice_char){ e->n, e->buf })) e->ok = false;
+                    emit.shared.put_bytes(e, "\n", 1);
+                    if (e->ok && !emit.writer.at(&e->w, ln, (keel_slice_char){ e->n, e->buf })) e->ok = false;
                 }
                 e->n = 0;
                 flushed = true;
@@ -80,9 +83,9 @@ static void split_line(Emit *e, size_t ln, const char *p, size_t len) {
                 const char *q = p + 1;
                 while (q < rec_end && *q >= '0' && *q <= '9') n = n * 10 + (size_t)(*q++ - '0');
                 e->n = 0;             /* e->buf is free: the first half was written */
-                k_em_put_bytes(e, q + 1, (size_t)(rec_end - (q + 1)));
-                k_em_put_bytes(e, "\n", 1);
-                if (e->ok && !k_emit_at(&e->w, n, (keel_slice_char){ e->n, e->buf })) e->ok = false;
+                emit.shared.put_bytes(e, q + 1, (size_t)(rec_end - (q + 1)));
+                emit.shared.put_bytes(e, "\n", 1);
+                if (e->ok && !emit.writer.at(&e->w, n, (keel_slice_char){ e->n, e->buf })) e->ok = false;
                 e->n = 0;
             } else if (*p == 'T') {
                 tail = p + 2;
@@ -91,39 +94,39 @@ static void split_line(Emit *e, size_t ln, const char *p, size_t len) {
         }
         p = nl ? nl + 1 : end;
     }
-    if (tail) k_em_put_bytes(e, tail, tail_len);
+    if (tail) emit.shared.put_bytes(e, tail, tail_len);
 }
 
 /* what the last copy_edited consumed (Emit.spanned_end): the file writers (files.c) read it */
-size_t k_em_spanned_end(const Emit *e) { return e->spanned_end; }
+pub size_t spanned_end(const Emit *e) { return e->spanned_end; }
 
-void k_em_copy_edited(Emit *e, size_t ln, size_t a, size_t b, const Edit *ed, size_t cnt) {
+pub void copy_edited(Emit *e, size_t ln, size_t a, size_t b, const Edit *ed, size_t cnt) {
     const char *s = e->ast->source.ptr;
     size_t pos = a;
     for (size_t k = 0; k < cnt && e->ok; k++) {
-        /* k_em_push_edit/k_em_sort_edits promise edits sorted and non-overlapping;
+        /* emit.shared.push_edit/emit.shared.sort_edits promise edits sorted and non-overlapping;
          * a violation here would underflow `at - pos` into a huge copy, reading
          * past the source. Refuse cleanly instead of trusting the invariant. */
-        if (ed[k].at < pos) { k_em_limit(e, K_EMIT_LIMIT_LINE); return; }
-        k_em_put_bytes(e, s + pos, ed[k].at - pos);
-        if (ed[k].kind == EDIT_RENAME) k_em_put_mangled(e, ed[k].name_tok, ed[k].is_type);
-        else if (ed[k].kind == EDIT_ASSERT) k_em_put_bytes(e, "_Static_assert", 14);
-        else if (ed[k].kind == EDIT_STATIC) k_em_put_bytes(e, "static", 6);
-        else if (ed[k].kind == EDIT_TAG) { k_em_put_bytes(e, " ", 1); k_em_put_mangled(e, ed[k].name_tok, true); }
-        else if (ed[k].kind == EDIT_TEXT) k_em_put_bytes(e, ed[k].text, ed[k].text_len);
-        else if (ed[k].kind == EDIT_TOKS) k_em_put_range(e, ed[k].tok_a, ed[k].tok_b);
+        if (ed[k].at < pos) { emit.shared.limit(e, K_EMIT_LIMIT_LINE); return; }
+        emit.shared.put_bytes(e, s + pos, ed[k].at - pos);
+        if (ed[k].kind == EDIT_RENAME) emit.shared.put_mangled(e, ed[k].name_tok, ed[k].is_type);
+        else if (ed[k].kind == EDIT_ASSERT) emit.shared.put_bytes(e, "_Static_assert", 14);
+        else if (ed[k].kind == EDIT_STATIC) emit.shared.put_bytes(e, "static", 6);
+        else if (ed[k].kind == EDIT_TAG) { emit.shared.put_bytes(e, " ", 1); emit.shared.put_mangled(e, ed[k].name_tok, true); }
+        else if (ed[k].kind == EDIT_TEXT) emit.shared.put_bytes(e, ed[k].text, ed[k].text_len);
+        else if (ed[k].kind == EDIT_TOKS) emit.shared.put_range(e, ed[k].tok_a, ed[k].tok_b);
         else if (ed[k].kind == EDIT_LINES) split_line(e, ln, ed[k].text, ed[k].text_len);
         else if (ed[k].kind == EDIT_ENUMERATOR) {
-            k_em_put_mangled(e, ed[k].name_tok, true);
-            k_em_put_bytes(e, "_", 1);
-            k_em_put_bytes(e, s + ed[k].at, ed[k].skip);
+            emit.shared.put_mangled(e, ed[k].name_tok, true);
+            emit.shared.put_bytes(e, "_", 1);
+            emit.shared.put_bytes(e, s + ed[k].at, ed[k].skip);
         } else if (ed[k].kind == EDIT_ENUM_CLOSE) {
-            k_em_put_bytes(e, "} ", 2);
-            k_em_put_mangled(e, ed[k].name_tok, true);
+            emit.shared.put_bytes(e, "} ", 2);
+            emit.shared.put_mangled(e, ed[k].name_tok, true);
         }
         pos = ed[k].at + ed[k].skip;
     }
-    if (e->ok && pos < b) k_em_put_bytes(e, s + pos, b - pos);
+    if (e->ok && pos < b) emit.shared.put_bytes(e, s + pos, b - pos);
     e->spanned_end = pos;
     e->scratch_n = 0;   /* the edits' text is spent */
 }
@@ -132,9 +135,9 @@ void k_em_copy_edited(Emit *e, size_t ln, size_t a, size_t b, const Edit *ed, si
  * line is one text, and the writer owns its #line). */
 /* A construction that rewrites a span whole (the `return` of an inline `defer`
  * cleanup, a use of another module) rebuilds its text with the renames already
- * applied (k_em_put_range): an edit another construction made inside that span
+ * applied (emit.shared.put_range): an edit another construction made inside that span
  * is dropped, as uses.c does for its own (drop_edits). The edits are sorted. */
-void k_em_drop_nested(Edit *ed, size_t *cnt) {
+pub void drop_nested(Edit *ed, size_t *cnt) {
     size_t j = 0, end = 0;
     for (size_t k = 0; k < *cnt; k++) {
         if (j > 0 && ed[k].at < end && (ed[k].at > ed[j - 1].at || ed[k].skip > 0)) continue;   /* inside the previous replacement (a replacement at the same place too) */
@@ -146,125 +149,125 @@ void k_em_drop_nested(Edit *ed, size_t *cnt) {
 
 /* A combined aggregate belongs to both layers. Apply only the edits of the
  * part this file retains and preserve the source line breaks in either part. */
-static size_t aggregate_edits(Emit *e, const KAstNode *type, size_t i, size_t first,
+priv size_t aggregate_edits(Emit *e, const KAstNode *ty, size_t i, size_t first,
                               size_t a, size_t b, KEmitFile file, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     size_t next = i + 1;
     while (next < ast->nodes.len) {
         const KAstNode *var = keel_buffer_KAstNode_ptr(&ast->nodes, next);
-        if (var->first != type->first || var->kind != K_AST_VARIABLE) break;
+        if (var->first != ty->first || var->kind != K_AST_VARIABLE) break;
         next++;
     }
     size_t line_text_end = b;
     if (line_text_end > a && ast->source.ptr[line_text_end - 1] == '\n') line_text_end--;
     size_t from, to;
     if (file == K_EMIT_TYPE_H) {
-        size_t close = k_em_tok_end(ast, first - 1);
+        size_t close = emit.shared.tok_end(ast, first - 1);
         if (a < close)
-            k_em_node_edits(e, type, a, b < close ? b : close, ed, cnt);
+            k_em_node_edits(e, ty, a, b < close ? b : close, ed, cnt);
         if (close >= a && close < b)
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = close, .text = ";", .text_len = 1 });
+            emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = close, .text = ";", .text_len = 1 });
         from = close;
-        to = k_em_last_end(e, type);
+        to = emit.shared.last_end(e, ty);
     } else {
-        size_t declarators = k_em_tok_off(ast, first);
+        size_t declarators = emit.shared.tok_off(ast, first);
         if (declarators < b) {
             size_t start = declarators > a ? declarators : a;
             for (size_t j = i + 1; j < next; j++)
                 k_em_node_edits(e, keel_buffer_KAstNode_ptr(&ast->nodes, j), start, b, ed, cnt);
             if (declarators >= a) {
                 e->n = 0;
-                if (!type->is_public) k_em_put_bytes(e, "static ", 7);
-                k_em_put_aggregate_ref(e, type);
-                char *prefix = e->ok ? k_em_scratch(e, e->n) : NULL;
+                if (!ty->is_public) emit.shared.put_bytes(e, "static ", 7);
+                emit.shared.put_aggregate_ref(e, ty);
+                char *prefix = e->ok ? emit.shared.scratch(e, e->n) : NULL;
                 if (prefix) {
                     memcpy(prefix, e->buf, e->n);
-                    k_em_push_edit(e, ed, cnt, (Edit){
+                    emit.shared.push_edit(e, ed, cnt, (Edit){
                         .kind = EDIT_TEXT, .at = declarators, .text = prefix, .text_len = e->n });
                 }
             }
         }
-        from = k_em_first_off(e, type);
+        from = emit.shared.first_off(e, ty);
         to = declarators;
     }
     if (from < a) from = a;
     if (to > line_text_end) to = line_text_end;
     if (from < to)
-        k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = from, .skip = to - from });
+        emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = from, .skip = to - from });
     return next - 1;
 }
 
-static void emit_line(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
+priv void write_line(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
     Edit ed[MAX_EDITS];
     size_t cnt = 0;
     e->at_line = ln;
     e->spanned_end = 0;
     bool partitioned = false;
-    for (size_t i = k_em_nodes_from(e, a); i < e->ast->nodes.len; i++) {
+    for (size_t i = emit.shared.nodes_from(e, a); i < e->ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (k_em_node_past(e, n, b)) break;
-        if (!k_em_overlaps(e, n, a, b)) continue;
+        if (emit.shared.node_past(e, n, b)) break;
+        if (!emit.shared.overlaps(e, n, a, b)) continue;
         size_t first = !e->inst && (file == K_EMIT_C || file == K_EMIT_TYPE_H)
-            ? k_em_aggregate_declarators(e->ast, n) : SIZE_MAX;
+            ? emit.shared.aggregate_declarators(e->ast, n) : SIZE_MAX;
         if (first == SIZE_MAX) k_em_node_edits(e, n, a, b, ed, &cnt);
         else {
             i = aggregate_edits(e, n, i, first, a, b, file, ed, &cnt);
             partitioned = true;
         }
     }
-    k_em_comment_edits(e, a, b, ed, &cnt);
-    if (partitioned) k_em_sort_edits(ed, 0, cnt);
-    k_em_drop_nested(ed, &cnt);
+    comment_edits(e, a, b, ed, &cnt);
+    if (partitioned) emit.shared.sort_edits(ed, 0, cnt);
+    drop_nested(ed, &cnt);
     if (!e->ok) return;
     const char *s = e->ast->source.ptr;
     k_em_pre_lines_constblock(e, ln, a, b);
     if (cnt == 0 && b > a && s[b - 1] == '\n') {
-        if (!k_emit_at(&e->w, ln, (keel_slice_char){ b - a, (char *)s + a })) e->ok = false;
+        if (!emit.writer.at(&e->w, ln, (keel_slice_char){ b - a, (char *)s + a })) e->ok = false;
     } else {
         e->n = 0;
-        k_em_copy_edited(e, ln, a, b, ed, cnt);
-        if (e->n == 0 || e->buf[e->n - 1] != '\n') k_em_put_bytes(e, "\n", 1);
-        if (e->ok && !k_emit_at(&e->w, ln, (keel_slice_char){ e->n, e->buf })) e->ok = false;
+        copy_edited(e, ln, a, b, ed, cnt);
+        if (e->n == 0 || e->buf[e->n - 1] != '\n') emit.shared.put_bytes(e, "\n", 1);
+        if (e->ok && !emit.writer.at(&e->w, ln, (keel_slice_char){ e->n, e->buf })) e->ok = false;
     }
     k_em_post_lines_constblock(e, ln, a, b);
 }
 
-void k_em_emit_line(Emit *e, size_t ln, size_t a, size_t b) {
-    emit_line(e, ln, a, b, K_EMIT_H);
+pub void emit_line(Emit *e, size_t ln, size_t a, size_t b) {
+    write_line(e, ln, a, b, K_EMIT_H);
 }
 
 /* one source line [a, b) with its .k number; a one-line parallel block is written as two
  * parts (its header, and its body from the cut on), so the body gets its own #line */
-void k_em_emit_split(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
+pub void emit_split(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
     size_t cut = k_em_parallel_cut(e->ast, a, b);
     if (cut) {
-        emit_line(e, ln, a, cut, file);
-        emit_line(e, ln, cut, b, file);
+        write_line(e, ln, a, cut, file);
+        write_line(e, ln, cut, b, file);
     } else {
-        emit_line(e, ln, a, b, file);
+        write_line(e, ln, a, b, file);
     }
 }
 
 /* the whole lines [a, b), each with its own .k number, byte for byte: no comment
  * stripping and no node edit — the content of extern_c (backend §4.3.2, rules 9, 10),
  * where keel does not look inside (linguagem §2.1) */
-void k_em_emit_opaque_range(Emit *e, size_t a, size_t b) {
+pub void emit_opaque_range(Emit *e, size_t a, size_t b) {
     const char *s = e->ast->source.ptr;
-    for (size_t ln = k_em_line_at(e, a); a < b && e->ok; ln++) {
-        size_t next = k_em_line_end(e, a);
-        if (!k_emit_at(&e->w, ln, (keel_slice_char){ next - a, (char *)s + a })) e->ok = false;
+    for (size_t ln = emit.shared.line_at(e, a); a < b && e->ok; ln++) {
+        size_t next = emit.shared.line_end(e, a);
+        if (!emit.writer.at(&e->w, ln, (keel_slice_char){ next - a, (char *)s + a })) e->ok = false;
         a = next;
     }
 }
 
 /* the whole lines [a, b), each with its own .k number */
-void k_em_emit_range(Emit *e, size_t a, size_t b, KEmitFile file) {
-    size_t ln = k_em_line_at(e, a);
+pub void emit_range(Emit *e, size_t a, size_t b, KEmitFile file) {
+    size_t ln = emit.shared.line_at(e, a);
     size_t written = 0;   /* the lines before this offset went out with an edit that spans them */
     while (a < b && e->ok) {
-        size_t next = k_em_line_end(e, a);
+        size_t next = emit.shared.line_end(e, a);
         if (a >= written) {
-            k_em_emit_split(e, ln, a, next, file);
+            emit_split(e, ln, a, next, file);
             if (e->spanned_end > next) written = e->spanned_end;
         }
         a = next;

@@ -17,7 +17,7 @@ static bool island_out(const KAst *ast, const KIsland *is) {
 
 /* the refusal of island `is`: its anchor is the site */
 static bool refuse_island(Emit *e, const KIsland *is) {
-    k_em_refuse(e, is->anchor, k_em_take_cap(e));
+    emit_shared_refuse(e, is->anchor, emit_shared_take_cap(e));
     return false;
 }
 
@@ -57,7 +57,7 @@ static bool islands_supported(Emit *e) {
         for (size_t k = 0; k < ast->nodes.len && !declared; k++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
             if (n->name_first >= n->name_end) continue;
-            KToken t = k_em_tok(ast, n->name_first);
+            KToken t = emit_shared_tok(ast, n->name_first);
             declared = t.len == nm && memcmp(t.ptr, d, nm) == 0;
         }
         if (!declared) return refuse_island(e, is);
@@ -67,7 +67,7 @@ static bool islands_supported(Emit *e) {
 
 /* the refusal of node `n`: its first token is the site */
 static bool refuse_node(Emit *e, const KAstNode *n) {
-    k_em_refuse(e, n->first, NULL);
+    emit_shared_refuse(e, n->first, NULL);
     return false;
 }
 
@@ -81,19 +81,19 @@ bool k_em_supported_declaration(const Emit *e, const KAstNode *n, const KAstNode
     case K_AST_OPAQUE:
         return true;
     case K_AST_IMPORT_C:
-        return k_em_handles_import_c(ast, n);
+        return emit_decls_handles_import_c(ast, n);
     case K_AST_TYPE:
-        return k_em_handles_type(ast, n, prev);
+        return emit_decls_handles_type(ast, n, prev);
     case K_AST_TAGS:
-        return k_em_handles_tags(ast, n);
+        return emit_decls_handles_tags(ast, n);
     case K_AST_CONSTEXPR:
-        return k_em_handles_constexpr(ast, n);
+        return emit_decls_handles_constexpr(ast, n);
     case K_AST_VARIABLE:
-        return k_em_handles_variable(ast, n);
+        return emit_decls_handles_variable(ast, n);
     case K_AST_EXTERN_C:
-        return k_em_handles_extern_c(e, n);
+        return emit_decls_handles_extern_c(e, n);
     case K_AST_FUNCTION:
-        return k_em_handles_function(e, n);
+        return emit_decls_handles_function(e, n);
     default:
         return false;
     }
@@ -101,7 +101,7 @@ bool k_em_supported_declaration(const Emit *e, const KAstNode *n, const KAstNode
 
 /* Whether the slice of emit.h covers every node of the module. */
 bool k_em_supported(Emit *e) {
-    (void)k_em_take_cap(e);
+    (void)emit_shared_take_cap(e);
     const KAst *ast = e->ast;
     if (!islands_supported(e)) return false;
     if (k_em_places_instances(ast)) {

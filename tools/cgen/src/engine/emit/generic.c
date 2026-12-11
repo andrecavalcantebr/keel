@@ -29,12 +29,12 @@ static bool names_binder_or_modifier(const KAst *ast, KToken t) {
     size_t end[3] = { m->type_end, m->dim_end, m->tags_end };
     for (int r = 0; r < 3; r++)
         for (size_t j = first[r]; j < end[r]; j++) {
-            KToken x = k_em_tok(ast, j);
+            KToken x = emit_shared_tok(ast, j);
             if (token_is_ident(x) && same_text(x, t)) return true;
         }
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (n->kind == K_AST_MODIFIER && n->name_first < n->name_end && same_text(k_em_tok(ast, n->name_first), t))
+        if (n->kind == K_AST_MODIFIER && n->name_first < n->name_end && same_text(emit_shared_tok(ast, n->name_first), t))
             return true;
     }
     return false;
@@ -60,11 +60,11 @@ static bool generic_names(const KAst *ast, KToken *names, size_t *count) {
     *count = 0;
     for (int r = 0; r < 3; r++)
         for (size_t j = first[r]; j < end[r]; j++)
-            if (!add_generic_name(names, count, k_em_tok(ast, j))) return false;
+            if (!add_generic_name(names, count, emit_shared_tok(ast, j))) return false;
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->kind == K_AST_MODIFIER && n->name_first < n->name_end &&
-            !add_generic_name(names, count, k_em_tok(ast, n->name_first))) return false;
+            !add_generic_name(names, count, emit_shared_tok(ast, n->name_first))) return false;
     }
     return true;
 }
@@ -76,7 +76,7 @@ bool k_em_over_protocol(const KAst *ast, const KAstNode *n);
 bool k_em_over_protocol(const KAst *ast, const KAstNode *n) {
     if (n->kind != K_AST_FUNCTION || !ast->symbols || n->body_first == (size_t)-1) return false;
     for (size_t i = n->name_first + 1; i < n->body_first; i++) {
-        KToken t = k_em_tok(ast, i);
+        KToken t = emit_shared_tok(ast, i);
         if (!token_is_ident(t)) continue;
         const KSymbol *s = names_resolve_plain(ast->symbols, (keel_slice_char){ t.len, (char *)t.ptr });
         if (s && s->kind == K_SYM_PROTOCOL) return true;
@@ -93,7 +93,7 @@ bool k_em_generic_out(const KAst *ast, const KAstNode *n) {
     size_t count = 0;
     bool collected = generic_names(ast, names, &count);
     for (size_t i = n->first; i < n->end; i++) {
-        KToken t = k_em_tok(ast, i);
+        KToken t = emit_shared_tok(ast, i);
         if (!token_is_ident(t)) continue;
         if (!collected) {
             if (names_binder_or_modifier(ast, t)) return true;
@@ -110,17 +110,17 @@ static bool same_slice(KToken t, keel_slice_char s) { return t.len == s.len && m
 bool k_em_other_modifier(const Emit *e, const KAstNode *n) {
     if (!e->inst || !e->inst->modifier.len || e->inst->proto_fn.len) return false;
     const KAst *ast = e->ast;
-    if (n->kind == K_AST_MODIFIER) return n->name_first < n->name_end && !same_slice(k_em_tok(ast, n->name_first), e->inst->modifier);
+    if (n->kind == K_AST_MODIFIER) return n->name_first < n->name_end && !same_slice(emit_shared_tok(ast, n->name_first), e->inst->modifier);
     if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end) return false;
     size_t end = n->body_first != (size_t)-1 ? n->body_first : n->end;
     /* the signature: the return type (before the name) and the parameters */
     for (size_t i = n->first; i < end; i++) {
         if (i == n->name_first) continue;
-        KToken t = k_em_tok(ast, i);
+        KToken t = emit_shared_tok(ast, i);
         if (!token_is_ident(t) || same_slice(t, e->inst->modifier)) continue;
         for (size_t k = 0; k < ast->nodes.len; k++) {
             const KAstNode *m = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-            if (m->kind == K_AST_MODIFIER && m->name_first < m->name_end && same_text(k_em_tok(ast, m->name_first), t)) return true;
+            if (m->kind == K_AST_MODIFIER && m->name_first < m->name_end && same_text(emit_shared_tok(ast, m->name_first), t)) return true;
         }
     }
     return false;
@@ -137,14 +137,14 @@ bool k_em_skip(const Emit *e, const KAstNode *n) {
     if (!e->inst) return out;
     if (e->inst->proto_fn.len) {   /* the functions of that name over the protocol */
         if (n->kind != K_AST_FUNCTION || !over_protocol(e->ast, n)) return true;
-        KToken t = k_em_tok(e->ast, n->name_first);
+        KToken t = emit_shared_tok(e->ast, n->name_first);
         return t.len != e->inst->proto_fn.len || memcmp(t.ptr, e->inst->proto_fn.ptr, t.len) != 0;
     }
     if (out && n->kind == K_AST_TYPE && k_em_is_extent(e->ast, n)) return false;
     if (!(out && n->kind == K_AST_FUNCTION && !over_protocol(e->ast, n))) return true;
     if (k_em_other_modifier(e, n)) return true;
     /* a verb the instance loses (spec §4.3, rules 11 to 13): the parser's list */
-    KToken name = k_em_tok(e->ast, n->name_first);
+    KToken name = emit_shared_tok(e->ast, n->name_first);
     size_t arity = k_em_param_count(e->ast, n);
     for (size_t k = 0; k < e->inst->unavailable_count; k++) {
         const KUnavailable *u = &e->inst->unavailable[k];
@@ -162,9 +162,9 @@ bool k_em_uses_share(const Emit *e) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         if (skip(e, n)) continue;
         for (size_t j = n->first; j < n->end; j++) {
-            KToken t = k_em_tok(ast, j);
+            KToken t = emit_shared_tok(ast, j);
             if (!token_is_ident(t)) continue;
-            const KAstNode *d = k_em_declared_at(e, j);
+            const KAstNode *d = emit_shared_declared_at(e, j);
             if (d && !k_em_generic_out(ast, d) && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR || d->kind == K_AST_TAGS))
                 return true;
         }

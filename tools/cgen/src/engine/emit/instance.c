@@ -31,18 +31,18 @@ static bool same_text(KToken a, KToken b) { return a.len == b.len && memcmp(a.pt
 
 static bool same_slice(KToken t, keel_slice_char s) { return t.len == s.len && memcmp(t.ptr, s.ptr, s.len) == 0; }
 
-static void raw(Emit *e, const char *s) { k_emit_raw(&e->w, (keel_slice_char){ strlen(s), (char *)s }); }
-static void raw_slice(Emit *e, keel_slice_char s) { k_emit_raw(&e->w, s); }
+static void raw(Emit *e, const char *s) { emit_writer_raw(&e->w, (keel_slice_char){ strlen(s), (char *)s }); }
+static void raw_slice(Emit *e, keel_slice_char s) { emit_writer_raw(&e->w, s); }
 
-static void put_slice(Emit *e, keel_slice_char s) { k_em_put_bytes(e, s.ptr, s.len); }
+static void put_slice(Emit *e, keel_slice_char s) { emit_shared_put_bytes(e, s.ptr, s.len); }
 
 /* the number of tags binders of the module line */
 static size_t tags_count(const KAst *ast) {
     const KAstNode *m = keel_buffer_KAstNode_ptr(&ast->nodes, ast->module);
     size_t k = 0;
     for (size_t j = m->tags_first; j < m->tags_end; j++) {
-        KToken x = k_em_tok(ast, j);
-        if (token_is_ident(x) && !k_em_text_is(x, "tags")) k++;
+        KToken x = emit_shared_tok(ast, j);
+        if (token_is_ident(x) && !emit_shared_text_is(x, "tags")) k++;
     }
     return k;
 }
@@ -68,8 +68,8 @@ bool k_em_binder_arg(const Emit *e, KToken t, keel_slice_char *arg) {
     for (int r = 0; r < 3; r++) {
         if (r == 1) k = 0;
         for (size_t j = first[r]; j < end[r]; j++) {
-            KToken x = k_em_tok(ast, j);
-            if (!token_is_ident(x) || k_em_text_is(x, "dim") || k_em_text_is(x, "type") || k_em_text_is(x, "tags")) continue;
+            KToken x = emit_shared_tok(ast, j);
+            if (!token_is_ident(x) || emit_shared_text_is(x, "dim") || emit_shared_text_is(x, "type") || emit_shared_text_is(x, "tags")) continue;
             if (same_text(x, t)) {
                 if (r == 0) {
                     if (k >= e->inst->dimc) return false;
@@ -93,8 +93,8 @@ bool k_em_binder_arg(const Emit *e, KToken t, keel_slice_char *arg) {
 static size_t binders(const KAst *ast, size_t first, size_t end) {
     size_t k = 0;
     for (size_t j = first; j < end; j++) {
-        KToken x = k_em_tok(ast, j);
-        if (token_is_ident(x) && !k_em_text_is(x, "dim") && !k_em_text_is(x, "type")) k++;
+        KToken x = emit_shared_tok(ast, j);
+        if (token_is_ident(x) && !emit_shared_text_is(x, "dim") && !emit_shared_text_is(x, "type")) k++;
     }
     return k;
 }
@@ -105,21 +105,21 @@ static size_t binders(const KAst *ast, size_t first, size_t end) {
 #define rank_of k_em_rank_suffix
 bool k_em_rank_suffix(const Emit *e, const KAstNode *fn, keel_slice_char *value) {
     const KAst *ast = e->ast;
-    if (fn->kind != K_AST_FUNCTION || fn->name_first + 1 >= fn->end || !k_em_text_is(k_em_tok(ast, fn->name_first + 1), "(")) return false;
+    if (fn->kind != K_AST_FUNCTION || fn->name_first + 1 >= fn->end || !emit_shared_text_is(emit_shared_tok(ast, fn->name_first + 1), "(")) return false;
     size_t depth = 0, param = 0;
     for (size_t j = fn->name_first + 2; j + 3 < fn->end; j++) {
-        KToken t = k_em_tok(ast, j);
-        if (k_em_text_is(t, "(")) depth++;
-        else if (k_em_text_is(t, ")")) { if (depth == 0) break; depth--; }
-        else if (depth == 0 && k_em_text_is(t, ",")) param++;
-        else if (param == 1 && k_em_text_is(t, "[") && k_em_text_is(k_em_tok(ast, j + 1), "static") &&
-                 k_em_text_is(k_em_tok(ast, j + 3), "]")) {
+        KToken t = emit_shared_tok(ast, j);
+        if (emit_shared_text_is(t, "(")) depth++;
+        else if (emit_shared_text_is(t, ")")) { if (depth == 0) break; depth--; }
+        else if (depth == 0 && emit_shared_text_is(t, ",")) param++;
+        else if (param == 1 && emit_shared_text_is(t, "[") && emit_shared_text_is(emit_shared_tok(ast, j + 1), "static") &&
+                 emit_shared_text_is(emit_shared_tok(ast, j + 3), "]")) {
             const KAstNode *m = keel_buffer_KAstNode_ptr(&ast->nodes, ast->module);
             size_t k = 0;
             for (size_t b = m->dim_first; b < m->dim_end; b++) {
-                KToken x = k_em_tok(ast, b);
-                if (!token_is_ident(x) || k_em_text_is(x, "dim")) continue;
-                if (same_text(x, k_em_tok(ast, j + 2))) {
+                KToken x = emit_shared_tok(ast, b);
+                if (!token_is_ident(x) || emit_shared_text_is(x, "dim")) continue;
+                if (same_text(x, emit_shared_tok(ast, j + 2))) {
                     if (k >= e->inst->dimc) return false;
                     *value = e->inst->dim[k];
                     return true;
@@ -138,15 +138,15 @@ bool k_em_rank_suffix(const Emit *e, const KAstNode *fn, keel_slice_char *value)
 bool k_em_verb_on_modifier(const Emit *e, const KAstNode *fn) {
     const KAst *ast = e->ast;
     if (!e->inst->unit_len) return true;
-    if (fn->kind != K_AST_FUNCTION || fn->name_first + 1 >= fn->end || !k_em_text_is(k_em_tok(ast, fn->name_first + 1), "(")) return true;
+    if (fn->kind != K_AST_FUNCTION || fn->name_first + 1 >= fn->end || !emit_shared_text_is(emit_shared_tok(ast, fn->name_first + 1), "(")) return true;
     size_t depth = 0;
     bool head = true;
     for (size_t j = fn->name_first + 2; j < fn->end; j++) {
-        KToken t = k_em_tok(ast, j);
-        if (k_em_text_is(t, "(")) depth++;
-        else if (k_em_text_is(t, ")")) { if (depth == 0) break; depth--; }
-        else if (depth == 0 && k_em_text_is(t, ",")) head = true;
-        else if (depth == 0 && head && !k_em_text_is(t, "const") && !k_em_text_is(t, "volatile")) {
+        KToken t = emit_shared_tok(ast, j);
+        if (emit_shared_text_is(t, "(")) depth++;
+        else if (emit_shared_text_is(t, ")")) { if (depth == 0) break; depth--; }
+        else if (depth == 0 && emit_shared_text_is(t, ",")) head = true;
+        else if (depth == 0 && head && !emit_shared_text_is(t, "const") && !emit_shared_text_is(t, "volatile")) {
             if (same_slice(t, e->inst->modifier)) return true;
             head = false;
         }
@@ -167,7 +167,7 @@ static keel_slice_char last_component(keel_slice_char m) {
  * instance, named by its header (backend §4.3, rule 1). */
 static bool unit_typedef(const KAst *ast, const KAstNode *n, keel_slice_char m) {
     if (n->kind != K_AST_TYPE || n->name_first >= n->name_end) return false;
-    KToken t = k_em_tok(ast, n->name_first);
+    KToken t = emit_shared_tok(ast, n->name_first);
     keel_slice_char last = last_component(m);
     return t.len == last.len && memcmp(t.ptr, last.ptr, t.len) == 0;
 }
@@ -189,7 +189,7 @@ size_t k_em_unit_symbol(const KAst *user, const KClosure *c, char *buf, size_t c
         typedefs = unit_typedef(g, n, m) && k_em_generic_out(g, n);
     }
     if (!typedefs) return 0;
-    size_t n = k_mangle_module(m, (keel_slice_char){ cap, buf });
+    size_t n = emit_mangle_module_name(m, (keel_slice_char){ cap, buf });
     for (size_t k = 0; k < c->argc && n <= cap; k++) {
         if (n + 1 + c->arg_len[k] > cap) return 0;
         buf[n++] = '_';
@@ -208,30 +208,30 @@ keel_slice_char k_em_closure_file_symbol(const KAst *user, const KClosure *c, ch
  * the modifier (`fields`) a name is a member, and only a type is renamed */
 static void put_token(Emit *e, size_t i, bool fields) {
     const KAst *ast = e->ast;
-    KToken t = k_em_tok(ast, i);
-    bool member = i > 0 && (k_em_text_is(k_em_tok(ast, i - 1), ".") || k_em_text_is(k_em_tok(ast, i - 1), "->"));
+    KToken t = emit_shared_tok(ast, i);
+    bool member = i > 0 && (emit_shared_text_is(emit_shared_tok(ast, i - 1), ".") || emit_shared_text_is(emit_shared_tok(ast, i - 1), "->"));
     keel_slice_char arg;
     if (!member && token_is_ident(t)) {
         if (binder_arg(e, t, &arg)) { put_slice(e, arg); return; }
         if (same_slice(t, e->inst->modifier)) { put_slice(e, e->inst->symbol); return; }
-        const KAstNode *d = k_em_declared_at(e, i);
+        const KAstNode *d = emit_shared_declared_at(e, i);
         if (d && fields && d->kind != K_AST_TYPE && d->kind != K_AST_TAGS) d = NULL;
         if (d) {
             if (k_em_generic_out(ast, d) && k_em_unit_typedef(e, d)) {
                 put_slice(e, k_emit_unit(e->inst));   /* the unit's own typedef (backend §5.10) */
             } else if (k_em_generic_out(ast, d)) {
                 put_slice(e, d->kind == K_AST_FUNCTION && !k_em_verb_on_modifier(e, d) ? k_emit_unit(e->inst) : e->inst->symbol);
-                k_em_put_bytes(e, "_", 1);
-                k_em_put_bytes(e, t.ptr, t.len);
+                emit_shared_put_bytes(e, "_", 1);
+                emit_shared_put_bytes(e, t.ptr, t.len);
                 keel_slice_char rank;
-                if (rank_of(e, d, &rank)) { k_em_put_bytes(e, "_", 1); put_slice(e, rank); }
+                if (rank_of(e, d, &rank)) { emit_shared_put_bytes(e, "_", 1); put_slice(e, rank); }
             } else {
-                k_em_put_mangled(e, d->name_first, d->kind == K_AST_TYPE || d->kind == K_AST_TAGS);
+                emit_shared_put_mangled(e, d->name_first, d->kind == K_AST_TYPE || d->kind == K_AST_TAGS);
             }
             return;
         }
     }
-    k_em_put_bytes(e, t.ptr, t.len);
+    emit_shared_put_bytes(e, t.ptr, t.len);
 }
 
 /* A gap between two tokens: blanks and breaks, as written. A comment leaves its
@@ -251,7 +251,7 @@ static void put_gap(Emit *e, size_t g0, size_t g1) {
             if (memchr(s + p, '\n', ce - p)) { e->ok = false; return; }
             p = ce;
         } else {
-            k_em_put_bytes(e, s + p, 1);
+            emit_shared_put_bytes(e, s + p, 1);
             p++;
         }
     }
@@ -266,25 +266,25 @@ static void put_span(Emit *e, const KAstNode *n, size_t a, size_t b, bool vis_st
     const KAst *ast = e->ast;
     size_t pos = a;
     for (size_t i = n->first; i < n->end && e->ok; i++) {
-        size_t off = k_em_tok_off(ast, i), end = k_em_tok_end(ast, i);
+        size_t off = emit_shared_tok_off(ast, i), end = emit_shared_tok_end(ast, i);
         if (end <= a) continue;
         if (off >= b) break;
-        if (i == n->first && k_em_is_visibility(k_em_tok(ast, i))) {
-            if (vis_static) { put_gap(e, pos, off); k_em_put_bytes(e, "static", 6); }
-            else if (i + 1 < n->end) { pos = k_em_tok_off(ast, i + 1); continue; }
+        if (i == n->first && emit_shared_is_visibility(emit_shared_tok(ast, i))) {
+            if (vis_static) { put_gap(e, pos, off); emit_shared_put_bytes(e, "static", 6); }
+            else if (i + 1 < n->end) { pos = emit_shared_tok_off(ast, i + 1); continue; }
             pos = end;
             continue;
         }
         /* a name the generic declares for its instances (the typedef) is the unit's, whatever
            island the parser put there */
-        const KAstNode *own = k_em_declared_at(e, i);
+        const KAstNode *own = emit_shared_declared_at(e, i);
         size_t x = own && k_em_generic_out(ast, own) ? ned : 0;
         while (x < ned && !(ed[x].at == off && ed[x].kind == EDIT_TEXT && ed[x].skip > 0)) x++;
         if (x < ned) {
             put_gap(e, pos, off);
-            k_em_put_bytes(e, ed[x].text, ed[x].text_len);
+            emit_shared_put_bytes(e, ed[x].text, ed[x].text_len);
             pos = off + ed[x].skip;
-            while (i + 1 < n->end && k_em_tok_off(ast, i + 1) < pos) i++;
+            while (i + 1 < n->end && emit_shared_tok_off(ast, i + 1) < pos) i++;
             continue;
         }
         put_gap(e, pos, off);
@@ -300,7 +300,7 @@ static bool one_line(const Emit *e, size_t a, size_t b) {
 
 /* writes e->buf as the .k line `ln`, and empties it */
 static void flush(Emit *e, size_t ln) {
-    if (e->ok && !k_emit_at(&e->w, ln, (keel_slice_char){ e->n, e->buf })) e->ok = false;
+    if (e->ok && !emit_writer_at(&e->w, ln, (keel_slice_char){ e->n, e->buf })) e->ok = false;
     e->n = 0;
 }
 
@@ -308,69 +308,69 @@ static void flush(Emit *e, size_t ln) {
 static void emit_modifier(Emit *e, const KAstNode *n) {
     const KAst *ast = e->ast;
     size_t open = n->first, close = n->end;
-    while (open < n->end && !k_em_text_is(k_em_tok(ast, open), "{")) open++;
-    while (close > open && !k_em_text_is(k_em_tok(ast, close - 1), "}")) close--;
+    while (open < n->end && !emit_shared_text_is(emit_shared_tok(ast, open), "{")) open++;
+    while (close > open && !emit_shared_text_is(emit_shared_tok(ast, close - 1), "}")) close--;
     if (open >= n->end || close <= open + 1) { e->ok = false; return; }
     /* between the name and the `{` only `byref` */
     for (size_t j = n->name_first + 1; j < open; j++)
-        if (!k_em_text_is(k_em_tok(ast, j), "byref")) { e->ok = false; return; }
-    size_t a = k_em_tok_off(ast, open), b = k_em_tok_end(ast, close - 1);
-    e->at_line = k_em_line_at(e, a);
+        if (!emit_shared_text_is(emit_shared_tok(ast, j), "byref")) { e->ok = false; return; }
+    size_t a = emit_shared_tok_off(ast, open), b = emit_shared_tok_end(ast, close - 1);
+    e->at_line = emit_shared_line_at(e, a);
     Edit ed[MAX_EDITS];
     size_t ned = 0;
     k_em_edits_uses(e, n, a, b, ed, &ned);
-    k_em_sort_edits(ed, 0, ned);
+    emit_shared_sort_edits(ed, 0, ned);
     e->n = 0;
-    k_em_put_bytes(e, "typedef struct ", 15);
+    emit_shared_put_bytes(e, "typedef struct ", 15);
     put_slice(e, e->inst->symbol);
-    k_em_put_bytes(e, " ", 1);
+    emit_shared_put_bytes(e, " ", 1);
     /* a value field of a binder bound to `void` is omitted, with the blanks
      * after it (spec §4.3, rule 11); `T *field` stays */
     size_t from = a;
     for (size_t j = open + 1; j + 2 < close && e->ok; j++) {
         keel_slice_char arg;
-        KToken t = k_em_tok(ast, j);
+        KToken t = emit_shared_tok(ast, j);
         if (!token_is_ident(t) || !binder_arg(e, t, &arg) || arg.len != 4 || memcmp(arg.ptr, "void", 4) != 0) continue;
-        if (!token_is_ident(k_em_tok(ast, j + 1)) || !k_em_text_is(k_em_tok(ast, j + 2), ";")) continue;
-        put_span(e, n, from, k_em_tok_off(ast, j), false, ed, ned);
-        from = k_em_tok_off(ast, j + 3);
+        if (!token_is_ident(emit_shared_tok(ast, j + 1)) || !emit_shared_text_is(emit_shared_tok(ast, j + 2), ";")) continue;
+        put_span(e, n, from, emit_shared_tok_off(ast, j), false, ed, ned);
+        from = emit_shared_tok_off(ast, j + 3);
     }
     put_span(e, n, from, b, false, ed, ned);
-    k_em_put_bytes(e, " ", 1);
+    emit_shared_put_bytes(e, " ", 1);
     put_slice(e, e->inst->symbol);
-    k_em_put_bytes(e, ";\n", 2);
-    flush(e, k_em_line_at(e, k_em_first_off(e, n)));
+    emit_shared_put_bytes(e, ";\n", 2);
+    flush(e, emit_shared_line_at(e, emit_shared_first_off(e, n)));
 }
 
 /* `pub typedef corot (*routine)(C *ctx);` -> the same line: no visibility word, the
  * binders replaced, the module's names by the instance's */
 static void emit_typedef(Emit *e, const KAstNode *n) {
     const KAst *ast = e->ast;
-    size_t a = k_em_first_off(e, n), b = k_em_last_end(e, n);
+    size_t a = emit_shared_first_off(e, n), b = emit_shared_last_end(e, n);
     if (!one_line(e, a, b)) { e->ok = false; return; }
     Edit ed[MAX_EDITS];
     size_t ned = 0;
     k_em_edits_uses(e, n, a, b, ed, &ned);
-    k_em_sort_edits(ed, 0, ned);
+    emit_shared_sort_edits(ed, 0, ned);
     e->n = 0;
     /* `typedef struct { … } Name;`: the anonymous struct takes the tag of its first
      * declarator (backend §2.1, rule 6), the instance's name for it */
-    size_t s = n->first + (k_em_is_visibility(k_em_tok(ast, n->first)) ? 1 : 0);
-    bool anonymous = s + 2 < n->end && k_em_text_is(k_em_tok(ast, s), "typedef") &&
-                     k_em_text_is(k_em_tok(ast, s + 1), "struct") && k_em_text_is(k_em_tok(ast, s + 2), "{") &&
+    size_t s = n->first + (emit_shared_is_visibility(emit_shared_tok(ast, n->first)) ? 1 : 0);
+    bool anonymous = s + 2 < n->end && emit_shared_text_is(emit_shared_tok(ast, s), "typedef") &&
+                     emit_shared_text_is(emit_shared_tok(ast, s + 1), "struct") && emit_shared_text_is(emit_shared_tok(ast, s + 2), "{") &&
                      n->name_first < n->name_end;
     if (anonymous) {
-        size_t cut = k_em_tok_end(ast, s + 1);
+        size_t cut = emit_shared_tok_end(ast, s + 1);
         put_span(e, n, a, cut, false, ed, ned);
-        k_em_put_bytes(e, " ", 1);
+        emit_shared_put_bytes(e, " ", 1);
         put_token(e, n->name_first, false);
-        k_em_put_bytes(e, " ", 1);
-        put_span(e, n, k_em_tok_off(ast, s + 2), b, false, ed, ned);
+        emit_shared_put_bytes(e, " ", 1);
+        put_span(e, n, emit_shared_tok_off(ast, s + 2), b, false, ed, ned);
     } else {
         put_span(e, n, a, b, false, ed, ned);
     }
-    k_em_put_bytes(e, "\n", 1);
-    flush(e, k_em_line_at(e, a));
+    emit_shared_put_bytes(e, "\n", 1);
+    flush(e, emit_shared_line_at(e, a));
 }
 
 /* `constexpr T N = INIT;` of the generic, as the instance's constant (backend §4.3,
@@ -378,42 +378,42 @@ static void emit_typedef(Emit *e, const KAstNode *n) {
  * of §9.2, a macro of that name and the checking object, both on its line. */
 static void emit_constexpr(Emit *e, const KAstNode *n) {
     const KAst *ast = e->ast;
-    size_t a = k_em_first_off(e, n), b = k_em_last_end(e, n);
+    size_t a = emit_shared_first_off(e, n), b = emit_shared_last_end(e, n);
     if (!one_line(e, a, b)) { e->ok = false; return; }
     e->n = 0;
     if (e->opt.c23) {
         put_span(e, n, a, b, false, NULL, 0);
-        k_em_put_bytes(e, "\n", 1);
-        flush(e, k_em_line_at(e, a));
+        emit_shared_put_bytes(e, "\n", 1);
+        flush(e, emit_shared_line_at(e, a));
         return;
     }
-    size_t k = n->first + (k_em_is_visibility(k_em_tok(ast, n->first)) ? 1 : 0) + 1;   /* past `constexpr` */
-    size_t ts = k_em_tok_off(ast, k), te = k_em_tok_off(ast, n->name_first);
+    size_t k = n->first + (emit_shared_is_visibility(emit_shared_tok(ast, n->first)) ? 1 : 0) + 1;   /* past `constexpr` */
+    size_t ts = emit_shared_tok_off(ast, k), te = emit_shared_tok_off(ast, n->name_first);
     while (te > ts && (ast->source.ptr[te - 1] == ' ' || ast->source.ptr[te - 1] == '\t')) te--;
     bool paren = n->end - 2 > n->name_first + 2;   /* the INIT is more than one token */
-    size_t ia = k_em_tok_off(ast, n->name_first + 2), ib = k_em_tok_end(ast, n->end - 2);
-    size_t ln = k_em_line_at(e, a);
-    k_em_put_bytes(e, "#define ", 8);
+    size_t ia = emit_shared_tok_off(ast, n->name_first + 2), ib = emit_shared_tok_end(ast, n->end - 2);
+    size_t ln = emit_shared_line_at(e, a);
+    emit_shared_put_bytes(e, "#define ", 8);
     put_token(e, n->name_first, false);
-    k_em_put_bytes(e, " ((", 3);
-    k_em_put_bytes(e, ast->source.ptr + ts, te - ts);
-    k_em_put_bytes(e, ")", 1);
-    if (paren) k_em_put_bytes(e, "(", 1);
+    emit_shared_put_bytes(e, " ((", 3);
+    emit_shared_put_bytes(e, ast->source.ptr + ts, te - ts);
+    emit_shared_put_bytes(e, ")", 1);
+    if (paren) emit_shared_put_bytes(e, "(", 1);
     put_span(e, n, ia, ib, false, NULL, 0);
-    if (paren) k_em_put_bytes(e, ")", 1);
-    k_em_put_bytes(e, ")\n", 2);
+    if (paren) emit_shared_put_bytes(e, ")", 1);
+    emit_shared_put_bytes(e, ")\n", 2);
     flush(e, ln);
-    k_em_put_bytes(e, "static const ", 13);
-    k_em_put_bytes(e, ast->source.ptr + ts, te - ts);
-    k_em_put_bytes(e, " ", 1);
+    emit_shared_put_bytes(e, "static const ", 13);
+    emit_shared_put_bytes(e, ast->source.ptr + ts, te - ts);
+    emit_shared_put_bytes(e, " ", 1);
     put_token(e, n->name_first, false);
-    k_em_put_bytes(e, "__chk = ", 8);
-    if (paren) k_em_put_bytes(e, "(", 1);
+    emit_shared_put_bytes(e, "__chk = ", 8);
+    if (paren) emit_shared_put_bytes(e, "(", 1);
     put_span(e, n, ia, ib, false, NULL, 0);
-    if (paren) k_em_put_bytes(e, ")", 1);
-    k_em_put_bytes(e, "; _Static_assert(sizeof(", 24);
+    if (paren) emit_shared_put_bytes(e, ")", 1);
+    emit_shared_put_bytes(e, "; _Static_assert(sizeof(", 24);
     put_token(e, n->name_first, false);
-    k_em_put_bytes(e, "__chk) > 0, \"constexpr\");\n", 26);
+    emit_shared_put_bytes(e, "__chk) > 0, \"constexpr\");\n", 26);
     flush(e, ln);
 }
 
@@ -423,7 +423,7 @@ static void emit_constexpr(Emit *e, const KAstNode *n) {
 /* a file-level `static_assert` of the generic module that names a binder: a check of the
  * instance's own values (`W <= 8 * sizeof(T)`), written once and carried into every instance */
 static bool is_static_assert(const KAst *ast, const KAstNode *n) {
-    return n->kind == K_AST_OPAQUE && n->first < n->end && k_em_text_is(k_em_tok(ast, n->first), "static_assert");
+    return n->kind == K_AST_OPAQUE && n->first < n->end && emit_shared_text_is(emit_shared_tok(ast, n->first), "static_assert");
 }
 
 static bool type_h_node(const KAst *ast, const KAstNode *n) {
@@ -444,19 +444,19 @@ static bool shares_earlier_span(const KAst *ast, const KAstNode *n) {
 static bool is_function_with_body(const Emit *e, const KAstNode *n) {
     const KAst *ast = e->ast;
     return n->kind == K_AST_FUNCTION && n->body_first != (size_t)-1 && n->body_first >= 2 &&
-           k_em_text_is(k_em_tok(ast, n->body_first - 1), "{") && k_em_text_is(k_em_tok(ast, n->body_first - 2), ")");
+           emit_shared_text_is(emit_shared_tok(ast, n->body_first - 1), "{") && emit_shared_text_is(emit_shared_tok(ast, n->body_first - 2), ")");
 }
 
 /* the body of a `pub` function: its source lines, one at a time; a `pub inline`
  * one is `static inline` (vis_static), the other loses the visibility word */
 static void emit_body(Emit *e, const KAstNode *n, bool vis_static) {
-    size_t a = k_em_line_start(e, k_em_first_off(e, n)), end = k_em_last_end(e, n);
-    size_t ln = k_em_line_at(e, a);
+    size_t a = emit_shared_line_start(e, emit_shared_first_off(e, n)), end = emit_shared_last_end(e, n);
+    size_t ln = emit_shared_line_at(e, a);
     while (a < end && e->ok) {
-        size_t next = k_em_line_end(e, a);
+        size_t next = emit_shared_line_end(e, a);
         e->n = 0;
         put_span(e, n, a, next, vis_static, NULL, 0);
-        if (e->ok && (e->n == 0 || e->buf[e->n - 1] != '\n')) k_em_put_bytes(e, "\n", 1);
+        if (e->ok && (e->n == 0 || e->buf[e->n - 1] != '\n')) emit_shared_put_bytes(e, "\n", 1);
         flush(e, ln);
         a = next;
         ln++;
@@ -496,7 +496,7 @@ static bool instance_supported(const Emit *e) {
             if (!k_em_supported_declaration(e, n, prev)) return false;
         }
         if (n->kind == K_AST_MODIFIER) {
-            if (!same_slice(k_em_tok(ast, n->name_first), e->inst->modifier)) return false;
+            if (!same_slice(emit_shared_tok(ast, n->name_first), e->inst->modifier)) return false;
             modifier = true;
         }
     }
@@ -515,8 +515,8 @@ int k_em_binder_use(const Emit *e, size_t k) {
     KToken name = {0};
     size_t q = 0;
     for (size_t j = m->type_first; j < m->type_end; j++) {
-        KToken x = k_em_tok(ast, j);
-        if (!token_is_ident(x) || k_em_text_is(x, "type")) continue;
+        KToken x = emit_shared_tok(ast, j);
+        if (!token_is_ident(x) || emit_shared_text_is(x, "type")) continue;
         if (q++ == k) { name = x; break; }
     }
     if (!name.len) return 0;
@@ -526,8 +526,8 @@ int k_em_binder_use(const Emit *e, size_t k) {
         bool fields = n->kind == K_AST_MODIFIER || (k_em_is_extent(ast, n) && k_em_generic_out(ast, n));
         if (!fields || k_em_other_modifier(e, n)) continue;
         for (size_t j = n->name_first + 1; j < n->end; j++)
-            if (same_text(k_em_tok(ast, j), name)) {
-                if (j + 1 < n->end && k_em_text_is(k_em_tok(ast, j + 1), "*")) { if (use < 1) use = 1; }
+            if (same_text(emit_shared_tok(ast, j), name)) {
+                if (j + 1 < n->end && emit_shared_text_is(emit_shared_tok(ast, j + 1), "*")) { if (use < 1) use = 1; }
                 else use = 2;
             }
     }
@@ -555,40 +555,40 @@ static void sibling_refs(Emit *e, int pass, bool *ahead) {
     const KAst *ast = e->ast;
     if (!e->inst->modifier.len || e->inst->proto_fn.len) return;
     char own[NAME_CAP], me[NAME_CAP];
-    size_t ol = k_mangle_decl(e->inst->module, e->inst->modifier, true, (keel_slice_char){ sizeof own, own });
+    size_t ol = emit_mangle_decl(e->inst->module, e->inst->modifier, true, (keel_slice_char){ sizeof own, own });
     if (ol > sizeof own || ol > e->inst->symbol.len) return;
     const KAstNode *m = NULL;
     for (size_t i = 0; i < ast->nodes.len && !m; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        if (n->kind == K_AST_MODIFIER && n->name_first < n->name_end && same_slice(k_em_tok(ast, n->name_first), e->inst->modifier)) m = n;
+        if (n->kind == K_AST_MODIFIER && n->name_first < n->name_end && same_slice(emit_shared_tok(ast, n->name_first), e->inst->modifier)) m = n;
     }
     if (!m) return;
     keel_slice_char done[8];
     size_t ndone = 0;
     for (size_t j = m->name_end; j + 1 < m->end && e->ok; j++) {
-        KToken t = k_em_tok(ast, j);
+        KToken t = emit_shared_tok(ast, j);
         if (!token_is_ident(t) || same_slice(t, e->inst->modifier)) continue;
-        if (j > 0 && (k_em_text_is(k_em_tok(ast, j - 1), ".") || k_em_text_is(k_em_tok(ast, j - 1), "->"))) continue;
-        bool pointer = k_em_text_is(k_em_tok(ast, j + 1), "*");
-        if (!pointer && !token_is_ident(k_em_tok(ast, j + 1))) continue;   /* a type is followed by a name or a star */
+        if (j > 0 && (emit_shared_text_is(emit_shared_tok(ast, j - 1), ".") || emit_shared_text_is(emit_shared_tok(ast, j - 1), "->"))) continue;
+        bool pointer = emit_shared_text_is(emit_shared_tok(ast, j + 1), "*");
+        if (!pointer && !token_is_ident(emit_shared_tok(ast, j + 1))) continue;   /* a type is followed by a name or a star */
         bool sibling = false;
         for (size_t i = 0; i < ast->nodes.len && !sibling; i++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-            sibling = n->kind == K_AST_MODIFIER && n->name_first < n->name_end && same_text(k_em_tok(ast, n->name_first), t);
+            sibling = n->kind == K_AST_MODIFIER && n->name_first < n->name_end && same_text(emit_shared_tok(ast, n->name_first), t);
         }
         bool seen = false;
         for (size_t i = 0; i < ndone; i++) seen = seen || (done[i].len == t.len && memcmp(done[i].ptr, t.ptr, t.len) == 0);
         if (!sibling || seen || ndone == sizeof done / sizeof done[0]) continue;
         done[ndone++] = (keel_slice_char){ t.len, (char *)t.ptr };
-        size_t nl = k_mangle_decl(e->inst->module, (keel_slice_char){ t.len, (char *)t.ptr }, true, (keel_slice_char){ sizeof me, me });
+        size_t nl = emit_mangle_decl(e->inst->module, (keel_slice_char){ t.len, (char *)t.ptr }, true, (keel_slice_char){ sizeof me, me });
         size_t rest = e->inst->symbol.len - ol;
-        if (nl > sizeof me || nl + rest > sizeof me) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+        if (nl > sizeof me || nl + rest > sizeof me) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
         memcpy(me + nl, e->inst->symbol.ptr + ol, rest);
         keel_slice_char sym = { nl + rest, me };
         if (pass == 0 && !pointer) {
             char path[NAME_CAP];
-            size_t pl = k_mangle_instance_path(e->inst->module, sym, ".type.h", (keel_slice_char){ sizeof path, path });
-            if (pl > sizeof path) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+            size_t pl = emit_mangle_instance_path(e->inst->module, sym, ".type.h", (keel_slice_char){ sizeof path, path });
+            if (pl > sizeof path) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
             raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n");
         } else if (pass == 1 && pointer) {
             if (!*ahead) raw(e, "\n");
@@ -600,11 +600,11 @@ static void sibling_refs(Emit *e, int pass, bool *ahead) {
 
 static void emit_type_header(Emit *e) {
     char path_buf[NAME_CAP], guard_buf[NAME_CAP];
-    size_t pn = k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".type.h", (keel_slice_char){ NAME_CAP, path_buf });
-    if (pn > NAME_CAP) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+    size_t pn = emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".type.h", (keel_slice_char){ NAME_CAP, path_buf });
+    if (pn > NAME_CAP) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
     keel_slice_char path = { pn, path_buf };
-    size_t gn = k_mangle_guard(path, (keel_slice_char){ NAME_CAP, guard_buf });
-    if (gn > NAME_CAP) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+    size_t gn = emit_mangle_guard(path, (keel_slice_char){ NAME_CAP, guard_buf });
+    if (gn > NAME_CAP) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
     keel_slice_char guard = { gn, guard_buf };
 
     raw(e, "/* ");
@@ -628,8 +628,8 @@ static void emit_type_header(Emit *e) {
                  * holds it by value, or by pointer without a tag keyword to forward-declare with */
                 const KAstNode *mn = keel_buffer_KAstNode_ptr(&e->ast->nodes, e->ast->module);
                 size_t pre = 0;   /* the `dim` and `tags` binders come before the `type` ones in the arguments */
-                for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (token_is_ident(k_em_tok(e->ast, j))) pre++;
-                for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (token_is_ident(k_em_tok(e->ast, j))) pre++;
+                for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (token_is_ident(emit_shared_tok(e->ast, j))) pre++;
+                for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (token_is_ident(emit_shared_tok(e->ast, j))) pre++;
                 if (pass == 0 && e->inst->user && k >= pre) {
                     int bu = binder_use_in_fields(e, k - pre);
                     if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {
@@ -643,8 +643,8 @@ static void emit_type_header(Emit *e) {
             int use = binder_use_in_fields(e, k);
             if (use == 2 && pass == 0) {
                 char inc[NAME_CAP];
-                size_t pl = k_mangle_instance_path(e->inst->arg_module[k], k_emit_arg_file(e->inst, k), ".type.h", (keel_slice_char){ sizeof inc, inc });
-                if (pl > sizeof inc) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+                size_t pl = emit_mangle_instance_path(e->inst->arg_module[k], k_emit_arg_file(e->inst, k), ".type.h", (keel_slice_char){ sizeof inc, inc });
+                if (pl > sizeof inc) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
                 raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, inc }); raw(e, "\"\n");
             } else if (use == 1 && pass == 1) {
                 /* after the includes and a blank (E6, R1); the declarations that follow take no blank (R6) */
@@ -663,8 +663,8 @@ static void emit_type_header(Emit *e) {
         else if (type_h_node(e->ast, n) && !shares_earlier_span(e->ast, n)) {
             if (n->kind == K_AST_CONSTEXPR) emit_constexpr(e, n);
             else if (k_em_is_extent(e->ast, n))
-                k_em_emit_range(e, k_em_line_start(e, k_em_first_off(e, n)),
-                                k_em_line_end(e, k_em_last_end(e, n) - 1), K_EMIT_TYPE_H);
+                emit_lines_emit_range(e, emit_shared_line_start(e, emit_shared_first_off(e, n)),
+                                emit_shared_line_end(e, emit_shared_last_end(e, n) - 1), K_EMIT_TYPE_H);
             else emit_typedef(e, n);
         }
     }
@@ -698,8 +698,8 @@ bool k_emit_instance_of(const KAst *ast, const KClosure *c, KEmitInstance *inst)
     inst->unit_len = k_em_unit_symbol(ast, c, inst->unit_buf, sizeof inst->unit_buf);
     /* the dimensions: between "<module>_<modifier>_" and "_<args>" of the symbol */
     char pre[NAME_CAP];
-    size_t pl = inst->modifier.len ? k_mangle_decl(inst->module, inst->modifier, true, (keel_slice_char){ sizeof pre, pre })
-                                   : k_mangle_module(inst->module, (keel_slice_char){ sizeof pre, pre });
+    size_t pl = inst->modifier.len ? emit_mangle_decl(inst->module, inst->modifier, true, (keel_slice_char){ sizeof pre, pre })
+                                   : emit_mangle_module_name(inst->module, (keel_slice_char){ sizeof pre, pre });
     if (pl >= sizeof pre || pl > c->symbol_len || memcmp(c->symbol, pre, pl) != 0) return false;
     size_t lo = pl, hi = c->symbol_len;
     for (size_t k = c->argc; k-- > 0; ) {
@@ -734,7 +734,7 @@ bool k_emit_protocol_instance_of(const KClosure *c, const KModule *concrete_modu
         const KAstNode *m = keel_buffer_KAstNode_ptr(&concrete_module->ast->nodes, q);
         if (m->kind != K_AST_MODIFIER) continue;
         for (size_t j = m->name_first; j < m->end; j++) {
-            KToken t = k_em_tok(concrete_module->ast, j);
+            KToken t = emit_shared_tok(concrete_module->ast, j);
             if (t.len == 5 && memcmp(t.ptr, "byref", 5) == 0) out->proto_byref = true;
         }
     }
@@ -791,7 +791,7 @@ size_t k_em_placed_header(const KAst *ast, size_t i, char *path, size_t cap) {
     if (!placed(c)) return 0;
     char unit[NAME_CAP];
     keel_slice_char file_symbol = k_em_closure_file_symbol(ast, c, unit, sizeof unit);
-    size_t pl = k_mangle_instance_path(c->module->name, file_symbol, ".h", (keel_slice_char){ cap, path });
+    size_t pl = emit_mangle_instance_path(c->module->name, file_symbol, ".h", (keel_slice_char){ cap, path });
     return pl > cap ? SIZE_MAX : pl;
 }
 
@@ -804,7 +804,7 @@ void k_em_placement_c(Emit *e) {
         char path[NAME_CAP];
         size_t pl = k_em_placed_header(ast, i, path, sizeof path);
         if (pl == 0) continue;
-        if (pl == SIZE_MAX) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+        if (pl == SIZE_MAX) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
         raw(e, "#include \"");
         raw_slice(e, (keel_slice_char){ pl, path });
         raw(e, "\"\n");
@@ -821,7 +821,7 @@ void k_em_placement_bodies(Emit *e) {
         KEmitInstance inst;
         if (!k_emit_instance_of(ast, c, &inst)) { e->ok = false; return; }
         char src_buf[NAME_CAP];
-        if (inst.module.len + 2 > sizeof src_buf) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+        if (inst.module.len + 2 > sizeof src_buf) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
         for (size_t k = 0; k < inst.module.len; k++) src_buf[k] = inst.module.ptr[k] == '.' ? '/' : inst.module.ptr[k];
         memcpy(src_buf + inst.module.len, ".k", 2);
         Emit g = { .ast = c->module->ast, .module = inst.module, .opt = e->opt, .inst = &inst, .ok = true, .cache_line = 1,
@@ -839,7 +839,7 @@ void k_em_placement_bodies(Emit *e) {
         g.w.src_path = e->w.src_path;
         g.w.mapped = 0;
         e->w = g.w;
-        if (!g.ok) { if (g.limit) k_em_limit(e, g.limit); else e->ok = false; }
+        if (!g.ok) { if (g.limit) emit_shared_limit(e, g.limit); else e->ok = false; }
     }
 }
 
@@ -864,7 +864,7 @@ size_t k_emit_instance(const KAst *generic, const KEmitInstance *inst, keel_slic
     e.n = 0;
     e.block_ordinal = 0;
     e.scratch_n = 0;
-    k_writer_init(&e.w, out, src_path, opt.line_on);
+    emit_writer_init(&e.w, out, src_path, opt.line_on);
     if (which != K_EMIT_TYPE_H && which != K_EMIT_H && which != K_EMIT_C) return K_EMIT_UNSUPPORTED;
     /* a function over a protocol (spec §4.14) is an instance of its own declaring module even
        when that module is not generic (no binders at all, the common case): only an ordinary
@@ -874,7 +874,7 @@ size_t k_emit_instance(const KAst *generic, const KEmitInstance *inst, keel_slic
     else if (which == K_EMIT_C) k_em_instance_c(&e);
     else emit_type_header(&e);
     if (!e.ok) return e.limit ? e.limit : K_EMIT_UNSUPPORTED;
-    return k_writer_len(&e.w);
+    return emit_writer_len(&e.w);
 }
 
 bool k_emit_instance_redundant(const KAst *generic) {
@@ -891,7 +891,7 @@ bool k_emit_generic_without_modifier(const KAst *generic, keel_slice_char *verb)
         const KAstNode *n = keel_buffer_KAstNode_ptr(&generic->nodes, i);
         if (n->kind != K_AST_FUNCTION || !n->is_public || !k_em_generic_out(generic, n)) continue;
         if (k_em_param_count(generic, n) != 1) continue;
-        KToken t = k_em_tok(generic, n->name_first);
+        KToken t = emit_shared_tok(generic, n->name_first);
         *verb = (keel_slice_char){ t.len, (char *)t.ptr };
         return true;
     }
@@ -904,7 +904,7 @@ bool k_emit_protocol_function(const KAst *ast, keel_slice_char name) {
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end || !k_em_generic_out(ast, n)) continue;
-        KToken t = k_em_tok(ast, n->name_first);
+        KToken t = emit_shared_tok(ast, n->name_first);
         if (t.len == name.len && memcmp(t.ptr, name.ptr, t.len) == 0 && k_em_over_protocol(ast, n)) return true;
     }
     return false;

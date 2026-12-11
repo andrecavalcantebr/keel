@@ -82,25 +82,25 @@ static bool read_parts(const KAst *ast, const KIsland *is, ElseParts *x) {
 static size_t value_end(const KAst *ast, size_t at) {
     size_t depth = 0;
     for (size_t i = at + 1; i < ast->tokens.len; i++) {
-        KToken t = k_em_tok(ast, i);
-        if (k_em_text_is(t, "(") || k_em_text_is(t, "[") || k_em_text_is(t, "{")) depth++;
-        else if (k_em_text_is(t, ")") || k_em_text_is(t, "]") || k_em_text_is(t, "}")) {
+        KToken t = emit_shared_tok(ast, i);
+        if (emit_shared_text_is(t, "(") || emit_shared_text_is(t, "[") || emit_shared_text_is(t, "{")) depth++;
+        else if (emit_shared_text_is(t, ")") || emit_shared_text_is(t, "]") || emit_shared_text_is(t, "}")) {
             if (depth == 0) return NO_TOKEN;
             depth--;
-        } else if (depth == 0 && k_em_text_is(t, ";")) return i;
+        } else if (depth == 0 && emit_shared_text_is(t, ";")) return i;
     }
     return NO_TOKEN;
 }
 
 /* true when no line break lies between token i and token j (i before j) */
 static bool same_line(const KAst *ast, size_t i, size_t j) {
-    size_t from = k_em_tok_end(ast, i), to = k_em_tok_off(ast, j);
+    size_t from = emit_shared_tok_end(ast, i), to = emit_shared_tok_off(ast, j);
     return memchr(ast->source.ptr + from, '\n', to - from) == NULL;
 }
 
 static bool analyze_else(const KAst *ast, const KIsland *is, ElseParts *x) {
     if (is->kind != K_ISLAND_ELSE || is->anchor + 1 >= ast->tokens.len) return false;
-    if (!k_em_text_is(k_em_tok(ast, is->anchor), "else")) return false;
+    if (!emit_shared_text_is(emit_shared_tok(ast, is->anchor), "else")) return false;
     if (!read_parts(ast, is, x)) return false;
     x->semi = x->exit ? NO_TOKEN : value_end(ast, is->anchor);
     return x->exit || x->semi != NO_TOKEN;
@@ -124,7 +124,7 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
         if (!analyze_else(ast, is, &x)) continue;
         size_t at = is->anchor;
         if (at < fn->first || at >= fn->end) continue;
-        size_t at_off = k_em_tok_off(ast, at), tail_off = k_em_tok_off(ast, at + 1);
+        size_t at_off = emit_shared_tok_off(ast, at), tail_off = emit_shared_tok_off(ast, at + 1);
         bool else_here = at_off >= a && at_off < b;
 
         /* the header, on the `else` line: from the end of the token before `else` up to
@@ -133,14 +133,14 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
          * line). The tail's W(&x, goes on the tail's line, below. */
         if (else_here) {
             const char *s = ast->source.ptr;
-            size_t from = k_em_tok_end(ast, at - 1), to = tail_off;
+            size_t from = emit_shared_tok_end(ast, at - 1), to = tail_off;
             bool tail_here = to < b;
             if (!tail_here) {
                 to = b;
                 if (s[to - 1] == '\n') to--;
             }
             size_t need = x.fail_len + x.tgt_len + (x.exit ? 0 : x.win_len + x.tgt_len) + 32;
-            char *w = k_em_scratch(e, need);
+            char *w = emit_shared_scratch(e, need);
             if (!w) return;
             size_t q = 0;
             q = put(w, q, "; if (", 6);
@@ -155,14 +155,14 @@ void k_em_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
                 q = put(w, q, x.tgt, x.tgt_len);
                 q = put(w, q, ", ", 2);
             }
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from,
+            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from,
                 .text = w, .text_len = q });
         }
 
         /* the default value ends with the `;` of the statement: W's `)` goes before it,
          * on whichever line the `;` is */
         if (!x.exit) {
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, x.semi), .skip = 0,
+            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, x.semi), .skip = 0,
                 .text = ")", .text_len = 1 });
         }
     }
@@ -181,16 +181,16 @@ void k_em_edits_else_tail(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
         size_t at = is->anchor;
         if (at < fn->first || at >= fn->end) continue;
         if (x.exit || same_line(ast, at, at + 1)) continue;
-        size_t tail_off = k_em_tok_off(ast, at + 1);
+        size_t tail_off = emit_shared_tok_off(ast, at + 1);
         if (tail_off < a || tail_off >= b) continue;
-        char *w = k_em_scratch(e, x.win_len + x.tgt_len + 8);
+        char *w = emit_shared_scratch(e, x.win_len + x.tgt_len + 8);
         if (!w) return;
         size_t q = 0;
         q = put(w, q, x.win, x.win_len);
         q = put(w, q, "(&", 2);
         q = put(w, q, x.tgt, x.tgt_len);
         q = put(w, q, ", ", 2);
-        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = tail_off, .skip = 0,
+        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = tail_off, .skip = 0,
             .text = w, .text_len = q });
     }
 }

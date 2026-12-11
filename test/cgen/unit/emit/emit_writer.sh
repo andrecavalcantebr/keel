@@ -1,8 +1,8 @@
 #!/bin/sh
-# Oracle of engine/emit/writer.c (M3, tools/agents/tasks/T6-writer-mangle.md):
+# Oracle of engine/emit/writer.k (M3, tools/agents/tasks/T6-writer-mangle.md):
 # expected values derived by hand from engine/emit/writer.h. Not model-generated.
 set -u
-SRC=tools/cgen/src/engine/emit/writer.c
+SRC=tools/cgen/gen-k/engine/emit/emit_writer.c
 TESTMAIN=test/cgen/unit/emit/emit_writer_main.c
 DEPS=""
 for f in $(find tools/cgen/src/engine tools/cgen/gen-k/engine -name '*.c' | sort); do

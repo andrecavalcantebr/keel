@@ -29,48 +29,48 @@ static void type_h_body(Emit *e) {
         size_t a, b;
         if (k_em_generic_out(ast, n)) continue;
         if (is_directive_opaque(ast, n)) {
-            a = k_em_line_start(e, k_em_first_off(e, n));
+            a = emit_shared_line_start(e, emit_shared_first_off(e, n));
             if (a < e->done) a = e->done;
-            b = k_em_line_end(e, k_em_last_end(e, n) - 1);   /* a directive token ends past its newline */
-            if (a < b) { k_em_emit_opaque_range(e, a, b); e->done = b; }
+            b = emit_shared_line_end(e, emit_shared_last_end(e, n) - 1);   /* a directive token ends past its newline */
+            if (a < b) { emit_lines_emit_opaque_range(e, a, b); e->done = b; }
             continue;
         }
         switch (n->kind) {
         case K_AST_IMPORT_C:
-            a = k_em_line_start(e, k_em_first_off(e, n));
+            a = emit_shared_line_start(e, emit_shared_first_off(e, n));
             if (a >= e->done) {
-                k_em_emit_import(e, n, a);
-                e->done = k_em_line_end(e, k_em_last_end(e, n));
+                emit_decls_emit_import(e, n, a);
+                e->done = emit_shared_line_end(e, emit_shared_last_end(e, n));
             }
             break;
         case K_AST_CONSTEXPR:
-            a = k_em_line_start(e, k_em_first_off(e, n));
-            b = k_em_line_end(e, k_em_last_end(e, n));
-            if (e->opt.c23) k_em_emit_range(e, a, b, K_EMIT_TYPE_H);
-            else k_em_emit_constexpr_c11(e, n);
+            a = emit_shared_line_start(e, emit_shared_first_off(e, n));
+            b = emit_shared_line_end(e, emit_shared_last_end(e, n));
+            if (e->opt.c23) emit_lines_emit_range(e, a, b, K_EMIT_TYPE_H);
+            else emit_decls_emit_constexpr_c11(e, n);
             e->done = b;
             break;
         case K_AST_TAGS:
         case K_AST_TYPE:
         case K_AST_OPAQUE: {
-            size_t declarators = k_em_aggregate_declarators(ast, n);
-            a = k_em_line_start(e, k_em_first_off(e, n));
+            size_t declarators = emit_shared_aggregate_declarators(ast, n);
+            a = emit_shared_line_start(e, emit_shared_first_off(e, n));
             if (a < e->done) a = e->done;
             size_t last = declarators == SIZE_MAX ? n->end - 1 : declarators - 1;
-            b = k_em_line_end(e, k_em_tok_end(ast, last) - 1);
-            if (a < b) { k_em_emit_range(e, a, b, K_EMIT_TYPE_H); e->done = b; }
+            b = emit_shared_line_end(e, emit_shared_tok_end(ast, last) - 1);
+            if (a < b) { emit_lines_emit_range(e, a, b, K_EMIT_TYPE_H); e->done = b; }
             break;
         }
         case K_AST_EXTERN_C:
-            if (!k_em_extern_c_type_h(ast, n)) break;   /* the plain and the priv forms: h_body and emit_c */
-            if (k_em_extern_c_inline(ast, n)) {
-                k_em_extern_c_text(e, n);
-                e->done = k_em_line_end(e, k_em_last_end(e, n));
+            if (!emit_decls_extern_c_type_h(ast, n)) break;   /* the plain and the priv forms: h_body and emit_c */
+            if (emit_decls_extern_c_inline(ast, n)) {
+                emit_decls_extern_c_text(e, n);
+                e->done = emit_shared_line_end(e, emit_shared_last_end(e, n));
                 break;
             }
-            k_em_extern_c_lines(e, n, &a, &b);
+            emit_decls_extern_c_lines(e, n, &a, &b);
             if (a < e->done) a = e->done;
-            if (a < b) { k_em_emit_opaque_range(e, a, b); e->done = b; }
+            if (a < b) { emit_lines_emit_opaque_range(e, a, b); e->done = b; }
             break;
         default:
             break;
@@ -98,7 +98,7 @@ static bool header_function(const Emit *e, const KAstNode *n) {
 static bool header_body(const Emit *e, const KAstNode *n) {
     if (n->body_first == SIZE_MAX) return false;
     if (e->inst && e->inst->proto_fn.len) return true;
-    return k_em_is_pub_inline(e->ast, n) || (n->kind == K_AST_FUNCTION && n->is_inline);
+    return emit_decls_is_pub_inline(e->ast, n) || (n->kind == K_AST_FUNCTION && n->is_inline);
 }
 
 static void h_body(Emit *e) {
@@ -106,20 +106,20 @@ static void h_body(Emit *e) {
     for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
         if (skip(e, n)) continue;
-        if (header_function(e, n)) k_em_emit_proto(e, n);
+        if (header_function(e, n)) emit_decls_emit_proto(e, n);
         else if (n->kind == K_AST_VARIABLE && n->is_public) {
             /* a declaration of several declarators: written at its first node only */
             const KAstNode *prev = i ? keel_buffer_KAstNode_ptr(&e->ast->nodes, i - 1) : NULL;
-            if (!prev || prev->first != n->first) k_em_emit_extern(e, i, NULL);
-            else if (k_em_aggregate_declarators(e->ast, prev) != SIZE_MAX) k_em_emit_extern(e, i, prev);
+            if (!prev || prev->first != n->first) emit_decls_emit_extern(e, i, NULL);
+            else if (emit_shared_aggregate_declarators(e->ast, prev) != SIZE_MAX) emit_decls_emit_extern(e, i, prev);
         }
         else if (n->kind == K_AST_TYPE && k_em_is_extent(e->ast, n)) k_em_extent_protos(e, n);
-        else if (n->kind == K_AST_EXTERN_C && !k_em_extern_c_type_h(e->ast, n) && !k_em_extern_c_priv(e->ast, n)) {
+        else if (n->kind == K_AST_EXTERN_C && !emit_decls_extern_c_type_h(e->ast, n) && !emit_decls_extern_c_priv(e->ast, n)) {
             /* a plain extern_c: its text, in its place among the prototypes (backend §4.3.2, rule 9) */
-            if (k_em_extern_c_inline(e->ast, n)) { k_em_extern_c_text(e, n); continue; }
+            if (emit_decls_extern_c_inline(e->ast, n)) { emit_decls_extern_c_text(e, n); continue; }
             size_t a, b;
-            k_em_extern_c_lines(e, n, &a, &b);
-            if (a < b) k_em_emit_opaque_range(e, a, b);
+            emit_decls_extern_c_lines(e, n, &a, &b);
+            if (a < b) emit_lines_emit_opaque_range(e, a, b);
         }
     }
     /* then the bodies of the `pub inline` functions, each with its own .k lines */
@@ -135,7 +135,7 @@ static void h_body(Emit *e) {
             blank = true;
         }
         if (extent) { k_em_extent_bodies(e, n); continue; }
-        k_em_emit_range(e, k_em_line_start(e, k_em_first_off(e, n)), k_em_line_end(e, k_em_last_end(e, n)), K_EMIT_H);
+        emit_lines_emit_range(e, emit_shared_line_start(e, emit_shared_first_off(e, n)), emit_shared_line_end(e, emit_shared_last_end(e, n)), K_EMIT_H);
     }
 }
 
@@ -145,7 +145,7 @@ static bool type_h_has_content(const Emit *e) {
         if (k_em_generic_out(e->ast, n)) continue;
         KAstKind k = n->kind;
         if (k == K_AST_IMPORT_C || k == K_AST_TYPE || k == K_AST_OPAQUE || k == K_AST_CONSTEXPR || k == K_AST_TAGS) return true;
-        if (k == K_AST_EXTERN_C && k_em_extern_c_type_h(e->ast, n)) return true;
+        if (k == K_AST_EXTERN_C && emit_decls_extern_c_type_h(e->ast, n)) return true;
     }
     return false;
 }
@@ -156,19 +156,19 @@ static bool h_has_content(const Emit *e) {
         if (skip(e, n)) continue;
         if (header_function(e, n) || (n->kind == K_AST_VARIABLE && n->is_public)) return true;
         if (n->kind == K_AST_TYPE && k_em_is_extent(e->ast, n)) return true;
-        if (n->kind == K_AST_EXTERN_C && !k_em_extern_c_type_h(e->ast, n) && !k_em_extern_c_priv(e->ast, n)) return true;
+        if (n->kind == K_AST_EXTERN_C && !emit_decls_extern_c_type_h(e->ast, n) && !emit_decls_extern_c_priv(e->ast, n)) return true;
     }
     return false;
 }
 
 /* ---- raw text and names ---- */
 
-static void raw(Emit *e, const char *s) { k_emit_raw(&e->w, (keel_slice_char){ strlen(s), (char *)s }); }
-static void raw_slice(Emit *e, keel_slice_char s) { k_emit_raw(&e->w, s); }
+static void raw(Emit *e, const char *s) { emit_writer_raw(&e->w, (keel_slice_char){ strlen(s), (char *)s }); }
+static void raw_slice(Emit *e, keel_slice_char s) { emit_writer_raw(&e->w, s); }
 
 /* A name a mangle function wrote into buf; ok drops when it did not fit. */
 static keel_slice_char fit(Emit *e, char *buf, size_t need) {
-    if (need > NAME_CAP) k_em_limit(e, K_EMIT_LIMIT_NAME);
+    if (need > NAME_CAP) emit_shared_limit(e, K_EMIT_LIMIT_NAME);
     return (keel_slice_char){ need <= NAME_CAP ? need : 0, buf };
 }
 
@@ -180,19 +180,19 @@ static keel_slice_char fit(Emit *e, char *buf, size_t need) {
 static void emit_header(Emit *e, KEmitFile which) {
     bool type_h = which == K_EMIT_TYPE_H;
     bool c23 = e->opt.c23;
-    bool keel_mod = k_em_is_keel(e->module);
+    bool keel_mod = emit_shared_is_keel(e->module);
     char path_buf[NAME_CAP], guard_buf[NAME_CAP], type_buf[NAME_CAP];
     char own_buf[NAME_CAP];
     const char *ext = type_h ? ".type.h" : ".h";
     keel_slice_char path = fit(e, path_buf, e->inst
-        ? k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ext, (keel_slice_char){ NAME_CAP, path_buf })
-        : k_mangle_path(e->module, ext, (keel_slice_char){ NAME_CAP, path_buf }));
-    keel_slice_char guard = fit(e, guard_buf, k_mangle_guard(path, (keel_slice_char){ NAME_CAP, guard_buf }));
+        ? emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ext, (keel_slice_char){ NAME_CAP, path_buf })
+        : emit_mangle_path(e->module, ext, (keel_slice_char){ NAME_CAP, path_buf }));
+    keel_slice_char guard = fit(e, guard_buf, emit_mangle_guard(path, (keel_slice_char){ NAME_CAP, guard_buf }));
     keel_slice_char type_path = fit(e, type_buf, e->inst
-        ? k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".type.h", (keel_slice_char){ NAME_CAP, type_buf })
-        : k_mangle_path(e->module, ".type.h", (keel_slice_char){ NAME_CAP, type_buf }));
+        ? emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".type.h", (keel_slice_char){ NAME_CAP, type_buf })
+        : emit_mangle_path(e->module, ".type.h", (keel_slice_char){ NAME_CAP, type_buf }));
     /* an instance reaches what is the generic's through the module's .type.h (backend §4.4.1, rule 4) */
-    keel_slice_char own_type = fit(e, own_buf, k_mangle_path(e->module, ".type.h", (keel_slice_char){ NAME_CAP, own_buf }));
+    keel_slice_char own_type = fit(e, own_buf, emit_mangle_path(e->module, ".type.h", (keel_slice_char){ NAME_CAP, own_buf }));
     if (!e->ok) return;
 
     bool has_content = type_h ? type_h_has_content(e) : h_has_content(e);
@@ -232,8 +232,8 @@ void k_em_instance_h(Emit *e) { emit_header(e, K_EMIT_H); }
  * bodies of its `pub` functions without `inline`, each from the generic source */
 void k_em_instance_c(Emit *e) {
     char c_buf[NAME_CAP], h_buf[NAME_CAP];
-    keel_slice_char c_path = fit(e, c_buf, k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".c", (keel_slice_char){ NAME_CAP, c_buf }));
-    keel_slice_char h_path = fit(e, h_buf, k_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".h", (keel_slice_char){ NAME_CAP, h_buf }));
+    keel_slice_char c_path = fit(e, c_buf, emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".c", (keel_slice_char){ NAME_CAP, c_buf }));
+    keel_slice_char h_path = fit(e, h_buf, emit_mangle_instance_path(e->inst->module, k_emit_unit(e->inst), ".h", (keel_slice_char){ NAME_CAP, h_buf }));
     if (!e->ok) return;
     raw(e, "/* ");
     raw_slice(e, c_path);
@@ -244,7 +244,7 @@ void k_em_instance_c(Emit *e) {
     for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
         if (skip(e, n) || !n->is_public || n->is_inline || n->body_first == SIZE_MAX) continue;
-        k_em_emit_range(e, k_em_line_start(e, k_em_first_off(e, n)), k_em_line_end(e, k_em_last_end(e, n)), K_EMIT_C);
+        emit_lines_emit_range(e, emit_shared_line_start(e, emit_shared_first_off(e, n)), emit_shared_line_end(e, emit_shared_last_end(e, n)), K_EMIT_C);
     }
 }
 
@@ -253,8 +253,8 @@ void k_em_instance_c(Emit *e) {
  * with the function's edits. */
 static void emit_c(Emit *e) {
     char c_buf[NAME_CAP], h_buf[NAME_CAP];
-    keel_slice_char c_path = fit(e, c_buf, k_mangle_path(e->module, ".c", (keel_slice_char){ NAME_CAP, c_buf }));
-    keel_slice_char h_path = fit(e, h_buf, k_mangle_path(e->module, ".h", (keel_slice_char){ NAME_CAP, h_buf }));
+    keel_slice_char c_path = fit(e, c_buf, emit_mangle_path(e->module, ".c", (keel_slice_char){ NAME_CAP, c_buf }));
+    keel_slice_char h_path = fit(e, h_buf, emit_mangle_path(e->module, ".h", (keel_slice_char){ NAME_CAP, h_buf }));
     if (!e->ok) return;
     raw(e, "/* ");
     raw_slice(e, c_path);
@@ -273,18 +273,18 @@ static void emit_c(Emit *e) {
     char nl[] = "\n";
     size_t written = 0;   /* the lines before this offset went out with an edit that spans them */
     for (size_t a = 0; a < len && e->ok; ) {
-        size_t b = k_em_line_end(e, a);
+        size_t b = emit_shared_line_end(e, a);
         if (a < written) { a = b; continue; }
         bool empty = false, fn = false, opaque = false;
         const KAstNode *inl = NULL;   /* a one-line priv extern_c: its line is its text */
-        for (size_t i = k_em_nodes_from(e, a); i < e->ast->nodes.len; i++) {
+        for (size_t i = emit_shared_nodes_from(e, a); i < e->ast->nodes.len; i++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-            if (k_em_node_past(e, n, b)) break;
-            if (n->is_draft || !k_em_overlaps(e, n, a, b)) continue;
-            size_t declarators = k_em_aggregate_declarators(e->ast, n);
+            if (emit_shared_node_past(e, n, b)) break;
+            if (n->is_draft || !emit_shared_overlaps(e, n, a, b)) continue;
+            size_t declarators = emit_shared_aggregate_declarators(e->ast, n);
             if (declarators != SIZE_MAX) {
                 /* Only the declarator part belongs to this translation unit. */
-                if (k_em_tok_off(e->ast, declarators) < b) fn = true;
+                if (emit_shared_tok_off(e->ast, declarators) < b) fn = true;
                 while (i + 1 < e->ast->nodes.len) {
                     const KAstNode *next = keel_buffer_KAstNode_ptr(&e->ast->nodes, i + 1);
                     if (next->first != n->first || next->kind != K_AST_VARIABLE) break;
@@ -292,17 +292,17 @@ static void emit_c(Emit *e) {
                 }
                 continue;
             }
-            if (k_em_is_pub_inline(e->ast, n)) empty = true;   /* its body is in the .h */
+            if (emit_decls_is_pub_inline(e->ast, n)) empty = true;   /* its body is in the .h */
             /* a function over a protocol (spec §4.14): one instance per concrete type, none of
                them this module's own common translation (backend §5.19) */
             else if (n->kind == K_AST_FUNCTION && k_em_generic_out(e->ast, n)) empty = true;
             else if (n->kind == K_AST_FUNCTION || n->kind == K_AST_VARIABLE) fn = true;
-            else if (n->kind == K_AST_EXTERN_C && k_em_extern_c_priv(e->ast, n)) {
+            else if (n->kind == K_AST_EXTERN_C && emit_decls_extern_c_priv(e->ast, n)) {
                 /* a priv extern_c: its text is the .c's (backend §4.3.2, rule 10); its braces are not.
                    Its content is opaque: no comment stripped, no name renamed (linguagem §2.1). */
-                if (k_em_extern_c_inline(e->ast, n)) { inl = n; continue; }
+                if (emit_decls_extern_c_inline(e->ast, n)) { inl = n; continue; }
                 size_t ba, bb;
-                k_em_extern_c_lines(e, n, &ba, &bb);
+                emit_decls_extern_c_lines(e, n, &ba, &bb);
                 if (a < ba || b > bb) empty = true;
                 else opaque = true;
             }
@@ -312,18 +312,18 @@ static void emit_c(Emit *e) {
         if (inl) {
             /* the line of the `{` is the text, alone on it (supported() checks it) */
             if (inl->body_first >= inl->body_end) {
-                if (!k_emit_at(&e->w, k_em_line_at(e, a), (keel_slice_char){ 1, nl })) e->ok = false;
+                if (!emit_writer_at(&e->w, emit_shared_line_at(e, a), (keel_slice_char){ 1, nl })) e->ok = false;
             } else {
-                k_em_extern_c_text(e, inl);
-                if (k_em_spanned_end(e) > b) written = k_em_spanned_end(e);
+                emit_decls_extern_c_text(e, inl);
+                if (emit_lines_spanned_end(e) > b) written = emit_lines_spanned_end(e);
             }
         } else if (empty) {
-            if (!k_emit_at(&e->w, k_em_line_at(e, a), (keel_slice_char){ 1, nl })) e->ok = false;
+            if (!emit_writer_at(&e->w, emit_shared_line_at(e, a), (keel_slice_char){ 1, nl })) e->ok = false;
         } else if (opaque) {
-            k_em_emit_opaque_range(e, a, b);
+            emit_lines_emit_opaque_range(e, a, b);
         } else {
-            k_em_emit_split(e, k_em_line_at(e, a), a, b, K_EMIT_C);
-            if (k_em_spanned_end(e) > b) written = k_em_spanned_end(e);
+            emit_lines_emit_split(e, emit_shared_line_at(e, a), a, b, K_EMIT_C);
+            if (emit_lines_spanned_end(e) > b) written = emit_lines_spanned_end(e);
         }
         a = b;
     }
@@ -337,10 +337,10 @@ static bool main_takes_args(const Emit *e) {
     if (!ast) return true;   /* no tree (a unit test): the general form */
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
-        if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end || !k_em_text_is(k_em_tok(ast, n->name_first), "main")) continue;
+        if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end || !emit_shared_text_is(emit_shared_tok(ast, n->name_first), "main")) continue;
         size_t open = n->name_first + 1;
-        return !(k_em_text_is(k_em_tok(ast, open + 1), ")") ||
-                 (k_em_text_is(k_em_tok(ast, open + 1), "void") && k_em_text_is(k_em_tok(ast, open + 2), ")")));
+        return !(emit_shared_text_is(emit_shared_tok(ast, open + 1), ")") ||
+                 (emit_shared_text_is(emit_shared_tok(ast, open + 1), "void") && emit_shared_text_is(emit_shared_tok(ast, open + 2), ")")));
     }
     return true;
 }
@@ -348,10 +348,10 @@ static bool main_takes_args(const Emit *e) {
 /* main_<symbol>.c (backend §5.8): a fixed unit that calls the module's main */
 static void emit_entry(Emit *e) {
     char entry_buf[NAME_CAP], h_buf[NAME_CAP], sym_buf[NAME_CAP];
-    keel_slice_char entry = fit(e, entry_buf, k_mangle_entry(e->module, (keel_slice_char){ NAME_CAP, entry_buf }));
-    keel_slice_char header = fit(e, h_buf, k_mangle_path(e->module, ".h", (keel_slice_char){ NAME_CAP, h_buf }));
+    keel_slice_char entry = fit(e, entry_buf, emit_mangle_entry(e->module, (keel_slice_char){ NAME_CAP, entry_buf }));
+    keel_slice_char header = fit(e, h_buf, emit_mangle_path(e->module, ".h", (keel_slice_char){ NAME_CAP, h_buf }));
     keel_slice_char main_name = { 4, (char *)"main" };
-    keel_slice_char sym = fit(e, sym_buf, k_mangle_decl(e->module, main_name, false, (keel_slice_char){ NAME_CAP, sym_buf }));
+    keel_slice_char sym = fit(e, sym_buf, emit_mangle_decl(e->module, main_name, false, (keel_slice_char){ NAME_CAP, sym_buf }));
     if (!e->ok) return;
     raw(e, "/* "); raw_slice(e, entry); raw(e, " " EM_DASH " entry unit, generated by --main ");
     raw_slice(e, e->module); raw(e, ". */\n");
@@ -398,10 +398,10 @@ const char *k_emit_limit_text(size_t code) {
 /* the site of the refusal, for the message: line and column of its first token */
 static void say_refusal(Emit *e, KEmitRefusal *r) {
     if (!r || e->refuse_tok == SIZE_MAX) return;
-    KToken t = k_em_tok(e->ast, e->refuse_tok);
-    size_t off = k_em_tok_off(e->ast, e->refuse_tok);
-    r->line = k_em_line_at(e, off);
-    r->col = off - k_em_line_start(e, off) + 1;
+    KToken t = emit_shared_tok(e->ast, e->refuse_tok);
+    size_t off = emit_shared_tok_off(e->ast, e->refuse_tok);
+    r->line = emit_shared_line_at(e, off);
+    r->col = off - emit_shared_line_start(e, off) + 1;
     r->tok = t.ptr;
     r->tok_len = t.len;
     r->what = e->refuse_what ? e->refuse_what : "this construction";
@@ -432,7 +432,7 @@ size_t k_emit_file(const KAst *ast, keel_slice_char module, keel_slice_char src_
     e.n = 0;
     e.block_ordinal = 0;
     e.scratch_n = 0;
-    k_writer_init(&e.w, out, src_path, opt.line_on);
+    emit_writer_init(&e.w, out, src_path, opt.line_on);
 
     if (which == K_EMIT_ENTRY) {
         emit_entry(&e);
@@ -446,5 +446,5 @@ size_t k_emit_file(const KAst *ast, keel_slice_char module, keel_slice_char src_
         else if (opt.refusal) opt.refusal->line = e.limit_line;   /* the .k line of the limit, 0 when unknown */
         return e.limit ? e.limit : K_EMIT_UNSUPPORTED;
     }
-    return k_writer_len(&e.w);
+    return emit_writer_len(&e.w);
 }

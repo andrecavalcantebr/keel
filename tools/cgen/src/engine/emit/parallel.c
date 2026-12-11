@@ -57,11 +57,11 @@ typedef struct {
 } Par;
 
 static bool word(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && k_em_text_is(k_em_tok(ast, i), s);
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && token_is_ident(k_em_tok(ast, i));
+    return i < ast->tokens.len && token_is_ident(emit_shared_tok(ast, i));
 }
 
 static size_t line_start(const KAst *ast, size_t off) {
@@ -108,10 +108,10 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     p->open = p->kw + 3;
     /* the policy is the target: ALL is 0 (nobody fails), ANY is 1, a decimal N is N wins, and a
      * constexpr of a decimal is its value, written as the literal (backend §5.9, rule 10) */
-    KToken pol = k_em_tok(ast, p->policy);
+    KToken pol = emit_shared_tok(ast, p->policy);
     p->target = 0;
-    if (k_em_text_is(pol, "ALL")) p->target = 0;
-    else if (k_em_text_is(pol, "ANY")) p->target = 1;
+    if (emit_shared_text_is(pol, "ALL")) p->target = 0;
+    else if (emit_shared_text_is(pol, "ANY")) p->target = 1;
     else if (decimal(pol)) for (size_t i = 0; i < pol.len; i++) p->target = p->target * 10 + (size_t)(pol.ptr[i] - '0');
     else {
         long v = 0;
@@ -130,12 +130,12 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     p->zero = c1 + 1; p->dots = c1 + 2; p->count = c1 + 3;
     if (!word(ast, p->zero, "0") || !word(ast, p->dots, "..") || !word(ast, p->count + 1, ";")) return false;
     long k = 0;
-    if (decimal(k_em_tok(ast, p->count))) {
-        for (size_t i = 0; i < k_em_tok(ast, p->count).len; i++) k = k * 10 + (k_em_tok(ast, p->count).ptr[i] - '0');
+    if (decimal(emit_shared_tok(ast, p->count))) {
+        for (size_t i = 0; i < emit_shared_tok(ast, p->count).len; i++) k = k * 10 + (emit_shared_tok(ast, p->count).ptr[i] - '0');
     } else if (!ident(ast, p->count) || !k_em_constexpr_value(ast, fn, p->kw, p->count, &k) || k < 0) {
         return false;   /* the workers are a decimal, or a constexpr whose initializer is one */
     }
-    if (token_is_inclusive_dots(k_em_tok(ast, p->dots))) k++;   /* `0..=3` is four workers (spec §4.5) */
+    if (token_is_inclusive_dots(emit_shared_tok(ast, p->dots))) k++;   /* `0..=3` is four workers (spec §4.5) */
     p->workers = (size_t)k;
 
     /* `T part : C` */
@@ -155,7 +155,7 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
         if (!word(ast, j + 1, "(")) return false;
         j += 2;
         while (!word(ast, j, ")")) {
-            if (p->ncaps == MAX_CAPS) { k_em_note_cap(e, "!a `parallel` capture list with more than 16 names: the emitter holds 16 (MAX_CAPS in engine/emit/parallel.c); capture fewer names, or one struct"); return false; }
+            if (p->ncaps == MAX_CAPS) { emit_shared_note_cap(e, "!a `parallel` capture list with more than 16 names: the emitter holds 16 (MAX_CAPS in engine/emit/parallel.c); capture fewer names, or one struct"); return false; }
             if (!ident(ast, j)) return false;
             p->caps[p->ncaps++] = j++;
             if (word(ast, j, ",")) j++;
@@ -165,18 +165,18 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     }
     if (!word(ast, j, ")") || !word(ast, j + 1, "{")) return false;
     p->brace = j + 1;
-    if (!starts_line(ast, k_em_tok_off(ast, p->kw))) return false;
+    if (!starts_line(ast, emit_shared_tok_off(ast, p->kw))) return false;
     p->close = k_em_block_close(ast, p->brace);
-    if (p->close == NO_TOKEN || !ends_line(ast, k_em_tok_end(ast, p->close))) return false;
+    if (p->close == NO_TOKEN || !ends_line(ast, emit_shared_tok_end(ast, p->close))) return false;
     /* one line: the header, the body and the block's `}` on the header's line, with blanks between them;
      * otherwise the `{` ends its line and the `}` starts one */
-    p->one_line = !newline_between(ast, k_em_tok_off(ast, p->kw), k_em_tok_end(ast, p->close));
+    p->one_line = !newline_between(ast, emit_shared_tok_off(ast, p->kw), emit_shared_tok_end(ast, p->close));
     if (p->one_line) {
         /* the body keeps a blank after its `{` (the cut of emit_range is there) */
-        if (p->close == p->brace + 1 || k_em_tok_off(ast, p->brace + 1) == k_em_tok_end(ast, p->brace) ||
-                !blanks(ast, k_em_tok_end(ast, p->brace), k_em_tok_off(ast, p->brace + 1)) ||
-                !blanks(ast, k_em_tok_end(ast, p->close - 1), k_em_tok_off(ast, p->close))) return false;
-    } else if (!ends_line(ast, k_em_tok_end(ast, p->brace)) || !starts_line(ast, k_em_tok_off(ast, p->close))) return false;
+        if (p->close == p->brace + 1 || emit_shared_tok_off(ast, p->brace + 1) == emit_shared_tok_end(ast, p->brace) ||
+                !blanks(ast, emit_shared_tok_end(ast, p->brace), emit_shared_tok_off(ast, p->brace + 1)) ||
+                !blanks(ast, emit_shared_tok_end(ast, p->close - 1), emit_shared_tok_off(ast, p->close))) return false;
+    } else if (!ends_line(ast, emit_shared_tok_end(ast, p->brace)) || !starts_line(ast, emit_shared_tok_off(ast, p->close))) return false;
 
     /* the island: `NAME POLICY (w : 0..K; part : C (<type>)[; (caps)]) → <partition symbol>` */
     const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
@@ -198,7 +198,7 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     p->part_wants_pointer = p->part[p->part_len - 1] == '1';
     p->part_len -= 3;
     if (!p->part_len) return false;
-    KToken cont = k_em_tok(ast, p->cont);
+    KToken cont = emit_shared_tok(ast, p->cont);
     size_t q = 0;
     for (; q + cont.len + 2 < arrow; q++)
         if (memcmp(t + q, cont.ptr, cont.len) == 0 && t[q + cont.len] == ' ' && t[q + cont.len + 1] == '(') break;
@@ -209,10 +209,10 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     if (!k_em_type_symbol(ast, t + ts, te - 1 - ts, &p->sym, &p->sym_len)) return false;
 
     /* by value or by pointer: the declaration of the container in the function */
-    KToken c = k_em_tok(ast, p->cont);
+    KToken c = emit_shared_tok(ast, p->cont);
     bool found = false;
     for (size_t i = fn->first + 1; i < p->kw && !found; i++) {
-        KToken x = k_em_tok(ast, i);
+        KToken x = emit_shared_tok(ast, i);
         if (x.len != c.len || memcmp(x.ptr, c.ptr, c.len) != 0) continue;
         if (word(ast, i - 1, "*")) { p->by_pointer = true; found = true; }
         else if (ident(ast, i - 1)) { p->by_pointer = false; found = true; }
@@ -220,10 +220,10 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     if (!found) return false;
     /* each capture must be declared too */
     for (size_t ci = 0; ci < p->ncaps; ci++) {
-        KToken x = k_em_tok(ast, p->caps[ci]);
+        KToken x = emit_shared_tok(ast, p->caps[ci]);
         bool d = false;
         for (size_t i = fn->first + 1; i < p->kw && !d; i++) {
-            KToken y = k_em_tok(ast, i);
+            KToken y = emit_shared_tok(ast, i);
             d = y.len == x.len && memcmp(y.ptr, x.ptr, y.len) == 0 && (word(ast, i - 1, "*") || ident(ast, i - 1));
         }
         if (!d) return false;
@@ -297,7 +297,7 @@ static size_t spaces(char *w, size_t q, size_t n) {
 /* the declared type of a captured variable is a pointer: it is shared, else copied */
 static bool captured_pointer(const KAst *ast, const KAstNode *fn, size_t before, KToken x) {
     for (size_t i = fn->first + 1; i < before; i++) {
-        KToken y = k_em_tok(ast, i);
+        KToken y = emit_shared_tok(ast, i);
         if (y.len == x.len && memcmp(y.ptr, x.ptr, y.len) == 0 && word(ast, i - 1, "*")) return true;
     }
     return false;
@@ -311,17 +311,17 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         Par p;
         if (is->kind != K_ISLAND_PARALLEL || is->anchor < fn->body_first || is->anchor >= fn->body_end ||
-            k_em_tok_off(ast, is->anchor) >= b || !analyze(e, ast, is, fn, &p)) continue;
+            emit_shared_tok_off(ast, is->anchor) >= b || !analyze(e, ast, is, fn, &p)) continue;
         size_t M = ordinal++;
-        size_t N = k_em_capture_ordinal(ast, fn, p.kw);
-        size_t kw_off = k_em_tok_off(ast, p.kw), close_off = k_em_tok_off(ast, p.close);
+        size_t N = emit_shared_capture_ordinal(ast, fn, p.kw);
+        size_t kw_off = emit_shared_tok_off(ast, p.kw), close_off = emit_shared_tok_off(ast, p.close);
         size_t ind_n = kw_off - line_start(ast, kw_off);
         size_t W = p.workers;
-        KToken name = k_em_tok(ast, p.name);
+        KToken name = emit_shared_tok(ast, p.name);
 
         if (kw_off >= a && kw_off < b) {
             e->n = 0;
-            char *w = k_em_scratch(e, PAR_HEADER_CAP);
+            char *w = emit_shared_scratch(e, PAR_HEADER_CAP);
             if (!w) return;
             size_t q = 0;
             q = LIT(w, q, "keel_parallel_control ");
@@ -338,7 +338,7 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             q = put_uint(w, q, N);
             q = LIT(w, q, " = ");
             if (!p.by_pointer) q = LIT(w, q, "&");
-            KToken cont = k_em_tok(ast, p.cont);
+            KToken cont = emit_shared_tok(ast, p.cont);
             q = put(w, q, cont.ptr, cont.len);
             q = LIT(w, q, ";\n\n");
             size_t directive = q;   /* where the directive starts: --parallel-lowering=serie drops it */
@@ -352,17 +352,17 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             q = LIT(w, q, ", ");
             q = put(w, q, name.ptr, name.len);
             for (size_t c = 0; c < p.ncaps; c++)
-                if (captured_pointer(ast, fn, p.kw, k_em_tok(ast, p.caps[c]))) {
+                if (captured_pointer(ast, fn, p.kw, emit_shared_tok(ast, p.caps[c]))) {
                     q = LIT(w, q, ", ");
-                    q = put(w, q, k_em_tok(ast, p.caps[c]).ptr, k_em_tok(ast, p.caps[c]).len);
+                    q = put(w, q, emit_shared_tok(ast, p.caps[c]).ptr, emit_shared_tok(ast, p.caps[c]).len);
                 }
             q = LIT(w, q, ")");
             bool first = true;
             for (size_t c = 0; c < p.ncaps; c++)
-                if (!captured_pointer(ast, fn, p.kw, k_em_tok(ast, p.caps[c]))) {
+                if (!captured_pointer(ast, fn, p.kw, emit_shared_tok(ast, p.caps[c]))) {
                     q = first ? LIT(w, q, " firstprivate(") : LIT(w, q, ", ");
                     first = false;
-                    q = put(w, q, k_em_tok(ast, p.caps[c]).ptr, k_em_tok(ast, p.caps[c]).len);
+                    q = put(w, q, emit_shared_tok(ast, p.caps[c]).ptr, emit_shared_tok(ast, p.caps[c]).len);
                 }
             if (!first) q = LIT(w, q, ")");
             q = LIT(w, q, "\n");
@@ -371,12 +371,12 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             q = LIT(w, q, "for (");
             /* the worker's binder is written as the source has it */
             e->n = 0;
-            k_em_put_range(e, p.wtype_a, p.wtype_b);
+            emit_shared_put_range(e, p.wtype_a, p.wtype_b);
             if (!e->ok) return;
-            if (q + e->n + 200 > PAR_HEADER_CAP) { k_em_limit(e, K_EMIT_LIMIT_HEADER); return; }
+            if (q + e->n + 200 > PAR_HEADER_CAP) { emit_shared_limit(e, K_EMIT_LIMIT_HEADER); return; }
             q = put(w, q, e->buf, e->n);
             e->n = 0;
-            KToken wn = k_em_tok(ast, p.wname);
+            KToken wn = emit_shared_tok(ast, p.wname);
             q = LIT(w, q, " ");
             q = put(w, q, wn.ptr, wn.len);
             q = LIT(w, q, " = 0; ");
@@ -387,12 +387,12 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             q = put(w, q, wn.ptr, wn.len);
             q = LIT(w, q, "++) {\n");
             q = spaces(w, q, ind_n + 8);
-            k_em_put_range(e, p.ptype_a, p.ptype_b);
+            emit_shared_put_range(e, p.ptype_a, p.ptype_b);
             if (!e->ok) return;
-            if (q + e->n + 300 > PAR_HEADER_CAP) { k_em_limit(e, K_EMIT_LIMIT_HEADER); return; }
+            if (q + e->n + 300 > PAR_HEADER_CAP) { emit_shared_limit(e, K_EMIT_LIMIT_HEADER); return; }
             q = put(w, q, e->buf, e->n);
             e->n = 0;
-            KToken pn = k_em_tok(ast, p.pname);
+            KToken pn = emit_shared_tok(ast, p.pname);
             q = LIT(w, q, " ");
             q = put(w, q, pn.ptr, pn.len);
             q = LIT(w, q, " = ");
@@ -407,13 +407,13 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             q = put(w, q, wn.ptr, wn.len);
             q = LIT(w, q, ");");
             if (p.one_line) q = LIT(w, q, "\n");   /* the body starts on the next line (emit_range cuts it) */
-            if (q > PAR_HEADER_CAP) { k_em_limit(e, K_EMIT_LIMIT_HEADER); return; }
+            if (q > PAR_HEADER_CAP) { emit_shared_limit(e, K_EMIT_LIMIT_HEADER); return; }
             /* the header's tokens were renamed by the module's rules: they are all replaced */
-            size_t end = k_em_tok_end(ast, p.brace), j = 0;
+            size_t end = emit_shared_tok_end(ast, p.brace), j = 0;
             for (size_t c = 0; c < *cnt; c++)
                 if (ed[c].at < kw_off || ed[c].at >= end) ed[j++] = ed[c];
             *cnt = j;
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = end - kw_off, .text = w, .text_len = q });
+            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = kw_off, .skip = end - kw_off, .text = w, .text_len = q });
         }
 
         /* the body is one level deeper */
@@ -422,26 +422,26 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             size_t lead = 0;
             while (a + lead < b && (src[a + lead] == ' ' || src[a + lead] == '\t')) lead++;
             if (a + lead < b && src[a + lead] != '\n')
-                k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = a, .skip = 0, .text = "    ", .text_len = 4 });
+                emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = a, .skip = 0, .text = "    ", .text_len = 4 });
         }
         /* a one-line block: its body is the line after the header, one level deeper than the header
          * (the blank after the `{` becomes the indent; emit_range wrote the header's line before it) */
-        if (p.one_line && k_em_tok_end(ast, p.brace) >= a && k_em_tok_end(ast, p.brace) < b) {
-            size_t cut = k_em_tok_end(ast, p.brace);
-            char *w = k_em_scratch(e, ind_n + 8);
+        if (p.one_line && emit_shared_tok_end(ast, p.brace) >= a && emit_shared_tok_end(ast, p.brace) < b) {
+            size_t cut = emit_shared_tok_end(ast, p.brace);
+            char *w = emit_shared_scratch(e, ind_n + 8);
             if (!w) return;
             size_t q = spaces(w, 0, ind_n + 8);
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = cut, .skip = k_em_tok_off(ast, p.brace + 1) - cut, .text = w, .text_len = q });
+            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = cut, .skip = emit_shared_tok_off(ast, p.brace + 1) - cut, .text = w, .text_len = q });
         }
 
         /* the block's `}`: the label that ends a worker, and the closes of the loop and of the block.
          * One line: the blank before it goes, and the label stands on a line of its own */
         if (close_off >= a && close_off < b) {
-            char *w = k_em_scratch(e, 3 * ind_n + 64);
+            char *w = emit_shared_scratch(e, 3 * ind_n + 64);
             if (!w) return;
             size_t q = 0, at = close_off, skip = 1;
             if (p.one_line) {
-                at = k_em_tok_end(ast, p.close - 1);
+                at = emit_shared_tok_end(ast, p.close - 1);
                 skip = close_off + 1 - at;
                 w[q++] = '\n';
                 q = spaces(w, q, ind_n);
@@ -454,7 +454,7 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
             q = LIT(w, q, "}\n");
             q = spaces(w, q, ind_n);
             q = LIT(w, q, "}");
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = skip, .text = w, .text_len = q });
+            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = skip, .text = w, .text_len = q });
         }
     }
 }
@@ -462,10 +462,10 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
 size_t k_em_parallel_cut(const KAst *ast, size_t a, size_t b) {
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
-        if (is->kind != K_ISLAND_PARALLEL || k_em_tok_off(ast, is->anchor) < a || k_em_tok_off(ast, is->anchor) >= b) continue;
+        if (is->kind != K_ISLAND_PARALLEL || emit_shared_tok_off(ast, is->anchor) < a || emit_shared_tok_off(ast, is->anchor) >= b) continue;
         const KAstNode *fn = fn_of(ast, is->anchor);
         Par p;
-        if (fn && analyze(NULL, ast, is, fn, &p) && p.one_line) return k_em_tok_end(ast, p.brace);
+        if (fn && analyze(NULL, ast, is, fn, &p) && p.one_line) return emit_shared_tok_end(ast, p.brace);
     }
     return 0;
 }
@@ -483,13 +483,13 @@ void k_em_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edi
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         if (is->kind != K_ISLAND_WORKER_EXIT || is->anchor < fn->body_first || is->anchor >= fn->body_end) continue;
         size_t kw = is->anchor;
-        if (!word(ast, kw + 1, ";") || k_em_tok_off(ast, kw) < a || k_em_tok_off(ast, kw) >= b) continue;
+        if (!word(ast, kw + 1, ";") || emit_shared_tok_off(ast, kw) < a || emit_shared_tok_off(ast, kw) >= b) continue;
         KEmJump jump;
         if (!k_em_parallel_worker_target(ast, kw, &jump)) { e->ok = false; return; }
-        KToken name = k_em_tok(ast, jump.worker_name);
+        KToken name = emit_shared_tok(ast, jump.worker_name);
         bool win = word(ast, kw, "win");
         bool brace = word(ast, kw - 1, ")") || word(ast, kw - 1, "else");
-        char *w = k_em_scratch(e, 400);
+        char *w = emit_shared_scratch(e, 400);
         if (!w) return;
         size_t q = 0;
         if (brace) q = LIT(w, q, "{ ");
@@ -514,8 +514,8 @@ void k_em_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edi
         q = put_uint(w, q, jump.ordinal);
         q = LIT(w, q, ";");
         if (brace) q = LIT(w, q, " }");
-        k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, kw),
-            .skip = k_em_tok_end(ast, kw + 1) - k_em_tok_off(ast, kw), .text = w, .text_len = q,
+        emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, kw),
+            .skip = emit_shared_tok_end(ast, kw + 1) - emit_shared_tok_off(ast, kw), .text = w, .text_len = q,
             .flow_exit = true, .flow_target = jump.target });
     }
 }
@@ -533,14 +533,14 @@ bool k_em_parallel_interrupted(Emit *e, const KIsland *is, size_t a, size_t b, E
     size_t open = is->anchor;
     while (open < ast->tokens.len && !word(ast, open, "(")) open++;
     if (!ident(ast, open + 1) || !word(ast, open + 2, ")")) return false;
-    KToken name = k_em_tok(ast, open + 1);
-    size_t at = k_em_tok_off(ast, is->anchor);
+    KToken name = emit_shared_tok(ast, open + 1);
+    size_t at = emit_shared_tok_off(ast, is->anchor);
     if (at < a || at >= b) return true;
-    char *w = k_em_scratch(e, name.len + 64);
+    char *w = emit_shared_scratch(e, name.len + 64);
     if (!w) return true;
     size_t q = LIT(w, 0, "atomic_load_explicit(&");
     q = put(w, q, name.ptr, name.len);
     q = LIT(w, q, ".flag, memory_order_relaxed)");
-    k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok_end(ast, open + 2) - at, .text = w, .text_len = q });
+    emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit_shared_tok_end(ast, open + 2) - at, .text = w, .text_len = q });
     return true;
 }

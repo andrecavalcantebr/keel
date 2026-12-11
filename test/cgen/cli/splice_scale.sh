@@ -1,6 +1,6 @@
 #!/bin/sh
 # Many `\`-newline splices between the tokens of one logical line (achados 2026-11-25, A3):
-# k_em_comment_edits restarted its scan at the start of the gap for every physical line, so
+# emit_lines_comment_edits restarted its scan at the start of the gap for every physical line, so
 # 40 000 splices cost 1.7 s (quadratic). Expected by hand: the 40 000-splice file generates in
 # well under the 1.5 s the quadratic scan needed, and a block comment opened before the
 # splices and closed after them is still dropped (the case the restart protected).

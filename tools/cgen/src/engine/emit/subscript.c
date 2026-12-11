@@ -45,7 +45,7 @@ typedef struct {
 } Sugar;
 
 static bool word(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && k_em_text_is(k_em_tok(ast, i), s);
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 static bool opens(const KAst *ast, size_t i) {
@@ -132,12 +132,12 @@ static bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
     /* the bracket follows the name, or the field of it (`b->v[1..4]`: an array's field, see below) */
     bool field = word(ast, t + 1, "->") || word(ast, t + 1, ".");
     size_t lb = field ? t + 3 : t + 1;
-    if (field && !(t + 2 < ast->tokens.len && token_is_ident(k_em_tok(ast, t + 2)))) return false;
+    if (field && !(t + 2 < ast->tokens.len && token_is_ident(emit_shared_tok(ast, t + 2)))) return false;
     if (!word(ast, lb, "[") || (t > 0 && word(ast, t - 1, "&"))) return false;
     const KAstNode *fn = enclosing_fn(ast, t);
     if (!fn) return false;
     size_t close = closing_of(ast, lb, fn->end);
-    if (close == NO_TOKEN || !one_line(ast, k_em_tok_off(ast, t), k_em_tok_end(ast, close))) return false;
+    if (close == NO_TOKEN || !one_line(ast, emit_shared_tok_off(ast, t), emit_shared_tok_end(ast, close))) return false;
 
     /* the `..` of a range-index, and no `..` in an index; the commas of an index
      * count its indices (the full-rank accessor, §5.3.1), and a range-index has none */
@@ -190,8 +190,8 @@ static bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
 static const char *dim_arg(Emit *e, const KAst *ast, const Sugar *s, size_t *len) {
     char *p;
     if (s->ref.binder) {
-        KToken nm = k_em_tok(ast, s->ref.dim_end[0] - 1);
-        p = k_em_scratch(e, 6 + nm.len);
+        KToken nm = emit_shared_tok(ast, s->ref.dim_end[0] - 1);
+        p = emit_shared_scratch(e, 6 + nm.len);
         if (!p) return NULL;
         memcpy(p, "keel__", 6);
         memcpy(p + 6, nm.ptr, nm.len);
@@ -199,7 +199,7 @@ static const char *dim_arg(Emit *e, const KAst *ast, const Sugar *s, size_t *len
         return p;
     }
     /* the decimal, written from the last digit (dimv is a token's value: never negative) */
-    p = k_em_scratch(e, 24);
+    p = emit_shared_scratch(e, 24);
     if (!p) return NULL;
     char tmp[24];
     size_t n = 0;
@@ -217,7 +217,7 @@ bool k_em_handles_subscript(const KAst *ast, const KIsland *is) {
 
 /* appends x when its position is in the line [a, b) */
 static void push_in(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) k_em_push_edit(e, ed, cnt, x);
+    if (x.at >= a && x.at < b) emit_shared_push_edit(e, ed, cnt, x);
 }
 
 static void put_text(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, size_t at, size_t skip,
@@ -234,13 +234,13 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
         if (!read_sugar(ast, is, &s)) continue;
 
         size_t t = is->anchor;
-        size_t name = k_em_tok_off(ast, t);
-        size_t open = k_em_tok_off(ast, s.open), close = k_em_tok_off(ast, s.close);
+        size_t name = emit_shared_tok_off(ast, t);
+        size_t open = emit_shared_tok_off(ast, s.open), close = emit_shared_tok_off(ast, s.close);
 
         if (is->kind == K_ISLAND_INDEX && s.indices > 1) {
             /* x[i, j] is *ptr_N(x, (size_t[N]){i, j}): the `[` opens the literal, the `]` closes it and the call;
                the indices stay as written, the commas between them too (backend §5.3.1) */
-            char *lit = k_em_scratch(e, 20);
+            char *lit = emit_shared_scratch(e, 20);
             if (!lit) { e->ok = false; return; }
             size_t ll = 0;
             memcpy(lit, ", (size_t[", 10); ll = 10;
@@ -276,7 +276,7 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
             size_t dl = 0;
             const char *dp = dim_arg(e, ast, &s, &dl);
             size_t tl = s.low ? 2 : 3;
-            char *ot = dp ? k_em_scratch(e, 2 + dl + tl) : NULL;
+            char *ot = dp ? emit_shared_scratch(e, 2 + dl + tl) : NULL;
             if (!ot) { e->ok = false; return; }
             ot[0] = ','; ot[1] = ' ';
             memcpy(ot + 2, dp, dl);
@@ -284,10 +284,10 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
             put_text(e, ed, cnt, a, b, open, 1, ot, 2 + dl + tl);
         } else if (s.low) put_text(e, ed, cnt, a, b, open, 1, ", ", 2);
         else put_text(e, ed, cnt, a, b, open, 1, ", 0", 3);
-        size_t dots = k_em_tok_off(ast, s.dots), dots_end = k_em_tok_end(ast, s.dots);
+        size_t dots = emit_shared_tok_off(ast, s.dots), dots_end = emit_shared_tok_end(ast, s.dots);
         /* the dots may carry the marker of the bound (`..<`, `..=`): the token is what is replaced; `..=` with an
            upper bound closes the bound with `keel_inclusive(...)` (spec §4.5), and with an open end is `..` */
-        bool inclusive = s.high && token_is_inclusive_dots(k_em_tok(ast, s.dots));
+        bool inclusive = s.high && token_is_inclusive_dots(emit_shared_tok(ast, s.dots));
         put_text(e, ed, cnt, a, b, dots, dots_end - dots, ", ", 2);
         if (inclusive) put_text(e, ed, cnt, a, b, dots_end, 0, "keel_inclusive(", 15);
         if (!s.high) {
@@ -295,7 +295,7 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
             if (s.dim) {
                 /* keel.array's length: the prefix of the as_slice, and `_length` */
                 size_t pre = length_prefix(s.verb);
-                char *L = k_em_scratch(e, pre + 7);
+                char *L = emit_shared_scratch(e, pre + 7);
                 if (!L) { e->ok = false; return; }
                 memcpy(L, s.verb.p, pre);
                 memcpy(L + pre, "_length", 7);
@@ -308,7 +308,7 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
                 /* the array's length takes its dimension 0 after the name, as the range does */
                 size_t dl = 0;
                 const char *dp = dim_arg(e, ast, &s, &dl);
-                char *ot = dp ? k_em_scratch(e, 2 + dl) : NULL;
+                char *ot = dp ? emit_shared_scratch(e, 2 + dl) : NULL;
                 if (!ot) { e->ok = false; return; }
                 ot[0] = ','; ot[1] = ' ';
                 memcpy(ot + 2, dp, dl);

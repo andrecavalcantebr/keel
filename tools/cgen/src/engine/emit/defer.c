@@ -45,7 +45,7 @@
 #define MAX_CAP 8           /* the entries of one `[now ...]` list */
 
 static bool word(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && k_em_text_is(k_em_tok(ast, i), s);
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 /* one entry of `[now T name]`: the type's tokens [type_first, type_end), and the name token */
@@ -110,7 +110,7 @@ static size_t ladder_label(const KAst *ast, const KAstNode *fn, size_t p) {
 /* whether token `tok` is the first token of its line (only blanks before it) */
 static bool first_on_line(const KAst *ast, size_t tok) {
     const char *s = ast->source.ptr;
-    size_t p = k_em_tok_off(ast, tok);
+    size_t p = emit_shared_tok_off(ast, tok);
     while (p > 0 && (s[p - 1] == ' ' || s[p - 1] == '\t')) p--;
     return p == 0 || s[p - 1] == '\n';
 }
@@ -159,7 +159,7 @@ static bool analyze(Emit *e, const KAst *ast, size_t kw, Defer *d) {
                 } else if (j == close || (depth == 0 && word(ast, j, ","))) {
                     /* an entry is a type (one or more tokens) and a name, the last token */
                     if (j < st + 2 || !k_em_word_like(ast, j - 1)) return false;
-                    if (d->ncap == MAX_CAP) { k_em_note_cap(e, "!a `defer [now ...]` with more than 8 entries: the emitter holds 8 (MAX_CAP in engine/emit/defer.c); capture fewer names, or one struct"); return false; }
+                    if (d->ncap == MAX_CAP) { emit_shared_note_cap(e, "!a `defer [now ...]` with more than 8 entries: the emitter holds 8 (MAX_CAP in engine/emit/defer.c); capture fewer names, or one struct"); return false; }
                     d->cap[d->ncap++] = (Cap){ st, j - 1, j - 1 };
                     st = j + 1;
                 }
@@ -208,7 +208,7 @@ static bool in_body(const KAst *ast, const KAstNode *fn, size_t t) {
 /* the number of blanks (spaces and tabs) right before token kw, on its line */
 static size_t indent_before(const KAst *ast, size_t kw) {
     const char *s = ast->source.ptr;
-    size_t p = k_em_tok_off(ast, kw), n = 0;
+    size_t p = emit_shared_tok_off(ast, kw), n = 0;
     while (n < p && (s[p - n - 1] == ' ' || s[p - n - 1] == '\t')) n++;
     return n;
 }
@@ -216,7 +216,7 @@ static size_t indent_before(const KAst *ast, size_t kw) {
 /* the blanks at the start of the line holding tok: their count, and the offset of the line */
 static size_t line_blanks(const KAst *ast, size_t tok, size_t *start) {
     const char *s = ast->source.ptr;
-    size_t p = k_em_tok_off(ast, tok), q = p;
+    size_t p = emit_shared_tok_off(ast, tok), q = p;
     while (q > 0 && s[q - 1] != '\n') q--;
     size_t n = 0;
     while (q + n < p && (s[q + n] == ' ' || s[q + n] == '\t')) n++;
@@ -227,7 +227,7 @@ static size_t line_blanks(const KAst *ast, size_t tok, size_t *start) {
 /* the .k line of token tok (1-based, as the writer counts) */
 static size_t line_no(const KAst *ast, size_t tok) {
     const char *s = ast->source.ptr;
-    size_t p = k_em_tok_off(ast, tok), n = 1;
+    size_t p = emit_shared_tok_off(ast, tok), n = 1;
     for (size_t i = 0; i < p; i++) if (s[i] == '\n') n++;
     return n;
 }
@@ -235,7 +235,7 @@ static size_t line_no(const KAst *ast, size_t tok) {
 /* the captures `keel__c<N>` of the function (backend §2.3, rule 2: a counter
  * per function, shared with the `foreach` over a container) */
 static size_t capture_ordinal(const KAst *ast, const KAstNode *fn, size_t kw) {
-    return k_em_capture_ordinal(ast, fn, kw);
+    return emit_shared_capture_ordinal(ast, fn, kw);
 }
 
 /* the number of defers of the body that start before token t: the ordinal of
@@ -252,7 +252,7 @@ static size_t defers_before(const KAst *ast, const KAstNode *fn, size_t t) {
 
 /* the first token of the return type: the visibility word, if any, is not part of it */
 static size_t ret_first(const KAst *ast, const KAstNode *fn) {
-    return k_em_is_visibility(k_em_tok(ast, fn->first)) ? fn->first + 1 : fn->first;
+    return emit_shared_is_visibility(emit_shared_tok(ast, fn->first)) ? fn->first + 1 : fn->first;
 }
 
 static bool is_void(const KAst *ast, const KAstNode *fn) {
@@ -321,7 +321,7 @@ static Plan plan_of(const KAst *ast, const KAstNode *fn) {
         /* a `return` whose cleanup is inline has its expression rebuilt from the
          * tokens (put_expr): it must be one line, without comment */
         if (p.mode != RET_LADDER || inner_pending(ast, fn, r) > 0) {
-            if (!plain_span(ast, k_em_tok_off(ast, r), k_em_tok_end(ast, semi))) { p.ok = false; return p; }
+            if (!plain_span(ast, emit_shared_tok_off(ast, r), emit_shared_tok_end(ast, semi))) { p.ok = false; return p; }
         }
     }
     return p;
@@ -333,49 +333,49 @@ static void put_uint(Emit *e, size_t v) {
     char dig[24];
     size_t n = 0;
     do { dig[n++] = (char)('0' + v % 10); v /= 10; } while (v);
-    while (n) k_em_put_bytes(e, &dig[--n], 1);
+    while (n) emit_shared_put_bytes(e, &dig[--n], 1);
 }
 
 static void put_name(Emit *e, size_t tok) {
-    KToken t = k_em_tok(e->ast, tok);
-    k_em_put_bytes(e, t.ptr, t.len);
+    KToken t = emit_shared_tok(e->ast, tok);
+    emit_shared_put_bytes(e, t.ptr, t.len);
 }
 
-/* the return type of fn, renamed as in the C text (k_em_put_range) */
+/* the return type of fn, renamed as in the C text (emit_shared_put_range) */
 static void put_rettype(Emit *e, const KAstNode *fn) {
-    k_em_put_range(e, ret_first(e->ast, fn), fn->name_first);
+    emit_shared_put_range(e, ret_first(e->ast, fn), fn->name_first);
 }
 
 /* one cleanup record of an EDIT_LINES payload: `L<line>|` for the .k line ln; the
  * caller writes the text and then close_record */
 static void open_record_line(Emit *e, size_t ln) {
-    k_em_put_bytes(e, "L", 1);
+    emit_shared_put_bytes(e, "L", 1);
     put_uint(e, ln);
-    k_em_put_bytes(e, "|", 1);
+    emit_shared_put_bytes(e, "|", 1);
 }
 
 /* the record of the defer at kw: its .k line is the line of the keyword */
 static void open_record(Emit *e, size_t kw) { open_record_line(e, line_no(e->ast, kw)); }
 
-static void close_record(Emit *e) { k_em_put_bytes(e, "\n", 1); }
+static void close_record(Emit *e) { emit_shared_put_bytes(e, "\n", 1); }
 
 /* The bytes [p, q) of a defer body into e->buf, token by token: the gaps as written
  * (a line break ends the record and starts the next, mapped to the next .k line, ln),
- * and each token whose start is in [p, q) renamed as in the C text (k_em_put_range);
+ * and each token whose start is in [p, q) renamed as in the C text (emit_shared_put_range);
  * under [now], a captured name becomes keel__c<n>.<name> (not after `.` or `->`). */
 static void put_body_bytes(Emit *e, const Defer *d, size_t n, size_t p, size_t q, size_t *ln) {
     const KAst *ast = e->ast;
     for (size_t i = d->body; i <= d->semi && e->ok; i++) {
-        size_t off = k_em_tok_off(ast, i);
+        size_t off = emit_shared_tok_off(ast, i);
         if (i > d->body) {
-            size_t g0 = k_em_tok_end(ast, i - 1);
+            size_t g0 = emit_shared_tok_end(ast, i - 1);
             for (size_t b = g0; b < off; b++) {
                 if (b < p || b >= q) continue;
                 if (ast->source.ptr[b] == '\n') {
                     close_record(e);
                     open_record_line(e, ++*ln);
                 } else {
-                    k_em_put_bytes(e, ast->source.ptr + b, 1);
+                    emit_shared_put_bytes(e, ast->source.ptr + b, 1);
                 }
             }
         }
@@ -384,14 +384,14 @@ static void put_body_bytes(Emit *e, const Defer *d, size_t n, size_t p, size_t q
         bool captured = false;
         if (d->now && !member)
             for (size_t c = 0; c < d->ncap && !captured; c++)
-                captured = k_em_same_text(k_em_tok(ast, i), k_em_tok(ast, d->cap[c].name));
+                captured = k_em_same_text(emit_shared_tok(ast, i), emit_shared_tok(ast, d->cap[c].name));
         if (captured) {
-            k_em_put_bytes(e, "keel__c", 7);
+            emit_shared_put_bytes(e, "keel__c", 7);
             put_uint(e, n);
-            k_em_put_bytes(e, ".", 1);
+            emit_shared_put_bytes(e, ".", 1);
             put_name(e, i);
         } else {
-            k_em_put_range(e, i, i + 1);
+            emit_shared_put_range(e, i, i + 1);
         }
     }
 }
@@ -406,15 +406,15 @@ static void put_body_bytes(Emit *e, const Defer *d, size_t n, size_t p, size_t q
 static void put_body(Emit *e, const KAstNode *fn, const Defer *d, size_t n, size_t kw) {
     const KAst *ast = e->ast;
     size_t ln = line_no(ast, kw);
-    size_t a = k_em_tok_off(ast, d->body), b = k_em_tok_end(ast, d->semi), pos = a;
+    size_t a = emit_shared_tok_off(ast, d->body), b = emit_shared_tok_end(ast, d->semi), pos = a;
     Edit ix[MAX_EDITS];
     size_t cnt = 0;
     k_em_edits_index(e, fn, a, b, ix, &cnt);
-    k_em_sort_edits(ix, 0, cnt);
+    emit_shared_sort_edits(ix, 0, cnt);
     for (size_t k = 0; k < cnt && e->ok; k++) {
         put_body_bytes(e, d, n, pos, ix[k].at, &ln);
-        if (ix[k].kind == EDIT_TEXT) k_em_put_bytes(e, ix[k].text, ix[k].text_len);
-        else if (ix[k].kind == EDIT_TOKS) k_em_put_range(e, ix[k].tok_a, ix[k].tok_b);
+        if (ix[k].kind == EDIT_TEXT) emit_shared_put_bytes(e, ix[k].text, ix[k].text_len);
+        else if (ix[k].kind == EDIT_TOKS) emit_shared_put_range(e, ix[k].tok_a, ix[k].tok_b);
         else { e->ok = false; return; }
         pos = ix[k].at + ix[k].skip;
     }
@@ -426,7 +426,7 @@ static void put_body(Emit *e, const KAstNode *fn, const Defer *d, size_t n, size
 static void put_cleanup(Emit *e, const KAstNode *fn, size_t kw, const Defer *d) {
     size_t ind = indent_before(e->ast, kw);
     open_record(e, kw);
-    k_em_put_bytes(e, e->ast->source.ptr + k_em_tok_off(e->ast, kw) - ind, ind);
+    emit_shared_put_bytes(e, e->ast->source.ptr + emit_shared_tok_off(e->ast, kw) - ind, ind);
     put_body(e, fn, d, capture_ordinal(e->ast, fn, kw), kw);
     close_record(e);
 }
@@ -434,7 +434,7 @@ static void put_cleanup(Emit *e, const KAstNode *fn, size_t kw, const Defer *d) 
 /* Moves the text in e->buf into a scratch copy that the edit points to, and
  * empties the line builder. NULL when the scratch is full (e->ok is false). */
 static char *take_buf(Emit *e, size_t *len) {
-    char *s = k_em_scratch(e, e->n);
+    char *s = emit_shared_scratch(e, e->n);
     if (!s) { e->n = 0; return NULL; }
     memcpy(s, e->buf, e->n);
     *len = e->n;
@@ -447,7 +447,7 @@ static char *take_buf(Emit *e, size_t *len) {
 static void edit_registration(Emit *e, const KAstNode *fn, size_t kw, const Defer *d, bool temp,
                               size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
-    size_t at = k_em_tok_off(ast, kw), semi_end = k_em_tok_end(ast, d->semi);
+    size_t at = emit_shared_tok_off(ast, kw), semi_end = emit_shared_tok_end(ast, d->semi);
     /* the part of the statement on this line is [pa, pb): the whole statement, or
      * one line of it when it spans lines (each line of it is edited on its own) */
     bool here = at >= a && at < b;
@@ -455,44 +455,44 @@ static void edit_registration(Emit *e, const KAstNode *fn, size_t kw, const Defe
     if (!d->now && !temp) {
         /* the statement and its indentation leave the line: the line is empty */
         size_t pa = here ? at - indent_before(ast, kw) : a;
-        k_em_drop_edits(ed, cnt, pa, pb);
-        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = pa, .skip = pb - pa });
+        emit_shared_drop_edits(ed, cnt, pa, pb);
+        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = pa, .skip = pb - pa });
         return;
     }
     if (!here) {   /* a continuation line of the statement: it leaves the line */
-        k_em_drop_edits(ed, cnt, a, pb);
-        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = a, .skip = pb - a });
+        emit_shared_drop_edits(ed, cnt, a, pb);
+        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_DROP, .at = a, .skip = pb - a });
         return;
     }
     /* the statement becomes the registration text, and the indentation stays */
-    k_em_drop_edits(ed, cnt, at, pb);
+    emit_shared_drop_edits(ed, cnt, at, pb);
     e->n = 0;
     if (d->now) {
         /* struct { T1 a; T2 b; } keel__c<N> = { a, b }; */
-        k_em_put_bytes(e, "struct { ", 9);
+        emit_shared_put_bytes(e, "struct { ", 9);
         for (size_t c = 0; c < d->ncap; c++) {
             /* the entry as the capture list writes it: `FILE *fp`, `int h` */
-            k_em_put_range(e, d->cap[c].type_first, d->cap[c].name + 1);
-            k_em_put_bytes(e, "; ", 2);
+            emit_shared_put_range(e, d->cap[c].type_first, d->cap[c].name + 1);
+            emit_shared_put_bytes(e, "; ", 2);
         }
-        k_em_put_bytes(e, "} keel__c", 9);
+        emit_shared_put_bytes(e, "} keel__c", 9);
         put_uint(e, capture_ordinal(ast, fn, kw));
-        k_em_put_bytes(e, " = { ", 5);
+        emit_shared_put_bytes(e, " = { ", 5);
         for (size_t c = 0; c < d->ncap; c++) {
-            if (c) k_em_put_bytes(e, ", ", 2);
+            if (c) emit_shared_put_bytes(e, ", ", 2);
             put_name(e, d->cap[c].name);
         }
-        k_em_put_bytes(e, " };", 3);
-        if (temp) k_em_put_bytes(e, " ", 1);
+        emit_shared_put_bytes(e, " };", 3);
+        if (temp) emit_shared_put_bytes(e, " ", 1);
     }
     if (temp) {
         put_rettype(e, fn);
-        k_em_put_bytes(e, " keel__rv0;", 11);
+        emit_shared_put_bytes(e, " keel__rv0;", 11);
     }
     size_t len;
     char *text = take_buf(e, &len);
     if (!e->ok || !text) { e->ok = false; return; }
-    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = pb - at,
+    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = pb - at,
         .text = text, .text_len = len });
 }
 
@@ -505,33 +505,33 @@ static void ladder_return(Emit *e, const KAstNode *fn, size_t r, size_t k, size_
     size_t semi = stmt_semi(ast, fn, r);
     bool braces = word(ast, r - 1, ")") || word(ast, r - 1, "else");
     bool void_fn = semi == r + 1;       /* `return;` (plan_of: only in a void function) */
-    size_t at = k_em_tok_off(ast, r), end = k_em_tok_end(ast, semi);
+    size_t at = emit_shared_tok_off(ast, r), end = emit_shared_tok_end(ast, semi);
     if (braces)
-        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = "{ ", .text_len = 2 });
+        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = "{ ", .text_len = 2 });
     e->n = 0;
     if (void_fn) {
         /* `return;` -> `goto keel__e<k>;`: the keyword is replaced, the `;` stays */
-        k_em_put_bytes(e, "goto keel__e", 12);
+        emit_shared_put_bytes(e, "goto keel__e", 12);
         put_uint(e, k);
         size_t len;
         char *text = take_buf(e, &len);
         if (!e->ok || !text) { e->ok = false; return; }
-        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, r).len,
+        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit_shared_tok(ast, r).len,
             .text = text, .text_len = len });
         if (braces)
-            k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = " }", .text_len = 2 });
+            emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = " }", .text_len = 2 });
         return;
     }
-    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = k_em_tok(ast, r).len,
+    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit_shared_tok(ast, r).len,
         .text = "keel__rv0 =", .text_len = 11 });
-    k_em_put_bytes(e, " goto keel__e", 13);
+    emit_shared_put_bytes(e, " goto keel__e", 13);
     put_uint(e, k);
-    k_em_put_bytes(e, ";", 1);
-    if (braces) k_em_put_bytes(e, " }", 2);
+    emit_shared_put_bytes(e, ";", 1);
+    if (braces) emit_shared_put_bytes(e, " }", 2);
     size_t len;
     char *text = take_buf(e, &len);
     if (!e->ok || !text) { e->ok = false; return; }
-    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = text, .text_len = len });
+    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = text, .text_len = len });
 }
 
 /* The inline ordinal of a `return expr;` with pending defers: the number of such
@@ -550,12 +550,12 @@ static size_t inline_ordinal(const KAst *ast, const KAstNode *fn, size_t r) {
 static void put_span(Emit *e, size_t from, size_t to, size_t p, size_t q) {
     const KAst *ast = e->ast;
     size_t ta = from, tb = from;
-    while (ta < to && k_em_tok_off(ast, ta) < p) ta++;
-    while (tb < to && k_em_tok_off(ast, tb) < q) tb++;
-    if (tb == ta) { k_em_put_source(e, p, q); return; }
-    if (p < k_em_tok_off(ast, ta)) k_em_put_source(e, p, k_em_tok_off(ast, ta));
-    k_em_put_range(e, ta, tb);
-    if (q > k_em_tok_end(ast, tb - 1)) k_em_put_source(e, k_em_tok_end(ast, tb - 1), q);
+    while (ta < to && emit_shared_tok_off(ast, ta) < p) ta++;
+    while (tb < to && emit_shared_tok_off(ast, tb) < q) tb++;
+    if (tb == ta) { emit_shared_put_source(e, p, q); return; }
+    if (p < emit_shared_tok_off(ast, ta)) emit_shared_put_source(e, p, emit_shared_tok_off(ast, ta));
+    emit_shared_put_range(e, ta, tb);
+    if (q > emit_shared_tok_end(ast, tb - 1)) emit_shared_put_source(e, emit_shared_tok_end(ast, tb - 1), q);
 }
 
 /* The expression of an inline `return`, tokens [from, to), written into e->buf as the
@@ -567,13 +567,13 @@ static void put_expr(Emit *e, const KAstNode *fn, size_t from, size_t to) {
     const KAst *ast = e->ast;
     Edit ix[MAX_EDITS];
     size_t n = 0;
-    size_t a = k_em_tok_off(ast, from), b = k_em_tok_end(ast, to - 1), pos = a;
+    size_t a = emit_shared_tok_off(ast, from), b = emit_shared_tok_end(ast, to - 1), pos = a;
     k_em_edits_index(e, fn, a, b, ix, &n);
-    k_em_sort_edits(ix, 0, n);
+    emit_shared_sort_edits(ix, 0, n);
     for (size_t k = 0; k < n && e->ok; k++) {
         put_span(e, from, to, pos, ix[k].at);
-        if (ix[k].kind == EDIT_TEXT) k_em_put_bytes(e, ix[k].text, ix[k].text_len);
-        else if (ix[k].kind == EDIT_TOKS) k_em_put_range(e, ix[k].tok_a, ix[k].tok_b);
+        if (ix[k].kind == EDIT_TEXT) emit_shared_put_bytes(e, ix[k].text, ix[k].text_len);
+        else if (ix[k].kind == EDIT_TOKS) emit_shared_put_range(e, ix[k].tok_a, ix[k].tok_b);
         else { e->ok = false; return; }
         pos = ix[k].at + ix[k].skip;
     }
@@ -592,7 +592,7 @@ static void inline_exit(Emit *e, const KAstNode *fn, size_t r, size_t target, si
                         size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     size_t semi = stmt_semi(ast, fn, r);
-    size_t at = k_em_tok_off(ast, r), end = k_em_tok_end(ast, semi);
+    size_t at = emit_shared_tok_off(ast, r), end = emit_shared_tok_end(ast, semi);
     bool value = word(ast, r, "return") && semi != r + 1;   /* `return expr;` */
     bool to_ladder = ladder_k != NO_TOKEN;                  /* the tail is the jump to the ladder */
     size_t n = value && !to_ladder ? inline_ordinal(ast, fn, r) : 0;
@@ -600,21 +600,21 @@ static void inline_exit(Emit *e, const KAstNode *fn, size_t r, size_t target, si
     size_t blanks = line_blanks(ast, r, &lb);
     e->n = 0;
     if (value) {
-        k_em_put_bytes(e, "H|{ ", 4);
+        emit_shared_put_bytes(e, "H|{ ", 4);
         if (to_ladder) {
             /* the ladder's temporary is already declared, on the line of the
              * first defer of the function (backend §5.5, rule 5) */
-            k_em_put_bytes(e, "keel__rv0", 9);
+            emit_shared_put_bytes(e, "keel__rv0", 9);
         } else {
             put_rettype(e, fn);
-            k_em_put_bytes(e, " keel__rv", 9);
+            emit_shared_put_bytes(e, " keel__rv", 9);
             put_uint(e, n);
         }
-        k_em_put_bytes(e, " = ", 3);
+        emit_shared_put_bytes(e, " = ", 3);
         put_expr(e, fn, r + 1, semi);
-        k_em_put_bytes(e, ";\n", 2);
+        emit_shared_put_bytes(e, ";\n", 2);
     } else {
-        k_em_put_bytes(e, "H|{\n", 4);
+        emit_shared_put_bytes(e, "H|{\n", 4);
     }
     for (size_t j = r; j-- > fn->body_first; ) {       /* the pending defers, last first */
         if (!word(ast, j, "defer") || !pending_at(ast, fn, j, r, target)) continue;
@@ -623,27 +623,27 @@ static void inline_exit(Emit *e, const KAstNode *fn, size_t r, size_t target, si
         if (!analyze(e, ast, j, &d)) { e->ok = false; return; }
         put_cleanup(e, fn, j, &d);
     }
-    k_em_put_bytes(e, "T|", 2);
-    k_em_put_bytes(e, ast->source.ptr + lb, blanks);
+    emit_shared_put_bytes(e, "T|", 2);
+    emit_shared_put_bytes(e, ast->source.ptr + lb, blanks);
     if (to_ladder) {
-        k_em_put_bytes(e, "goto keel__e", 12);
+        emit_shared_put_bytes(e, "goto keel__e", 12);
         put_uint(e, ladder_k);
-        k_em_put_bytes(e, "; }", 3);
+        emit_shared_put_bytes(e, "; }", 3);
     } else if (value) {
-        k_em_put_bytes(e, "return keel__rv", 15);
+        emit_shared_put_bytes(e, "return keel__rv", 15);
         put_uint(e, n);
-        k_em_put_bytes(e, "; }", 3);
+        emit_shared_put_bytes(e, "; }", 3);
     }
     size_t len;
     char *text = take_buf(e, &len);
     if (!e->ok || !text) { e->ok = false; return; }
     if (!value && !to_ladder) {
         /* the statement stays in the second half; the brace closes after its `;` */
-        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = at, .skip = 0, .text = text, .text_len = len });
-        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = " }", .text_len = 2 });
+        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = at, .skip = 0, .text = text, .text_len = len });
+        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = end, .skip = 0, .text = " }", .text_len = 2 });
     } else {
-        k_em_drop_edits(ed, cnt, at, end);     /* the expression is copied again, with its renames */
-        k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = at, .skip = end - at,
+        emit_shared_drop_edits(ed, cnt, at, end);     /* the expression is copied again, with its renames */
+        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = at, .skip = end - at,
             .text = text, .text_len = len });
     }
 }
@@ -661,28 +661,28 @@ static void close_ladder(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t
         Defer d;
         if (!analyze(e, ast, j, &d)) { e->ok = false; return; }
         open_record(e, j);
-        k_em_put_bytes(e, "keel__e", 7);
+        emit_shared_put_bytes(e, "keel__e", 7);
         put_uint(e, defers_before(ast, fn, j));
-        k_em_put_bytes(e, ": ", 2);
+        emit_shared_put_bytes(e, ": ", 2);
         put_body(e, fn, &d, capture_ordinal(ast, fn, j), j);
         close_record(e);
         first = j;
     }
     if (first == NO_TOKEN) { e->ok = false; return; }
-    k_em_put_bytes(e, "T|", 2);
+    emit_shared_put_bytes(e, "T|", 2);
     if (is_void(ast, fn)) {                 /* no value to return: the `}` keeps its own indentation */
         size_t lb;
         size_t blanks = line_blanks(ast, c, &lb);
-        k_em_put_bytes(e, ast->source.ptr + lb, blanks);
+        emit_shared_put_bytes(e, ast->source.ptr + lb, blanks);
     } else {
         size_t ind = indent_before(ast, first);
-        k_em_put_bytes(e, ast->source.ptr + k_em_tok_off(ast, first) - ind, ind);
-        k_em_put_bytes(e, "return keel__rv0; ", 18);
+        emit_shared_put_bytes(e, ast->source.ptr + emit_shared_tok_off(ast, first) - ind, ind);
+        emit_shared_put_bytes(e, "return keel__rv0; ", 18);
     }
     size_t len;
     char *text = take_buf(e, &len);
     if (!e->ok || !text) { e->ok = false; return; }
-    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = k_em_tok_off(ast, c), .skip = 0,
+    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = emit_shared_tok_off(ast, c), .skip = 0,
         .text = text, .text_len = len });
 }
 
@@ -706,12 +706,12 @@ static void close_block(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t 
     if (!any) return;
     size_t lb;
     size_t blanks = line_blanks(ast, c, &lb);
-    k_em_put_bytes(e, "T|", 2);
-    k_em_put_bytes(e, ast->source.ptr + lb, blanks);
+    emit_shared_put_bytes(e, "T|", 2);
+    emit_shared_put_bytes(e, ast->source.ptr + lb, blanks);
     size_t len;
     char *text = take_buf(e, &len);
     if (!e->ok || !text) { e->ok = false; return; }
-    k_em_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = k_em_tok_off(ast, c), .skip = 0,
+    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_LINES, .at = emit_shared_tok_off(ast, c), .skip = 0,
         .text = text, .text_len = len });
 }
 
@@ -726,11 +726,11 @@ void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         size_t kw = is->anchor;
         if (is->kind != K_ISLAND_DEFER || kw < fn->body_first || kw >= fn->body_end) continue;
-        size_t at = k_em_tok_off(ast, kw);
+        size_t at = emit_shared_tok_off(ast, kw);
         if (at >= b) continue;
         Defer d;
         if (!analyze(e, ast, kw, &d)) { e->ok = false; return; }
-        if (k_em_tok_end(ast, d.semi) <= a) continue;   /* the statement ends before this line */
+        if (emit_shared_tok_end(ast, d.semi) <= a) continue;   /* the statement ends before this line */
         /* the first defer declares the ladder's temporary on its line (backend §5.5, rule 5) */
         bool temp = p.mode == RET_LADDER && !is_void(ast, fn) && defers_before(ast, fn, kw) == 0;
         edit_registration(e, fn, kw, &d, temp, a, b, ed, cnt);
@@ -742,7 +742,7 @@ void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
      * a `return` of a ladder function with an inner defer pending runs that one
      * inline and then jumps to the ladder. */
     for (size_t r = fn->body_first; p.any && r < fn->body_end && e->ok; r++) {
-        size_t at = k_em_tok_off(ast, r);
+        size_t at = emit_shared_tok_off(ast, r);
         if (at < a || at >= b) continue;
         KEmExit exit = k_em_lowered_exit(ast, fn, ed, *cnt, r);
         if (exit.kind == K_EM_EXIT_NONE) continue;
@@ -766,7 +766,7 @@ void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
     /* the closing braces: the ladder at the function's `}`, the natural end of a block at its `}` */
     for (size_t c = fn->body_first; c <= fn->body_end && c < ast->tokens.len && e->ok; c++) {
         if (!word(ast, c, "}") || in_body(ast, fn, c)) continue;   /* a `}` of a defer body is not a block's end */
-        size_t at = k_em_tok_off(ast, c);
+        size_t at = emit_shared_tok_off(ast, c);
         if (at < a || at >= b) continue;
         if (c == fn->body_end && p.mode == RET_INLINE && p.ends_ret) continue;   /* the exit is the return */
         if (c == fn->body_end && p.mode == RET_LADDER) close_ladder(e, fn, c, a, b, ed, cnt);

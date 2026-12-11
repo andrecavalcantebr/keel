@@ -43,7 +43,7 @@ typedef struct {
 
 /* A capacity of the emitter ran out (cgen-tool-spec §7.1): the call is refused, and the
  * code names the limit, so the message can give its name and its value. One code per
- * limit; each is a #define of emit_internal.h, whose text k_emit_limit_text gives. */
+ * limit; each is a #define of emit_types.h, whose text k_emit_limit_text gives. */
 #define K_EMIT_LIMIT_LINE     ((size_t)-2)   /* LINE_CAP: one generated line, or one prototype */
 #define K_EMIT_LIMIT_EDITS    ((size_t)-3)   /* MAX_EDITS: the edits of one source line */
 #define K_EMIT_LIMIT_SCRATCH  ((size_t)-4)   /* SCRATCH_CAP: the text the edits point to */
@@ -120,7 +120,7 @@ size_t k_emit_file(const KAst *ast, keel_slice_char module, keel_slice_char src_
 /* The .type.h (K_EMIT_TYPE_H) or the .h (K_EMIT_H) of an instance, from the
  * generic module's tree: the modifier, and every verb of the module (§7.2: the
  * instance comes out whole), with the binders replaced by the arguments and the
- * names by the instance's. The file's path is k_mangle_instance_path. The
+ * names by the instance's. The file's path is emit_mangle_instance_path. The
  * non-inline `pub` bodies belong to the module that places the instance. */
 size_t k_emit_instance(const KAst *generic, const KEmitInstance *inst, keel_slice_char src_path,
                        KEmitFile which, KEmitOptions opt, keel_slice_char out);

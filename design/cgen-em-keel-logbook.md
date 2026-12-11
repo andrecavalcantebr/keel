@@ -373,3 +373,31 @@ do `parser.h`). O Haiku levou 15 minutos e 82 chamadas; retrato de 228 fontes ig
   (b) Cada porte acha nomes reservados e sombreados no código antigo: o porte é também uma
   auditoria de nomes. (c) O trabalho que sobra para o orquestrador é de cabeçalho
   (quem inclui quem), e é onde o ciclo de `#include` aparece.
+
+## Fase 1 — o núcleo de texto do emissor (0.6.0, 2026-12-11)
+
+Quarto cartão (`L4-emissor-nucleo.md`): `writer`, `mangle`, `emit_core` (agora `emit.shared`), `lines`
+e `decls`, 1 270 linhas de C, 72 funções públicas renomeadas pela regra `k_em_<x>` →
+`emit_<módulo>_<x>`. O Haiku levou 23 minutos e 67 chamadas; retrato de 228 fontes igual.
+
+- **O que portou.** Cinco módulos `emit.*`; `emit_internal.h` virou fachada sobre `emit_types.h` (os
+  tipos `Emit`, `Edit` e as macros de capacidade) e os cinco cabeçalhos gerados. Pela primeira vez
+  uma regra de nome por **padrão** no cartão em vez de tabela escrita à mão: o Haiku gerou a tabela
+  com `grep` e a pôs no relatório antes de editar, como o cartão mandava.
+- **Dificuldades.**
+  1. **Ciclo de importação.** O cartão (meu) pôs `aggregate_declarators` e `put_aggregate_ref` em
+     `emit.decls`, mas `lines` as chama e `decls` chama `lines`: o `cgen` recusa com
+     `circular-import`. O Haiku as moveu para `emit.shared`. Em C o ciclo era invisível (dois `.c`
+     que se chamam por um cabeçalho comum); em keel é erro, e obriga a pensar na direção das
+     dependências. **É o primeiro ganho de projeto do porte**, e vai se repetir: o `foreach` e o
+     `defer` do emissor vão pedir o mesmo.
+  2. Uma função pública de `emit.shared` chama `k_em_traversal`, que mora em `foreach.c` (ainda C):
+     a sonda de `loader_regressions.py`, que liga só um subconjunto do motor, precisou de
+     `engine/emit/*.c`. Dependência de baixo para cima, que o porte do `foreach` vai resolver.
+  3. Parâmetro com o nome de uma função `pub` do mesmo módulo: `cgen` não diagnostica e a chamada sai
+     crua; o C recusa. Não é achado (em C seria o mesmo erro), mas é o mesmo tipo de colisão que as
+     três portagens anteriores acharam à mão. Um diagnóstico `keel-name-shadowed` para função do
+     próprio módulo ajudaria o porte; fica anotado, não pedido.
+- **Lições.** (a) Regra de nome por padrão + tabela gerada pelo agente antes de editar é mais
+  barata e menos sujeita a erro do que tabela minha. (b) Dependência cíclica de módulos é achado
+  de projeto; vale tratar os `import` como um grafo desenhado antes de portar um grupo inteiro.

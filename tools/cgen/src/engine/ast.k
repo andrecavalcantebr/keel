@@ -491,7 +491,7 @@ pub bool parse(KAst *a) {
     return scan_file(a, NULL, false);
 }
 
-/* ---- the index of declared names (emit_core.c k_em_declared_at) ---- */
+/* ---- the index of declared names (emit.shared.declared_at) ---- */
 
 priv bool is_decl_node(const KAstNode *d) {
     return (d->kind == K_AST_TYPE || d->kind == K_AST_TAGS || d->kind == K_AST_FUNCTION ||
@@ -514,7 +514,7 @@ pub size_t decl_slots(const KAst *a) {
 /* Open addressing, entries are node index + 1 (0 is empty). Nodes are inserted in order, and equal
  * names follow one probe sequence, so a lookup meets the lowest node first. */
 /* Indexes the declared names (types, tags, values) of the nodes in `slots`, ast.decl_slots(a)
- * zeroed entries: k_em_declared_at then finds a name without scanning every node. */
+ * zeroed entries: emit.shared.declared_at then finds a name without scanning every node. */
 pub void index_decls(KAst *a, size_t *slots, size_t n) {
     for (size_t k = 0; k < a->nodes.len; k++) {
         const KAstNode *d = keel_buffer_KAstNode_ptr(&a->nodes, k);

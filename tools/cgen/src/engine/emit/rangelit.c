@@ -13,7 +13,7 @@
 #define NO_TOKEN ((size_t)-1)
 
 static bool word(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && k_em_text_is(k_em_tok(ast, i), s);
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 static bool opens(const KAst *ast, size_t i) {
@@ -72,13 +72,13 @@ static bool read_literal(const KAst *ast, const KAstNode *fn, size_t dots, size_
     *l = left_start(ast, dots, fn->body_first);
     *r = right_end(ast, dots, fn->body_end);
     if (*l == NO_TOKEN || *r == NO_TOKEN) return false;
-    return one_line(ast, k_em_tok_off(ast, *l), k_em_tok_end(ast, *r));
+    return one_line(ast, emit_shared_tok_off(ast, *l), emit_shared_tok_end(ast, *r));
 }
 
 static void put_text(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, size_t at, size_t skip,
                      const char *text, size_t len) {
     if (at >= a && at < b)
-        k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = skip, .text = text, .text_len = len });
+        emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = skip, .text = text, .text_len = len });
 }
 
 void k_em_edits_rangelit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
@@ -86,10 +86,10 @@ void k_em_edits_rangelit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
     for (size_t i = fn->body_first; i < fn->body_end; i++) {
         size_t l, r;
         if (!read_literal(ast, fn, i, &l, &r)) continue;
-        put_text(e, ed, cnt, a, b, k_em_tok_off(ast, l), 0, "keel_range_of(", 14);
+        put_text(e, ed, cnt, a, b, emit_shared_tok_off(ast, l), 0, "keel_range_of(", 14);
         /* the dots are one token with the marker of the bound: `a..=b` is `range.of(a, keel_inclusive(b))` */
-        bool inclusive = token_is_inclusive_dots(k_em_tok(ast, i));
-        put_text(e, ed, cnt, a, b, k_em_tok_off(ast, i), k_em_tok(ast, i).len, inclusive ? ", keel_inclusive(" : ", ", inclusive ? 17 : 2);
-        put_text(e, ed, cnt, a, b, k_em_tok_end(ast, r), 0, inclusive ? "))" : ")", inclusive ? 2 : 1);
+        bool inclusive = token_is_inclusive_dots(emit_shared_tok(ast, i));
+        put_text(e, ed, cnt, a, b, emit_shared_tok_off(ast, i), emit_shared_tok(ast, i).len, inclusive ? ", keel_inclusive(" : ", ", inclusive ? 17 : 2);
+        put_text(e, ed, cnt, a, b, emit_shared_tok_end(ast, r), 0, inclusive ? "))" : ")", inclusive ? 2 : 1);
     }
 }

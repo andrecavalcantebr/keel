@@ -19,9 +19,9 @@ static bool prefix_of(const char *sym, size_t len, const char *p, size_t plen) {
  * module and a transitive import. The longest matching mangled prefix wins. */
 static void consider_module(keel_slice_char module, const char *sym, size_t len,
                             size_t *best, char *best_name, size_t *best_len) {
-    if (!module.len || module.len > NAME_CAP || k_em_is_keel(module)) return;
+    if (!module.len || module.len > NAME_CAP || emit_shared_is_keel(module)) return;
     char mangled[NAME_CAP];
-    size_t ml = k_mangle_module(module, (keel_slice_char){ sizeof mangled, mangled });
+    size_t ml = emit_mangle_module_name(module, (keel_slice_char){ sizeof mangled, mangled });
     if (ml > sizeof mangled || ml <= *best || !prefix_of(sym, len, mangled, ml)) return;
     *best = ml;
     *best_len = module.len;
@@ -49,7 +49,7 @@ static int instance_of(const KAst *ast, const char *sym, size_t len) {
 static keel_slice_char import_name(const KAst *ast, const KAstNode *n, char *buf, size_t cap) {
     size_t len = 0;
     for (size_t j = n->name_first; j < n->name_end; j++) {
-        KToken t = k_em_tok(ast, j);
+        KToken t = emit_shared_tok(ast, j);
         if (len + t.len > cap) return (keel_slice_char){ 0 };
         memcpy(buf + len, t.ptr, t.len);
         len += t.len;
@@ -89,7 +89,7 @@ size_t k_em_header_of_instance(const KAst *ast, const char *sym, size_t len, con
     if (!k->module) return 0;
     char unit[NAME_CAP];
     keel_slice_char file_symbol = k_em_closure_file_symbol(ast, k, unit, sizeof unit);
-    size_t pl = k_mangle_instance_path(k->module->name, file_symbol, ext,
+    size_t pl = emit_mangle_instance_path(k->module->name, file_symbol, ext,
                                        (keel_slice_char){ cap, path });
     return pl <= cap ? pl : 0;
 }
@@ -105,7 +105,7 @@ size_t k_em_header_of_module(const KAst *ast, const KModule *owner, const char *
         if (!k->module) return 0;
         char unit[NAME_CAP];
         keel_slice_char file_symbol = k_em_closure_file_symbol(ast, k, unit, sizeof unit);
-        size_t pl = k_mangle_instance_path(k->module->name, file_symbol, ext,
+        size_t pl = emit_mangle_instance_path(k->module->name, file_symbol, ext,
                                            (keel_slice_char){ cap, path });
         return pl <= cap ? pl : 0;
     }
@@ -180,20 +180,20 @@ size_t k_em_header_of_module(const KAst *ast, const KModule *owner, const char *
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
             if (n->name_first >= n->name_end || k_em_generic_out(ast, n)) continue;
             char ms[NAME_CAP];
-            KToken t = k_em_tok(ast, n->name_first);
-            size_t ml = k_mangle_decl(own, (keel_slice_char){ t.len, (char *)t.ptr }, n->kind == K_AST_TYPE || n->kind == K_AST_TAGS,
+            KToken t = emit_shared_tok(ast, n->name_first);
+            size_t ml = emit_mangle_decl(own, (keel_slice_char){ t.len, (char *)t.ptr }, n->kind == K_AST_TYPE || n->kind == K_AST_TAGS,
                                       (keel_slice_char){ sizeof ms, ms });
             share = ml == len && memcmp(ms, sym, len) == 0;
         }
         if (!share) {
             size_t fl;
             const char *fam = proto_family(ast, sym, len, &fl);
-            size_t pl = k_mangle_instance_path((keel_slice_char){ best_len, best_name }, (keel_slice_char){ fl, (char *)fam }, ext,
+            size_t pl = emit_mangle_instance_path((keel_slice_char){ best_len, best_name }, (keel_slice_char){ fl, (char *)fam }, ext,
                                                (keel_slice_char){ cap, path });
             return pl <= cap ? pl : 0;
         }
     }
-    size_t pl = k_mangle_path((keel_slice_char){ best_len, best_name }, ext, (keel_slice_char){ cap, path });
+    size_t pl = emit_mangle_path((keel_slice_char){ best_len, best_name }, ext, (keel_slice_char){ cap, path });
     return pl <= cap ? pl : 0;
 }
 
@@ -202,9 +202,9 @@ size_t k_em_header_of(const KAst *ast, const char *sym, size_t len, const char *
 }
 
 void k_em_raw_include(Emit *e, const char *path, size_t len) {
-    k_emit_raw(&e->w, (keel_slice_char){ 10, (char *)"#include \"" });
-    k_emit_raw(&e->w, (keel_slice_char){ len, (char *)path });
-    k_emit_raw(&e->w, (keel_slice_char){ 2, (char *)"\"\n" });
+    emit_writer_raw(&e->w, (keel_slice_char){ 10, (char *)"#include \"" });
+    emit_writer_raw(&e->w, (keel_slice_char){ len, (char *)path });
+    emit_writer_raw(&e->w, (keel_slice_char){ 2, (char *)"\"\n" });
 }
 
 bool k_em_add_include(Includes *s, const char *path, size_t len) {
@@ -221,7 +221,7 @@ bool k_em_add_include(Includes *s, const char *path, size_t len) {
 /* the generic's own .type.h, which an instance's .h includes ahead (emit.c) */
 size_t k_em_own_type_path(const Emit *e, char *path, size_t cap) {
     if (!e->inst) return 0;
-    size_t pl = k_mangle_path(e->module, ".type.h", (keel_slice_char){ cap, path });
+    size_t pl = emit_mangle_path(e->module, ".type.h", (keel_slice_char){ cap, path });
     return pl <= cap ? pl : 0;
 }
 
@@ -235,7 +235,7 @@ size_t k_em_import_rank(const KAst *ast, const char *sym, size_t len) {
     keel_slice_char own = import_name(ast, mn, name_buf, sizeof name_buf);
     if (own.len) {
         char ms[NAME_CAP];
-        size_t ml = k_mangle_module(own, (keel_slice_char){ sizeof ms, ms });
+        size_t ml = emit_mangle_module_name(own, (keel_slice_char){ sizeof ms, ms });
         if (ml <= sizeof ms && prefix_of(sym, len, ms, ml)) { best = 0; best_len = ml; }
     }
     for (size_t k = 0; k < ast->nodes.len; k++) {
@@ -243,7 +243,7 @@ size_t k_em_import_rank(const KAst *ast, const char *sym, size_t len) {
         if (n->kind != K_AST_IMPORT) continue;
         keel_slice_char name = import_name(ast, n, name_buf, sizeof name_buf);
         char ms[NAME_CAP];
-        size_t ml = name.len ? k_mangle_module(name, (keel_slice_char){ sizeof ms, ms }) : 0;
+        size_t ml = name.len ? emit_mangle_module_name(name, (keel_slice_char){ sizeof ms, ms }) : 0;
         if (ml && ml <= sizeof ms && prefix_of(sym, len, ms, ml) && ml > best_len) { best = rank; best_len = ml; }
         rank++;
     }
@@ -263,7 +263,7 @@ size_t k_em_arg_header(const Emit *e, const char *sym, size_t len, const char *e
     for (size_t k = 0; e->inst && k < e->inst->argc; k++) {
         keel_slice_char a = e->inst->arg[k];
         if (!e->inst->arg_module[k].len || a.len != len || memcmp(a.ptr, sym, len) != 0) continue;
-        size_t pl = k_mangle_instance_path(e->inst->arg_module[k], k_emit_arg_file(e->inst, k), ext, (keel_slice_char){ cap, path });
+        size_t pl = emit_mangle_instance_path(e->inst->arg_module[k], k_emit_arg_file(e->inst, k), ext, (keel_slice_char){ cap, path });
         if (k_em_binder_use(e, k) == 2) return SIZE_MAX;   /* the instance's own .type.h includes it */
         return pl <= cap ? pl : 0;
     }

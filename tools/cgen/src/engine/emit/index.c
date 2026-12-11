@@ -42,13 +42,13 @@ typedef struct {
 } Decl;
 
 static bool word(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && k_em_text_is(k_em_tok(ast, i), s);
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 /* an identifier or a keyword-like word (not a number, not punctuation) */
 static bool is_word(const KAst *ast, size_t i) {
     if (i >= ast->tokens.len) return false;
-    KToken t = k_em_tok(ast, i);
+    KToken t = emit_shared_tok(ast, i);
     char c = t.len ? t.ptr[0] : 0;
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
 }
@@ -86,16 +86,16 @@ static const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
 
 /* the number of blanks (spaces and tabs) that follow token i, up to the next token */
 static size_t blanks_after(const KAst *ast, size_t i) {
-    size_t p = k_em_tok_end(ast, i), lim = k_em_tok_off(ast, i + 1);
+    size_t p = emit_shared_tok_end(ast, i), lim = emit_shared_tok_off(ast, i + 1);
     const char *s = ast->source.ptr;
     while (p < lim && (s[p] == ' ' || s[p] == '\t')) p++;
-    return p - k_em_tok_end(ast, i);
+    return p - emit_shared_tok_end(ast, i);
 }
 
 /* the value of token i when it is a decimal literal (digits only) */
 static bool decimal_token(const KAst *ast, size_t i, long *v) {
     if (i >= ast->tokens.len) return false;
-    KToken t = k_em_tok(ast, i);
+    KToken t = emit_shared_tok(ast, i);
     if (t.len == 0 || t.len > DIGITS_MAX) return false;
     long n = 0;
     for (size_t k = 0; k < t.len; k++) {
@@ -200,7 +200,7 @@ static bool declarator_named(const KAst *ast, const KAstNode *fn, size_t arr, si
     Decl c;
     if (!read_decl(ast, fn, arr, &c)) return false;
     for (;;) {
-        if (same_text(k_em_tok(ast, c.lbr - 1), k_em_tok(ast, name))) {
+        if (same_text(emit_shared_tok(ast, c.lbr - 1), emit_shared_tok(ast, name))) {
             *out = c;
             return true;
         }
@@ -232,7 +232,7 @@ static size_t use_name(const KAst *ast, size_t anchor) {
 static const KAstNode *module_type(const KAst *ast, size_t t) {
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (n->kind == K_AST_TYPE && n->name_first < n->name_end && same_text(k_em_tok(ast, n->name_first), k_em_tok(ast, t)))
+        if (n->kind == K_AST_TYPE && n->name_first < n->name_end && same_text(emit_shared_tok(ast, n->name_first), emit_shared_tok(ast, t)))
             return n;
     }
     return NULL;
@@ -244,7 +244,7 @@ static const KAstNode *module_type(const KAst *ast, size_t t) {
 static bool container_type(const KAst *ast, const KAstNode *fn, size_t c, size_t *tt) {
     for (size_t j = c; j > fn->first; ) {
         j--;
-        if (j == c || !is_word(ast, j) || !same_text(k_em_tok(ast, j), k_em_tok(ast, c))) continue;
+        if (j == c || !is_word(ast, j) || !same_text(emit_shared_tok(ast, j), emit_shared_tok(ast, c))) continue;
         size_t t = j;
         if (t > fn->first && word(ast, t - 1, "*")) t--;
         if (t == fn->first || !is_word(ast, t - 1)) continue;
@@ -327,7 +327,7 @@ static int constexpr_at(const KAst *ast, size_t j, size_t lim, size_t t, long *v
     size_t eq = j + 1;
     while (eq < lim && !word(ast, eq, "=") && !word(ast, eq, ";")) eq++;
     if (eq >= lim || eq < j + 3 || !word(ast, eq, "=")) return 0;
-    if (!is_word(ast, eq - 1) || !same_text(k_em_tok(ast, eq - 1), k_em_tok(ast, t))) return 0;
+    if (!is_word(ast, eq - 1) || !same_text(emit_shared_tok(ast, eq - 1), emit_shared_tok(ast, t))) return 0;
     if (decimal_token(ast, eq + 1, v) && word(ast, eq + 2, ";")) return 1;
     return -1;
 }
@@ -352,7 +352,7 @@ static bool constexpr_value(const KAst *ast, const KAstNode *fn, size_t at, size
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (n->kind != K_AST_CONSTEXPR || n->name_first >= n->name_end) continue;
-        if (!same_text(k_em_tok(ast, n->name_first), k_em_tok(ast, t))) continue;
+        if (!same_text(emit_shared_tok(ast, n->name_first), emit_shared_tok(ast, t))) continue;
         size_t eq = n->name_first + 1;
         return word(ast, eq, "=") && eq + 1 < n->end && decimal_token(ast, eq + 1, v) &&
                (word(ast, eq + 2, ";") || eq + 2 == n->end);
@@ -390,7 +390,7 @@ static bool read_use(const KAst *ast, size_t u, size_t lim, Use *x) {
 
 /* appends x when its position is in the line [a, b) */
 static void push_in(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, Edit x) {
-    if (x.at >= a && x.at < b) k_em_push_edit(e, ed, cnt, x);
+    if (x.at >= a && x.at < b) emit_shared_push_edit(e, ed, cnt, x);
 }
 
 void k_em_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
@@ -410,8 +410,8 @@ void k_em_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
             if (single_decimal(ast, x.idx[j], &iv) && dim_value(ast, fn, &d, d.dim[j], &dv) && iv < dv)
                 continue;
             Span ix = x.idx[j];
-            size_t open_at = k_em_tok_off(ast, ix.first);
-            size_t close_at = k_em_tok_end(ast, ix.end - 1);
+            size_t open_at = emit_shared_tok_off(ast, ix.first);
+            size_t close_at = emit_shared_tok_end(ast, ix.end - 1);
             push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = open_at, .skip = 0,
                 .text = "keel_index(", .text_len = 11 });
             push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = close_at, .skip = 0,
@@ -431,7 +431,7 @@ void k_em_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
         /* the commas between indices of one bracket become `][` (`m[i,j]` is
          * `m[i][j]`), whatever the indices are */
         for (size_t c = 0; c < x.ncomma; c++)
-            push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = k_em_tok_off(ast, x.comma[c]),
+            push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, x.comma[c]),
                 .skip = 1 + blanks_after(ast, x.comma[c]), .text = "][", .text_len = 2 });
     }
 }

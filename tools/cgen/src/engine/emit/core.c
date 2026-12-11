@@ -54,11 +54,11 @@
 #define TEXT_CAP 128            /* the whole text a verb is written as: the binder's product */
 
 static bool tok_is(const KAst *ast, size_t i, const char *s) {
-    return i < ast->tokens.len && k_em_text_is(k_em_tok(ast, i), s);
+    return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && token_is_ident(k_em_tok(ast, i));
+    return i < ast->tokens.len && token_is_ident(emit_shared_tok(ast, i));
 }
 
 /* whether the island's detail is `<verb> → core …` */
@@ -79,7 +79,7 @@ static bool is_core_verb(const KAst *ast, const KIsland *is, const char *verb) {
 /* the decimal literal at token i, its value in *v */
 static bool decimal_at(const KAst *ast, size_t i, long *v) {
     if (i >= ast->tokens.len) return false;
-    KToken t = k_em_tok(ast, i);
+    KToken t = emit_shared_tok(ast, i);
     if (t.len == 0 || t.len > 9) return false;
     long n = 0;
     for (size_t k = 0; k < t.len; k++) {
@@ -199,7 +199,7 @@ static bool plan(const KAst *ast, const KAstNode *fn, const Call *c, Plan *p) {
             long k;
             if (!decimal_at(ast, c->index, &k) || k >= (long)r.ndims) return false;
             if (k == 0) {
-                if (!put(p, "keel__", 6) || !put(p, k_em_tok(ast, nm).ptr, k_em_tok(ast, nm).len)) return false;
+                if (!put(p, "keel__", 6) || !put(p, emit_shared_tok(ast, nm).ptr, emit_shared_tok(ast, nm).len)) return false;
                 return true;
             }
             long v;
@@ -207,7 +207,7 @@ static bool plan(const KAst *ast, const KAstNode *fn, const Call *c, Plan *p) {
         }
         /* length: keel__n, times the other dimensions (each a decimal) */
         if (r.ndims > 1 && !put(p, "(", 1)) return false;
-        if (!put(p, "keel__", 6) || !put(p, k_em_tok(ast, nm).ptr, k_em_tok(ast, nm).len)) return false;
+        if (!put(p, "keel__", 6) || !put(p, emit_shared_tok(ast, nm).ptr, emit_shared_tok(ast, nm).len)) return false;
         for (size_t k = 1; k < r.ndims; k++) {
             long v;
             if (!k_em_array_dim(ast, fn, &r, k, &v) || !put(p, " * ", 3) || !put_number(p, v)) return false;
@@ -249,29 +249,29 @@ void k_em_edits_core(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
         Call c;
         Plan p;
         if (!read_call(ast, is, &c) || !plan(ast, n, &c, &p)) continue;
-        size_t at = k_em_tok_off(ast, is->anchor);
+        size_t at = emit_shared_tok_off(ast, is->anchor);
         if (p.whole) {
             /* the whole call, `keel` to `)`, becomes its text */
             if (at < a || at >= b) continue;
-            char *w = k_em_scratch(e, p.len);
+            char *w = emit_shared_scratch(e, p.len);
             if (!w) return;
             memcpy(w, p.text, p.len);
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
-                .skip = k_em_tok_end(ast, c.close) - at, .text = w, .text_len = p.len });
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
+                .skip = emit_shared_tok_end(ast, c.close) - at, .text = w, .text_len = p.len });
             continue;
         }
         /* `keel.length(` -> `sizeof(` */
         if (at >= a && at < b)
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
-                .skip = k_em_tok_end(ast, c.open) - at, .text = "sizeof(", .text_len = 7 });
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
+                .skip = emit_shared_tok_end(ast, c.open) - at, .text = "sizeof(", .text_len = 7 });
         /* `)` -> `)/sizeof(<element type>)`: the type's tokens after the `)` (an insertion,
          * so the replacement of the `)` comes first), renamed as in the C text */
-        at = k_em_tok_off(ast, c.close);
+        at = emit_shared_tok_off(ast, c.close);
         if (at >= a && at < b) {
-            size_t after = k_em_tok_end(ast, c.close);
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 1, .text = ")/sizeof(", .text_len = 9 });
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = after, .skip = 0, .tok_a = p.type_a, .tok_b = p.type_b });
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = after, .skip = 0, .text = ")", .text_len = 1 });
+            size_t after = emit_shared_tok_end(ast, c.close);
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 1, .text = ")/sizeof(", .text_len = 9 });
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TOKS, .at = after, .skip = 0, .tok_a = p.type_a, .tok_b = p.type_b });
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = after, .skip = 0, .text = ")", .text_len = 1 });
         }
     }
 }

@@ -1,26 +1,27 @@
-/* engine/emit/writer.c — KWriter (writer.h; backend §6, codegen-design §8 E4).
+/* engine/emit/writer.k — KWriter (writer.h; backend §6, codegen-design §8 E4).
  * The only code that writes `#line`. No I/O: the output goes to the slice
  * the caller hands in, and what does not fit is counted and dropped. */
-#include <string.h>
-#include "engine/emit/writer.h"
+module emit.writer;
+import_c <string.h>;
+import_c "engine/emit/writer.h";
 
 typedef struct { keel_slice_char out; size_t n; } KOut;
-static void put_c(KOut *o, char c) {
+priv void put_c(KOut *o, char c) {
     if (o->n < o->out.len) o->out.ptr[o->n] = c;
     o->n++;
 }
-static void put_s(KOut *o, const char *s) { while (*s) put_c(o, *s++); }
+priv void put_s(KOut *o, const char *s) { while (*s) put_c(o, *s++); }
 /* the decimal of n, by hand: no snprintf in engine/ (parser_dump.c put_uint) */
-static void put_uint(KOut *o, size_t n) {
-    char digits[24]; size_t len = 0;
-    do { digits[len++] = (char)('0' + n % 10); n /= 10; } while (n);
-    while (len) put_c(o, digits[--len]);
+priv void put_uint(KOut *o, size_t n) {
+    char digits[24]; size_t dn = 0;
+    do { digits[dn++] = (char)('0' + n % 10); n /= 10; } while (n);
+    while (dn) put_c(o, digits[--dn]);
 }
 
 /* Copies `text` into w and updates at_bol. When `count` is set, each '\n'
  * advances mapped (only if mapped is not 0: raw text before any #line does
  * not move the counter, which is still "unknown"). */
-static void put_text(KWriter *w, keel_slice_char text, bool count) {
+priv void put_text(KWriter *w, keel_slice_char text, bool count) {
     KOut o = { w->out, w->n };
     for (size_t i = 0; i < text.len; i++) {
         put_c(&o, text.ptr[i]);
@@ -30,7 +31,8 @@ static void put_text(KWriter *w, keel_slice_char text, bool count) {
     if (text.len != 0) w->at_bol = text.ptr[text.len - 1] == '\n';
 }
 
-void k_writer_init(KWriter *w, keel_slice_char out, keel_slice_char src_path, bool line_on) {
+/* Starts an empty file: n = 0, mapped = 0, at_bol = true. */
+pub void init(KWriter *w, keel_slice_char out, keel_slice_char src_path, bool line_on) {
     w->out = out;
     w->n = 0;
     w->mapped = 0;
@@ -39,11 +41,24 @@ void k_writer_init(KWriter *w, keel_slice_char out, keel_slice_char src_path, bo
     w->at_bol = true;
 }
 
-void k_emit_raw(KWriter *w, keel_slice_char text) {
+/* Writes `text` that has no .k line of its own: synthetic includes, guards,
+ * the header comment, injected code (backend §6, "sintético" and "código
+ * injetado"). It never writes #line. Each '\n' in it still advances `mapped`
+ * when `mapped` is not 0, because the compiler counts those lines too. */
+pub void raw(KWriter *w, keel_slice_char text) {
     put_text(w, text, true);
 }
 
-bool k_emit_at(KWriter *w, size_t src_line, keel_slice_char text) {
+/* Writes `text`, whose first line is line `src_line` of the .k, and whose
+ * lines are consecutive in the .k (one source line may become several output
+ * lines: then the counter runs ahead, and the next emit_writer_at resyncs).
+ * Precondition: at_bol, and `text` ends in '\n'; otherwise nothing is written
+ * and the function returns false.
+ * When line_on and `mapped != src_line`, it first writes
+ *     #line <src_line> "<src_path>"\n
+ * Then it writes `text`, and `mapped` becomes src_line + (number of '\n' in
+ * text). Returns true. */
+pub bool at(KWriter *w, size_t src_line, keel_slice_char text) {
     /* refused before anything is written (writer.h: precondition) */
     if (!w->at_bol || text.len == 0 || text.ptr[text.len - 1] != '\n') return false;
 
@@ -71,6 +86,7 @@ bool k_emit_at(KWriter *w, size_t src_line, keel_slice_char text) {
     return true;
 }
 
-size_t k_writer_len(const KWriter *w) {
+/* Bytes produced: the size the file needs. */
+pub size_t len(const KWriter *w) {
     return w->n;
 }

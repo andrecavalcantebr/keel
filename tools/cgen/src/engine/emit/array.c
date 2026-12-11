@@ -30,12 +30,12 @@ typedef struct {
 } ArrayDecl;
 
 static bool tok_is(const KAst *ast, size_t i, const char *s) {
-    return k_em_text_is(k_em_tok(ast, i), s);
+    return emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
 
 /* a word of the keel text: an identifier or a keyword (not a number) */
 static bool tok_is_word(const KAst *ast, size_t i) {
-    KToken t = k_em_tok(ast, i);
+    KToken t = emit_shared_tok(ast, i);
     if (t.len == 0) return false;
     char c = t.ptr[0];
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
@@ -62,10 +62,10 @@ static const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
 /* The number of blanks (spaces and tabs) between token i and token i + 1, the
  * ones that leave with the token; a newline or a comment ends the count. */
 static size_t blanks_after(const KAst *ast, size_t i) {
-    size_t p = k_em_tok_end(ast, i), lim = k_em_tok_off(ast, i + 1);
+    size_t p = emit_shared_tok_end(ast, i), lim = emit_shared_tok_off(ast, i + 1);
     const char *s = ast->source.ptr;
     while (p < lim && (s[p] == ' ' || s[p] == '\t')) p++;
-    return p - k_em_tok_end(ast, i);
+    return p - emit_shared_tok_end(ast, i);
 }
 
 /* The token after the declarator that ends at token rbr: its initializer (`= INIT`)
@@ -160,24 +160,24 @@ static void declarator_edits(Emit *e, const ArrayDecl *d, size_t a, size_t b, Ed
     size_t at;
 
     /* 1: the word `array` and the blanks after it leave */
-    at = k_em_tok_off(ast, d->arr);
+    at = emit_shared_tok_off(ast, d->arr);
     if (at >= a && at < b)
-        k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at,
-            .skip = k_em_tok(ast, d->arr).len + blanks_after(ast, d->arr) });
+        emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at,
+            .skip = emit_shared_tok(ast, d->arr).len + blanks_after(ast, d->arr) });
 
     if (d->binder) {
         /* backend §5.18: `v[T n, ...]` -> `v[][...]`, the binder after the parameter */
-        size_t from = k_em_tok_end(ast, d->lbr), to = k_em_tok_off(ast, d->bend);
+        size_t from = emit_shared_tok_end(ast, d->lbr), to = emit_shared_tok_off(ast, d->bend);
         bool more = d->bend != d->rbr;
-        if (more) to = k_em_tok_off(ast, d->bend + 1);
+        if (more) to = emit_shared_tok_off(ast, d->bend + 1);
         if (from >= a && from < b) {
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from,
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = from, .skip = to - from,
                 .text = more ? "][" : "", .text_len = more ? 2 : 0 });
         }
-        KToken nm = k_em_tok(ast, d->bend - 1);
-        size_t ty0 = k_em_tok_off(ast, d->lbr + 1), ty1 = k_em_tok_end(ast, d->bend - 2);
+        KToken nm = emit_shared_tok(ast, d->bend - 1);
+        size_t ty0 = emit_shared_tok_off(ast, d->lbr + 1), ty1 = emit_shared_tok_end(ast, d->bend - 2);
         size_t n = 2 + (ty1 - ty0) + 1 + 6 + nm.len;
-        char *txt = k_em_scratch(e, n);
+        char *txt = emit_shared_scratch(e, n);
         if (!txt) return;
         size_t w = 0;
         txt[w++] = ','; txt[w++] = ' ';
@@ -191,20 +191,20 @@ static void declarator_edits(Emit *e, const ArrayDecl *d, size_t a, size_t b, Ed
             if (!close) break;
             last = close;
         }
-        at = k_em_tok_end(ast, last);
+        at = emit_shared_tok_end(ast, last);
         if (at >= a && at < b)
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = txt, .text_len = w });
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0, .text = txt, .text_len = w });
         /* each `n` of the function after the parameter list is `keel__n` */
         for (size_t i = last + 1; i < d->fn_end; i++) {
-            KToken t = k_em_tok(ast, i);
+            KToken t = emit_shared_tok(ast, i);
             if (t.len != nm.len || memcmp(t.ptr, nm.ptr, nm.len) != 0) continue;
             if (tok_is(ast, i - 1, ".") || tok_is(ast, i - 1, "->")) continue;
-            size_t p = k_em_tok_off(ast, i);
+            size_t p = emit_shared_tok_off(ast, i);
             if (p < a || p >= b) continue;
-            char *r = k_em_scratch(e, 6 + nm.len);
+            char *r = emit_shared_scratch(e, 6 + nm.len);
             if (!r) return;
             memcpy(r, "keel__", 6); memcpy(r + 6, nm.ptr, nm.len);
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = t.len, .text = r, .text_len = 6 + nm.len });
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = p, .skip = t.len, .text = r, .text_len = 6 + nm.len });
         }
         return;
     }
@@ -217,9 +217,9 @@ static void declarator_edits(Emit *e, const ArrayDecl *d, size_t a, size_t b, Ed
             if (tok_opens(ast, i)) { depth++; continue; }
             if (tok_closes(ast, i)) { depth--; continue; }
             if (depth != 0 || !tok_is(ast, i, ",")) continue;
-            at = k_em_tok_off(ast, i);
+            at = emit_shared_tok_off(ast, i);
             if (at < a || at >= b) continue;
-            k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
                 .skip = 1 + blanks_after(ast, i), .text = "][", .text_len = 2 });
         }
         /* the next declarator of a local: `, name[` */
@@ -232,9 +232,9 @@ static void declarator_edits(Emit *e, const ArrayDecl *d, size_t a, size_t b, Ed
     }
 
     /* 3: a parameter's first dimension is `static` (backend §5.1, rule 3) */
-    at = k_em_tok_end(ast, d->lbr);
+    at = emit_shared_tok_end(ast, d->lbr);
     if (d->param && at >= a && at < b)
-        k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0,
+        emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = 0,
             .text = "static ", .text_len = 7 });
 }
 

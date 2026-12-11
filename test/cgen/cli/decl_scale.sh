@@ -1,5 +1,5 @@
 #!/bin/sh
-# Many declarations in one module (achados 2026-11-25, A4): k_em_declared_at scanned every node for
+# Many declarations in one module (achados 2026-11-25, A4): emit_shared_declared_at scanned every node for
 # each identifier of each emitted line, and the line loops (emit_line, emit_c) tested every node
 # against every line, so 4 000 one-line functions cost 9.9 s in the debug build. Expected by hand:
 # the cost grows linearly, so 4 000 functions take about four times what 1 000 take (a quadratic

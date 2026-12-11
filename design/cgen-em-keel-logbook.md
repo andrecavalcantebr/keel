@@ -257,12 +257,12 @@ folha mais baixa: quase todo o resto do `cgen` o inclui, e ele quase nada inclui
   4. O estágio 0 escreve um prelúdio `keel.type.h` ao lado do módulo; ele esconde o da base
      do bootstrap em `gen/` (o mesmo nome, outro conteúdo) e o `outcome` do motor não
      compila. O `Makefile` apaga o prelúdio gerado. Some quando a base real entrar (item 4).
-  5. 28 scripts de teste compilavam `find tools/cgen/src -name '*.c'`: passaram a incluir
+  5. 32 scripts de teste compilavam `find tools/cgen/src -name '*.c'`: passaram a incluir
      `gen-k`. Um teste amarrado ao desenho de pastas quebra quando o desenho muda.
 - **O que funcionou sem surpresa.** X-macros, `#define`/`#undef` e inicializadores com
   índice designado atravessam o `.k` como C. `import_c "engine/diag_types.h"` põe os tipos no
   `.type.h`. O `#line` aponta para `diag.k`, como se queria.
-- **Métricas.** 63 → 76 linhas (os comentários dos protótipos, que moravam no `.h`, vieram
+- **Métricas.** 63 → 74 linhas (os comentários dos protótipos, que moravam no `.h`, vieram
   para junto de cada função). Suíte (unit cli lex parse gen diag golden docs) verde; `asan` e
   `release` constroem.
 - **Lições.** (a) O primeiro módulo custa a infraestrutura, não o código: 20 minutos no
@@ -271,3 +271,44 @@ folha mais baixa: quase todo o resto do `cgen` o inclui, e ele quase nada inclui
   chamadas, e quem fizer isso à mão num projeto grande perde uma tarde. Um projeto C que
   já tem prefixo por módulo (como este) migra quase sem pensar; um que não tem, ganha o
   prefixo de graça. (c) Variável de arquivo tem o mesmo prefixo que função.
+
+## Fase 1 — o lexer (0.6.0, 2026-12-11)
+
+Primeiro cartão para um Haiku (`tools/agents/tasks/L1-lexer-em-keel.md`, relatório em
+`tools/agents/reports/L1-lexer-em-keel.md`): os 11 `.c` de `engine/lexer/` viraram cinco módulos
+keel. Eu fiz antes a parte de integração (Makefile, raiz única, tabela de nomes); o Haiku fez a
+conversão dos corpos e a renomeação das 280 chamadas, em 8 minutos, 51 chamadas de ferramenta.
+
+- **O que portou.** `lexer.peek` (peek_at, splice_width), `lexer.scan` (os seis reconhecedores
+  fundidos em um módulo), `token` (os predicados fundidos, mais `is_plain_else` e `is_keel_word`),
+  `group_depth`, `lexer` (init, next). Nível 1. `lexer/lexer.h` virou fachada dos cabeçalhos
+  gerados, e os tipos foram para `lexer_types.h`; quem inclui `engine/lexer/lexer.h` não mudou.
+- **Dificuldades.**
+  1. **Eu errei o `Makefile`** (uma linha velha sobrou depois de uma troca por script e ficou
+     sobrescrevendo o nome do `.c` gerado). Passou despercebida porque o piloto, com um módulo só
+     e sem subpasta, dava o mesmo nome nas duas definições. O Haiku parou, mostrou a linha e a
+     correção, e não mexeu em arquivo fora do escopo, que é o comportamento certo. Lição de
+     orquestração: um piloto com um caso só não exercita a infraestrutura; o primeiro cartão
+     de verdade é o teste dela.
+  2. **Achado C** (`achados/README.md`): `static const struct { ... } tabela[]`, válido em C, é
+     recusado com `implementation-limit` sem posição. Achado por bisseção; contorno: `typedef`.
+  3. `static` em função de módulo pede `priv` ou `pub` (`static-without-visibility`); o corpo C
+     continuou igual, o prefixo do módulo é que apareceu (`lexer_is_letter`, `static` no C gerado).
+  4. Tirar o prefixo cria colisão que o C não pega: `size_t splice_width = splice_width(...)`
+     (antes `k_lexer_splice_width`); o Haiku viu lendo, o `cgen` não diz nada.
+  5. `keel-name-shadowed`: uma variável local `token` sombreava o módulo `token`.
+- **O que funcionou sem surpresa.** Chamada entre módulos keel (`import lexer.peek;` e
+  `lexer.peek.at(...)`) sai como `lexer_peek_at(...)` no C gerado, com dependência acíclica
+  verificada pelo `cgen` (imports-cycle); módulo `lexer` e submódulo `lexer.peek` convivem.
+- **Ganhos e prejuízos.** 880 linhas de C em 11 arquivos → 854 em 5 `.k`, mais 76 de cabeçalhos
+  manuais. A fusão em módulos coesos (um `token`, um `lexer.scan`) deixa o nome de cada função
+  igual ao antigo, sem o `k_`: o plano de nomes (D3) saiu melhor do que o previsto. Prejuízo:
+  o `cgen` do estágio 0 compila cada `.k` numa invocação, e o `make` fica com o passo `kgen`.
+- **Métricas.** Comportamento idêntico em 228 fontes (retrato de `--stop-after=parse` antes e
+  depois), golden 202 ok, suíte do cgen verde, build sem aviso.
+- **Lições.** (a) Fundir é natural: o corte em um arquivo por reconhecedor era do limite de
+  tamanho de arquivo, não do desenho; módulo em keel carrega quanto couber numa ideia.
+  (b) Um cartão com tabela de renomeação, lista de arquivos e retrato de comportamento antes
+  deu ao Haiku o que ele precisava para terminar sozinho, e as dúvidas dele vieram como
+  perguntas, não como chutes. (c) O melhor retorno do Haiku aqui foi o relatório de
+  dificuldades, que é o material deste diário.

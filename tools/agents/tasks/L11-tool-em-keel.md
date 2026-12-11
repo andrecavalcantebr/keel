@@ -1,0 +1,82 @@
+# L11 — o `tool/` em keel (nível 1)
+
+O que resta em C no `cgen` além de `main.c`, `build_info.c` e `memory.c`/`memory.h`. **Leia
+antes**: os relatórios `tools/agents/reports/L1` a `L10` (sobretudo L9 e L10) e os cartões `L4` e
+`L9` (cabeçalhos em fachada, nomes, API). O "retrato" é o `/tmp/keel-snap-L11`, já tirado. O
+`Makefile` já trata a segunda raiz: um `.k` em `src/tool/` é um módulo de nome simples (a raiz é
+`src/tool`), e o C gerado vai para `gen-k/tool/`; os módulos de `src/engine/` são importáveis
+de lá (`import diag;`), e os cabeçalhos gerados são achados por `-I gen-k/engine -I gen-k/tool`.
+
+## Objetivo
+
+Portar, **sem mudar o comportamento**, um `.k` por `.c` (os nomes dos módulos são os dos arquivos,
+exceto onde a tabela diz):
+
+| `.c` hoje (`engine`... não: `tool/`) | vira | módulo |
+| :-- | :-- | :-- |
+| `paths.c` (118) | `paths.k` | `paths` |
+| `output.c` (75) | `output.k` | `output` |
+| `report.c` (65) | `report.k` | `report` |
+| `read_source.c` (58) | `read_source.k` | `read_source` |
+| `roots.c` (36) | `roots.k` | `roots` |
+| `base_resolve.c` (60) | `base_resolve.k` | `base_resolve` |
+| `match_option.c` (33) | `match_option.k` | `match_option` |
+| `instance_use.c` (157) | `instance_use.k` | `instance_use` |
+| `run_cc.c` (232) | `run_cc.k` | `run_cc` |
+| `stop_lex.c` (63) | `stop_lex.k` | `stop_lex` |
+| `stop_parse.c` (51) | `stop_parse.k` | `stop_parse` |
+| `stop_gen.c` (634) | `stop_gen.k` | `stop_gen` |
+| `tool.c` (397) | `loading.k` | `loading` (o carregador de módulos; `tool` daria `tool.h`, que colide com o cabeçalho `tool/tool.h`) |
+
+**Ficam em C**: `main.c` (o `main` não leva prefixo de módulo), `build_info.c` (recebe `-D` do
+`Makefile`), `memory.c`, `memory.h` (um `static inline` de cabeçalho e dois contadores globais), e
+os cabeçalhos de tipos (`args.h`, `cli_limits.h`).
+
+## Nomes
+
+- O nome C de uma função `pub` é `<módulo>_<nome>`. Nome keel da função = o antigo sem o prefixo
+  `cgen_` **e sem a palavra do módulo repetida**: `cgen_path_normalize` em `paths` →
+  `normalize` (C `paths_normalize`); `cgen_write_output` em `output` → `write` (C `output_write`);
+  `cgen_stop_after_gen` em `stop_gen` → `run` (C `stop_gen_run`). Se o nome natural for palavra do
+  keel (`write`? `main`? veja spec §2.2) ou colidir com uma `priv`, use outro e registre.
+- **Tabela completa antes de editar** (antigo → módulo.nome → nome C), colada no começo do
+  relatório; `sed` do nome mais longo ao mais curto, com `\b`.
+- Funções do `tool/` com `void *tool` (o carregador opaco) ficam como estão na assinatura.
+- Os estados de arquivo (`static` globais) ficam `static`.
+
+## Cabeçalhos
+
+`tool.h` → `tool_types.h` (`git mv`): os tipos (`CgenUnits`, `CgenInstanceUse`, as macros
+`CGEN_SOURCES_CAP`, `CGEN_USE_CAP`) e os `#include`, sem os protótipos que viram módulo. Novo
+`tool/tool.h` fachada: inclui `tool_types.h` e os cabeçalhos gerados **por caminho**
+(`#include "paths.h"` não: use `"tool/paths.h"`? **não existe**: o gerado está em `gen-k/tool/paths.h`
+e se acha por `-I gen-k/tool` como `"paths.h"`; para não confundir com outro `paths.h`, inclua
+`"paths.h"` só se for único no `-I`, senão renomeie o módulo; veja o L9 para o que funcionou). Em cada
+`.k`: `import_c "tool/tool_types.h";`, **nunca** a fachada (ciclo de inclusão).
+
+## Testes
+
+`test/cgen/unit/tool/*.sh` e `test/cgen/cli/*.sh`: os `SRC=` e as listas de arquivos que citam um
+`.c` portado passam a citar `tools/cgen/gen-k/tool/<módulo>.c` (o nome do `.c` gerado de um módulo
+sem ponto é o próprio nome). As chamadas renomeadas nos `*_main.c` de teste também.
+
+## Arquivos
+
+Pode criar, mover (`git mv`), editar e apagar só isto: os `.c` da tabela, `tool.h`
+(→ `tool_types.h` + fachada), as chamadas renomeadas em `tools/cgen/src/**` e `test/cgen/**`,
+`tools/cgen/src/engine/README.md` se citar os arquivos, `tools/cgen/bootstrap/` (só por `make
+bootstrap`), o relatório. Não toque em normativos, `golden/`, `Makefile`, `.gitignore`; não faça
+commit.
+
+## Aceitação
+
+`sh tools/agents/verify.sh compare /tmp/keel-snap-L11` termina com `ALL OK` (espere o verify
+terminar); `sh test/cgen/bootstrap.sh` → `bootstrap/ is current`; só `main.c`, `build_info.c` e
+`memory.c` restam em `src/tool/*.c`; nenhum nome antigo da tabela em `tools/cgen/src` e `test/cgen`.
+
+## Relatório (`tools/agents/reports/L11-tool-em-keel.md`, em pt-BR)
+
+A tabela de nomes, o grafo de dependência entre os módulos, cada dificuldade com o `cgen`
+(mensagem, o que tentou, o que funcionou), cada ciclo e como se resolveu (sem cópia privada),
+linhas de C antes e de `.k` depois. Se o `cgen` recusar uma forma que parecer bug, repro mínimo.
+Se algo exigir decisão que o cartão não cobre, pare num estado verde e peça na mensagem final.

@@ -771,42 +771,33 @@ keel_slice_char isl_alias_of(const KSymbolTable *symbols, const KModule *m);
    `keel.array` over an element type, and a function over a protocol for a
    concrete type (spec §4.4, §4.14). Kept as flat type trees, outside the
    pool, until the closure (one translation at a time). */
-#define K_SEED_MAX 48
-static KType seed_nodes[K_SEED_MAX * 6];
-static size_t seed_node_count;
-static struct {
-    int root; KClosureKind kind; char symbol[K_SYMBOL_MAX]; const KModule *module;
-    /* K_CLOSURE_PROTOCOL_FUNCTION over a type that is not itself a generic instance (spec §4.14):
-       that type's own module and C symbol (pooled), and the function's plain name */
-    const KModule *concrete_module; size_t concrete_at, concrete_len; keel_slice_char fn_name;
-} seeds[K_SEED_MAX];
-static size_t seed_count;
+/* the table is `Ctx.seed` (parser_islands_internal.h): it lives and dies with one collection */
 
 static int seed_copy(Ctx *c, int t) {
-    if (t < 0 || seed_node_count == sizeof seed_nodes / sizeof *seed_nodes) return -1;
-    int at = (int)seed_node_count++;
-    seed_nodes[at] = c->types[t];
+    if (t < 0 || c->seed.node_count == sizeof c->seed.nodes / sizeof *c->seed.nodes) return -1;
+    int at = (int)c->seed.node_count++;
+    c->seed.nodes[at] = c->types[t];
     if (c->types[t].kind == KT_MODIFIER)
-        for (int i = 0; i < c->types[t].argc; i++) seed_nodes[at].arg[i] = seed_copy(c, c->types[t].arg[i]);
-    if (c->types[t].kind == KT_ARRAY) seed_nodes[at].elem = seed_copy(c, c->types[t].elem);
+        for (int i = 0; i < c->types[t].argc; i++) c->seed.nodes[at].arg[i] = seed_copy(c, c->types[t].arg[i]);
+    if (c->types[t].kind == KT_ARRAY) c->seed.nodes[at].elem = seed_copy(c, c->types[t].elem);
     return at;
 }
 
 void isl_record_seed(Ctx *c, int t, const char *symbol, KClosureKind kind, const KModule *module) {
     if (c->quiet || !*symbol) return;
-    for (size_t k = 0; k < seed_count; k++) if (!strcmp(seeds[k].symbol, symbol)) return;
-    if (seed_count == K_SEED_MAX) return;
+    for (size_t k = 0; k < c->seed.count; k++) if (!strcmp(c->seed.items[k].symbol, symbol)) return;
+    if (c->seed.count == K_SEED_MAX) return;
     int root = kind == K_CLOSURE_INSTANCE ? seed_copy(c, t) : -1;
     if (kind == K_CLOSURE_INSTANCE && root < 0) return;
-    seeds[seed_count].root = root;
-    seeds[seed_count].kind = kind;
-    seeds[seed_count].module = module;
-    seeds[seed_count].concrete_module = NULL;
-    seeds[seed_count].concrete_at = seeds[seed_count].concrete_len = 0;
-    seeds[seed_count].fn_name = (keel_slice_char){0};
-    strncpy(seeds[seed_count].symbol, symbol, K_SYMBOL_MAX - 1);
-    seeds[seed_count].symbol[K_SYMBOL_MAX - 1] = 0;
-    seed_count++;
+    c->seed.items[c->seed.count].root = root;
+    c->seed.items[c->seed.count].kind = kind;
+    c->seed.items[c->seed.count].module = module;
+    c->seed.items[c->seed.count].concrete_module = NULL;
+    c->seed.items[c->seed.count].concrete_at = c->seed.items[c->seed.count].concrete_len = 0;
+    c->seed.items[c->seed.count].fn_name = (keel_slice_char){0};
+    strncpy(c->seed.items[c->seed.count].symbol, symbol, K_SYMBOL_MAX - 1);
+    c->seed.items[c->seed.count].symbol[K_SYMBOL_MAX - 1] = 0;
+    c->seed.count++;
 }
 
 /* A function over a protocol (spec §4.14) whose concrete type is not itself a generic
@@ -818,20 +809,20 @@ void isl_record_protocol_seed_plain(Ctx *c, const char *symbol, const KModule *p
                                      const KModule *concrete_module, const char *concrete_symbol,
                                      size_t concrete_symbol_len, keel_slice_char fn_name) {
     if (c->quiet || !*symbol) return;
-    for (size_t k = 0; k < seed_count; k++) if (!strcmp(seeds[k].symbol, symbol)) return;
-    if (seed_count == K_SEED_MAX) return;
+    for (size_t k = 0; k < c->seed.count; k++) if (!strcmp(c->seed.items[k].symbol, symbol)) return;
+    if (c->seed.count == K_SEED_MAX) return;
     size_t at;
     if (!pool(c, concrete_symbol, concrete_symbol_len, &at)) return;
-    seeds[seed_count].root = -1;
-    seeds[seed_count].kind = K_CLOSURE_PROTOCOL_FUNCTION;
-    seeds[seed_count].module = proto_module;
-    seeds[seed_count].concrete_module = concrete_module;
-    seeds[seed_count].concrete_at = at;
-    seeds[seed_count].concrete_len = concrete_symbol_len;
-    seeds[seed_count].fn_name = fn_name;
-    strncpy(seeds[seed_count].symbol, symbol, K_SYMBOL_MAX - 1);
-    seeds[seed_count].symbol[K_SYMBOL_MAX - 1] = 0;
-    seed_count++;
+    c->seed.items[c->seed.count].root = -1;
+    c->seed.items[c->seed.count].kind = K_CLOSURE_PROTOCOL_FUNCTION;
+    c->seed.items[c->seed.count].module = proto_module;
+    c->seed.items[c->seed.count].concrete_module = concrete_module;
+    c->seed.items[c->seed.count].concrete_at = at;
+    c->seed.items[c->seed.count].concrete_len = concrete_symbol_len;
+    c->seed.items[c->seed.count].fn_name = fn_name;
+    strncpy(c->seed.items[c->seed.count].symbol, symbol, K_SYMBOL_MAX - 1);
+    c->seed.items[c->seed.count].symbol[K_SYMBOL_MAX - 1] = 0;
+    c->seed.count++;
 }
 
 /* a string into the closure's pool */
@@ -874,14 +865,14 @@ static void close_instances(Ctx *c) {
         origin[count] = K_CLOSURE_WRITTEN;
         from[count++] = -1;
     }
-    for (size_t k = 0; k < seed_count && count < K_CLOSURE_MAX; k++) {
-        if (seeds[k].kind != K_CLOSURE_INSTANCE) continue;
+    for (size_t k = 0; k < c->seed.count && count < K_CLOSURE_MAX; k++) {
+        if (c->seed.items[k].kind != K_CLOSURE_INSTANCE) continue;
         bool known = false;
-        for (size_t e = 0; e < count; e++) if (!strcmp(isl_kt(c, inst[e])->symbol, seeds[k].symbol)) known = true;
+        for (size_t e = 0; e < count; e++) if (!strcmp(isl_kt(c, inst[e])->symbol, c->seed.items[k].symbol)) known = true;
         if (known) continue;
-        int t = isl_kt_deep(c, seed_nodes, seeds[k].root);
+        int t = isl_kt_deep(c, c->seed.nodes, c->seed.items[k].root);
         if (t < 0) break;
-        isl_kt_set_symbol(isl_kt(c, t), seeds[k].symbol, strlen(seeds[k].symbol));
+        isl_kt_set_symbol(isl_kt(c, t), c->seed.items[k].symbol, strlen(c->seed.items[k].symbol));
         inst[count] = t;
         origin[count] = K_CLOSURE_CALL;
         from[count++] = -1;
@@ -1029,19 +1020,19 @@ static void close_instances(Ctx *c) {
     /* the functions over a protocol the calls take, one per concrete type,
        by symbol (codegen §9) */
     size_t fns[K_SEED_MAX], nfn = 0;
-    for (size_t k = 0; k < seed_count; k++) if (seeds[k].kind == K_CLOSURE_PROTOCOL_FUNCTION) fns[nfn++] = k;
+    for (size_t k = 0; k < c->seed.count; k++) if (c->seed.items[k].kind == K_CLOSURE_PROTOCOL_FUNCTION) fns[nfn++] = k;
     for (size_t x = 1; x < nfn; x++)
-        for (size_t y = x; y > 0 && strcmp(seeds[fns[y - 1]].symbol, seeds[fns[y]].symbol) > 0; y--) {
+        for (size_t y = x; y > 0 && strcmp(c->seed.items[fns[y - 1]].symbol, c->seed.items[fns[y]].symbol) > 0; y--) {
             size_t tmp = fns[y]; fns[y] = fns[y - 1]; fns[y - 1] = tmp;
         }
     for (size_t f = 0; f < nfn && !c->failed; f++) {
         size_t k = fns[f];
         if (a->closure.len == a->closure.cap) continue;
-        KClosure e = { .kind = K_CLOSURE_PROTOCOL_FUNCTION, .module = seeds[k].module, .origin = K_CLOSURE_CALL, .from = -1,
-                       .proto_concrete_module = seeds[k].concrete_module, .modifier = seeds[k].fn_name };
-        if (seeds[k].concrete_module) { e.argc = 1; e.arg_text[0] = seeds[k].concrete_at; e.arg_len[0] = seeds[k].concrete_len; }
-        e.symbol_len = strlen(seeds[k].symbol);
-        memcpy(e.symbol, seeds[k].symbol, e.symbol_len);
+        KClosure e = { .kind = K_CLOSURE_PROTOCOL_FUNCTION, .module = c->seed.items[k].module, .origin = K_CLOSURE_CALL, .from = -1,
+                       .proto_concrete_module = c->seed.items[k].concrete_module, .modifier = c->seed.items[k].fn_name };
+        if (c->seed.items[k].concrete_module) { e.argc = 1; e.arg_text[0] = c->seed.items[k].concrete_at; e.arg_len[0] = c->seed.items[k].concrete_len; }
+        e.symbol_len = strlen(c->seed.items[k].symbol);
+        memcpy(e.symbol, c->seed.items[k].symbol, e.symbol_len);
         *keel_buffer_KClosure_ptr(&a->closure, a->closure.len++) = e;
     }
     c->nest = 0;
@@ -1181,7 +1172,6 @@ bool k_collect_islands(KAst *a, KDiagnosticSink *diag, bool for_generation) {
     a->closure_text.len = 0;
     a->closure.len = 0;
     a->unavailable.len = 0;
-    seed_count = seed_node_count = 0;
     if (!a->symbols) return true;
     static Surface surface[K_SURFACE_MAX];
     mark_drafts(a, diag);
@@ -1300,7 +1290,6 @@ bool k_collect_instance_islands(KAst *a, const KIslandInstance *inst, KDiagnosti
         a->island_text.len = 0;
         a->traversals.len = 0;
     }
-    seed_count = seed_node_count = 0;
     if (!a->symbols || (!isl_generic(a) && !keep) || inst->argc > K_SPEC_MAX_ARGS) return false;
     static Surface surface[K_SURFACE_MAX];
     static Ctx ctx;

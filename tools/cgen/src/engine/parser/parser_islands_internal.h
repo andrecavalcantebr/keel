@@ -85,6 +85,21 @@ typedef struct CallProbe {
     bool seen;
 } CallProbe;
 
+/* The instances the calls of the module take without writing them: a verb of `keel.array` over an
+   element type, and a function over a protocol for a concrete type (spec §4.4, §4.14). Kept as flat
+   type trees, outside the pool, until the closure (one translation at a time). */
+#define K_SEED_MAX 48
+typedef struct {
+    int root; KClosureKind kind; char symbol[K_SYMBOL_MAX]; const KModule *module;
+    /* K_CLOSURE_PROTOCOL_FUNCTION over a type that is not itself a generic instance (spec §4.14):
+       that type's own module and C symbol (pooled), and the function's plain name */
+    const KModule *concrete_module; size_t concrete_at, concrete_len; keel_slice_char fn_name;
+} KSeed;
+typedef struct {
+    KType nodes[K_SEED_MAX * 6]; size_t node_count;
+    KSeed items[K_SEED_MAX]; size_t count;
+} KSeedTable;
+
 typedef struct {
     KAst *ast;
     KDiagnosticSink *diag;
@@ -138,6 +153,7 @@ typedef struct {
     bool keep_islands;
     const KAst *proto_own;          /* the module of the concrete type */
     bool proto_array, proto_byref;
+    KSeedTable seed;                /* the seeds of the calls; empty at the start of each collection */
 } Ctx;
 
 /* Whether a verb survives in an instance (spec §4.3, rules 12 and 13; parser

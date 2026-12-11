@@ -31,7 +31,18 @@ fase saem daqui. Formato: `data · módulo · o que tropeçou · destino` (achad
 uns 80 itens, ela se muda para `cgen-em-keel-atrito.md` e o logbook passa a só
 apontar para lá.
 
-*(vazio: o primeiro módulo ainda não foi portado)*
+- 2026-12-10 · engine · S2: a revisão 03 listava 4 estáticas, o `grep` achou mais:
+  `diag.c` (`muted`, `werror`), `parser_header.c` (`store`, `used`), `use_paths.c`
+  (`static KModule self`), `parser_delimiters.c` (`open`, `groups`), os `static Surface`
+  e o `static Ctx` de `parser_islands.c`. As 4 listadas saíram (para `Ctx.seed` e `Emit`);
+  as outras ficam: são buffers de trabalho ou política global, sem efeito entre arquivos,
+  mas impedem um motor reentrante. · *lição:* conte as estáticas com `grep`, não com a
+  revisão; o inventário de quem escreveu o código sempre sai curto.
+- 2026-12-10 · engine/emit · `k_em_note_cap` existia porque os analisadores de `defer` e
+  `parallel` recebiam só `ast`, sem o `Emit`: um canal lateral global entre dois pontos do
+  mesmo arquivo. Resolvido passando o `Emit` aos dois `k_em_handles_*`. · *lição:* estado
+  global quase sempre é parâmetro que faltou numa assinatura, e o porte o torna visível,
+  porque em keel o `Emit *e` tem de ser escrito.
 
 ---
 

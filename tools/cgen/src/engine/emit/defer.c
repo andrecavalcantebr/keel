@@ -138,7 +138,7 @@ static size_t stmt_semi(const KAst *ast, const KAstNode *fn, size_t tok) {
 /* Reads the `defer` at token kw: `defer [later] body`, `defer body` or
  * `defer [now T1 a, T2 b] body`, where the body is a block `{ ... }` (matched
  * braces) or one simple statement up to its `;`. False for every other form. */
-static bool analyze(const KAst *ast, size_t kw, Defer *d) {
+static bool analyze(Emit *e, const KAst *ast, size_t kw, Defer *d) {
     if (!word(ast, kw, "defer")) return false;
     d->now = false;
     d->ncap = 0;
@@ -159,7 +159,7 @@ static bool analyze(const KAst *ast, size_t kw, Defer *d) {
                 } else if (j == close || (depth == 0 && word(ast, j, ","))) {
                     /* an entry is a type (one or more tokens) and a name, the last token */
                     if (j < st + 2 || !k_em_word_like(ast, j - 1)) return false;
-                    if (d->ncap == MAX_CAP) { k_em_note_cap("!a `defer [now ...]` with more than 8 entries: the emitter holds 8 (MAX_CAP in engine/emit/defer.c); capture fewer names, or one struct"); return false; }
+                    if (d->ncap == MAX_CAP) { k_em_note_cap(e, "!a `defer [now ...]` with more than 8 entries: the emitter holds 8 (MAX_CAP in engine/emit/defer.c); capture fewer names, or one struct"); return false; }
                     d->cap[d->ncap++] = (Cap){ st, j - 1, j - 1 };
                     st = j + 1;
                 }
@@ -200,7 +200,7 @@ static bool in_body(const KAst *ast, const KAstNode *fn, size_t t) {
         if (is->kind != K_ISLAND_DEFER || is->anchor < fn->body_first || is->anchor >= fn->body_end) continue;
         if (t <= is->anchor) continue;
         Defer d;
-        if (analyze(ast, is->anchor, &d) && t >= d.body && t <= d.semi) return true;
+        if (analyze(NULL, ast, is->anchor, &d) && t >= d.body && t <= d.semi) return true;
     }
     return false;
 }
@@ -620,7 +620,7 @@ static void inline_exit(Emit *e, const KAstNode *fn, size_t r, size_t target, si
         if (!word(ast, j, "defer") || !pending_at(ast, fn, j, r, target)) continue;
         if (to_ladder && k_em_at_fn_scope(ast, fn, j)) continue;   /* the ladder carries that one */
         Defer d;
-        if (!analyze(ast, j, &d)) { e->ok = false; return; }
+        if (!analyze(e, ast, j, &d)) { e->ok = false; return; }
         put_cleanup(e, fn, j, &d);
     }
     k_em_put_bytes(e, "T|", 2);
@@ -659,7 +659,7 @@ static void close_ladder(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t
     for (size_t j = c; j-- > fn->body_first; ) {
         if (!word(ast, j, "defer") || !k_em_at_fn_scope(ast, fn, j)) continue;   /* rule 6 */
         Defer d;
-        if (!analyze(ast, j, &d)) { e->ok = false; return; }
+        if (!analyze(e, ast, j, &d)) { e->ok = false; return; }
         open_record(e, j);
         k_em_put_bytes(e, "keel__e", 7);
         put_uint(e, defers_before(ast, fn, j));
@@ -698,7 +698,7 @@ static void close_block(Emit *e, const KAstNode *fn, size_t c, size_t a, size_t 
     for (size_t j = c; j-- > open + 1; ) {
         if (!word(ast, j, "defer")) continue;
         Defer d;
-        if (!analyze(ast, j, &d)) { e->ok = false; return; }
+        if (!analyze(e, ast, j, &d)) { e->ok = false; return; }
         if (k_em_block_open(ast, j, fn->body_first - 1) != open) continue;
         put_cleanup(e, fn, j, &d);
         any = true;
@@ -729,7 +729,7 @@ void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
         size_t at = k_em_tok_off(ast, kw);
         if (at >= b) continue;
         Defer d;
-        if (!analyze(ast, kw, &d)) { e->ok = false; return; }
+        if (!analyze(e, ast, kw, &d)) { e->ok = false; return; }
         if (k_em_tok_end(ast, d.semi) <= a) continue;   /* the statement ends before this line */
         /* the first defer declares the ladder's temporary on its line (backend §5.5, rule 5) */
         bool temp = p.mode == RET_LADDER && !is_void(ast, fn) && defers_before(ast, fn, kw) == 0;
@@ -774,12 +774,13 @@ void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
     }
 }
 
-bool k_em_handles_defer(const KAst *ast, const KIsland *is) {
+bool k_em_handles_defer(Emit *e, const KIsland *is) {
+    const KAst *ast = e->ast;
     if (is->kind != K_ISLAND_DEFER) return false;
     const KAstNode *fn = k_em_fn_of(ast, is->anchor);
     if (!fn) return false;
     Defer d;
-    if (!analyze(ast, is->anchor, &d)) return false;
+    if (!analyze(e, ast, is->anchor, &d)) return false;
     size_t open = k_em_block_open(ast, is->anchor, fn->body_first - 1);
     if (open == NO_TOKEN) return false;
     size_t close = k_em_block_close(ast, open);

@@ -94,13 +94,8 @@ static void split_line(Emit *e, size_t ln, const char *p, size_t len) {
     if (tail) k_em_put_bytes(e, tail, tail_len);
 }
 
-/* the source offset up to which the last copy_edited consumed the text: past its
- * line end when an edit spans the line break (the header of a `parallel` over
- * two lines), and emit_range then leaves the lines that the edit covers out */
-static size_t spanned_end;
-
-/* what the last copy_edited consumed (see spanned_end): the file writers (files.c) read it */
-size_t k_em_spanned_end(void) { return spanned_end; }
+/* what the last copy_edited consumed (Emit.spanned_end): the file writers (files.c) read it */
+size_t k_em_spanned_end(const Emit *e) { return e->spanned_end; }
 
 void k_em_copy_edited(Emit *e, size_t ln, size_t a, size_t b, const Edit *ed, size_t cnt) {
     const char *s = e->ast->source.ptr;
@@ -129,7 +124,7 @@ void k_em_copy_edited(Emit *e, size_t ln, size_t a, size_t b, const Edit *ed, si
         pos = ed[k].at + ed[k].skip;
     }
     if (e->ok && pos < b) k_em_put_bytes(e, s + pos, b - pos);
-    spanned_end = pos;
+    e->spanned_end = pos;
     e->scratch_n = 0;   /* the edits' text is spent */
 }
 
@@ -203,7 +198,7 @@ static void emit_line(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
     Edit ed[MAX_EDITS];
     size_t cnt = 0;
     e->at_line = ln;
-    spanned_end = 0;
+    e->spanned_end = 0;
     bool partitioned = false;
     for (size_t i = k_em_nodes_from(e, a); i < e->ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
@@ -270,7 +265,7 @@ void k_em_emit_range(Emit *e, size_t a, size_t b, KEmitFile file) {
         size_t next = k_em_line_end(e, a);
         if (a >= written) {
             k_em_emit_split(e, ln, a, next, file);
-            if (spanned_end > next) written = spanned_end;
+            if (e->spanned_end > next) written = e->spanned_end;
         }
         a = next;
         ln++;

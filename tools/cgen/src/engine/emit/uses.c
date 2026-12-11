@@ -802,7 +802,7 @@ void k_em_use_includes(Emit *e) {
     }
     /* the control symbol of a `parallel` block is a type of keel.parallel */
     for (size_t i = 0; i < ast->islands.len && e->ok; i++)
-        if (k_em_handles_parallel(ast, keel_buffer_KIsland_ptr(&ast->islands, i)) && !k_em_add_include(&s, "keel/keel_parallel.h", 20)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (k_em_handles_parallel(e, keel_buffer_KIsland_ptr(&ast->islands, i)) && !k_em_add_include(&s, "keel/keel_parallel.h", 20)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     /* the order of the path: an insertion sort, few includes */
     for (size_t i = 1; i < s.n; i++)
         for (size_t j = i; j > 0; j--) {

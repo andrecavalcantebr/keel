@@ -38,12 +38,12 @@ static bool analyzer_is_idle(Emit *e, const KAstNode *fn, unsigned j) {
         bool ok = e->ok;
         size_t limit = e->limit, limit_line = e->limit_line, refuse_tok = e->refuse_tok, n = e->n, scratch_n = e->scratch_n;
         const char *refuse_what = e->refuse_what;
-        const char *cap = k_em_take_cap();
+        const char *cap = k_em_take_cap(e);
         fn_analyzers[j](e, fn, 0, e->ast->source.len, probe, &cnt);
         bool idle = cnt == 0 && e->ok == ok && e->limit == limit && e->refuse_tok == refuse_tok;
         e->ok = ok; e->limit = limit; e->limit_line = limit_line; e->refuse_tok = refuse_tok;
         e->refuse_what = refuse_what; e->n = n; e->scratch_n = scratch_n;
-        k_em_note_cap(cap);
+        k_em_note_cap(e, cap);
         e->idle_probed |= 1u << j;
         if (idle) e->idle_mask |= 1u << j;
     }

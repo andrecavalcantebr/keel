@@ -76,6 +76,8 @@ typedef struct {
     char scratch[SCRATCH_CAP]; /* text that edits point to; reset when the edits are copied (a one-line parallel
                                 * block takes a header of up to 1000 bytes, and its body and `}` after it) */
     size_t scratch_n;
+    size_t spanned_end;        /* the source offset up to which the last k_em_copy_edited consumed the text: past its line end when an edit spans the line break (the header of a `parallel` over two lines); the writers leave the lines it covers out */
+    const char *pending_cap;   /* an analyzer of defer or parallel refused on a capacity: the text (begins with `!`, a whole message) is taken by the refusal that follows */
 } Emit;
 
 /* ---- helpers of emit_core.c (shared inside engine/emit/) ---- */
@@ -139,8 +141,8 @@ size_t k_em_line_at(Emit *e, size_t off);
  * names the limit. The first one recorded is kept: a site that fails later, by
  * consequence, must not replace it. */
 void k_em_limit(Emit *e, size_t code);
-void k_em_note_cap(const char *text);
-const char *k_em_take_cap(void);
+void k_em_note_cap(Emit *e, const char *text);   /* e may be NULL: no refusal follows */
+const char *k_em_take_cap(Emit *e);
 
 /* the line builder: bytes and mangled names are written at the end of buf */
 void k_em_put_bytes(Emit *e, const char *p, size_t len);
@@ -196,7 +198,7 @@ void k_em_emit_line(Emit *e, size_t ln, size_t a, size_t b);
 void k_em_emit_split(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file);
 void k_em_emit_range(Emit *e, size_t a, size_t b, KEmitFile file);
 void k_em_emit_opaque_range(Emit *e, size_t a, size_t b);
-size_t k_em_spanned_end(void);
+size_t k_em_spanned_end(const Emit *e);
 
 /* decls.c: the module-level declarations, each as its file form (k_em_emit_import,
  * k_em_emit_proto, k_em_emit_extern, k_em_emit_constexpr_c11), a `pub inline` function
@@ -351,7 +353,7 @@ bool k_em_handles_else(const KAst *ast, const KIsland *is);
  * answers true, or answers false and leaves the island to uses.c. */
 void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
 void k_em_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_parallel(const KAst *ast, const KIsland *is);
+bool k_em_handles_parallel(Emit *e, const KIsland *is);
 bool k_em_handles_worker_exit(const KAst *ast, const KIsland *is);
 /* the offset where the body of a one-line parallel block begins, when its header lies in [a, b);
  * 0 otherwise. emit_range writes the line in two parts there, so the body gets its own #line. */
@@ -368,7 +370,7 @@ void k_em_edits_rangelit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
 
 /* defer.c: `defer` (backend §5.5) */
 void k_em_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-bool k_em_handles_defer(const KAst *ast, const KIsland *is);
+bool k_em_handles_defer(Emit *e, const KIsland *is);
 
 /* core.c: the verbs of the core, which are not calls to a module
  * (`keel.length` over an `array`, backend §5.3 rule 7). */

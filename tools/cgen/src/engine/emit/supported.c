@@ -17,7 +17,7 @@ static bool island_out(const KAst *ast, const KIsland *is) {
 
 /* the refusal of island `is`: its anchor is the site */
 static bool refuse_island(Emit *e, const KIsland *is) {
-    k_em_refuse(e, is->anchor, k_em_take_cap());
+    k_em_refuse(e, is->anchor, k_em_take_cap(e));
     return false;
 }
 
@@ -35,9 +35,9 @@ static bool islands_supported(Emit *e) {
              * rename check below does not apply to it */
             if (k_em_handles_array(ast, is) || k_em_handles_foreach(ast, is) ||
                 k_em_handles_index(ast, is) || k_em_handles_constblock(ast, is) ||
-                k_em_handles_defer(ast, is) || k_em_handles_implicit_init(ast, is) || k_em_handles_ref(ast, is) ||
+                k_em_handles_defer(e, is) || k_em_handles_implicit_init(ast, is) || k_em_handles_ref(ast, is) ||
                 k_em_handles_else(ast, is) || k_em_handles_subscript(ast, is) || k_em_handles_match(ast, is) ||
-                k_em_handles_parallel(ast, is) || k_em_handles_worker_exit(ast, is) ||
+                k_em_handles_parallel(e, is) || k_em_handles_worker_exit(ast, is) ||
                 is->kind == K_ISLAND_EXTENT || k_em_handles_column(ast, is)) continue;
             return refuse_island(e, is);
         }
@@ -101,7 +101,7 @@ bool k_em_supported_declaration(const Emit *e, const KAstNode *n, const KAstNode
 
 /* Whether the slice of emit.h covers every node of the module. */
 bool k_em_supported(Emit *e) {
-    (void)k_em_take_cap();
+    (void)k_em_take_cap(e);
     const KAst *ast = e->ast;
     if (!islands_supported(e)) return false;
     if (k_em_places_instances(ast)) return k_em_supported_placement(ast);

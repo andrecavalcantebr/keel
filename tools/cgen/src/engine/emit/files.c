@@ -311,7 +311,7 @@ static void emit_c(Emit *e) {
                 if (!k_emit_at(&e->w, k_em_line_at(e, a), (keel_slice_char){ 1, nl })) e->ok = false;
             } else {
                 k_em_extern_c_text(e, inl);
-                if (k_em_spanned_end() > b) written = k_em_spanned_end();
+                if (k_em_spanned_end(e) > b) written = k_em_spanned_end(e);
             }
         } else if (empty) {
             if (!k_emit_at(&e->w, k_em_line_at(e, a), (keel_slice_char){ 1, nl })) e->ok = false;
@@ -319,7 +319,7 @@ static void emit_c(Emit *e) {
             k_em_emit_opaque_range(e, a, b);
         } else {
             k_em_emit_split(e, k_em_line_at(e, a), a, b, K_EMIT_C);
-            if (k_em_spanned_end() > b) written = k_em_spanned_end();
+            if (k_em_spanned_end(e) > b) written = k_em_spanned_end(e);
         }
         a = b;
     }
@@ -410,6 +410,8 @@ size_t k_emit_file(const KAst *ast, keel_slice_char module, keel_slice_char src_
     e.src_path = src_path;
     e.opt = opt;
     e.inst = NULL;
+    e.spanned_end = 0;
+    e.pending_cap = NULL;
     e.done = 0;
     e.cache_off = 0;
     e.cmt_gap = SIZE_MAX;

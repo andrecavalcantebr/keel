@@ -99,7 +99,7 @@ static bool decimal(KToken t) {
     return true;
 }
 
-static bool analyze(const KAst *ast, const KIsland *is, const KAstNode *fn, Par *p) {
+static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode *fn, Par *p) {
     if (is->kind != K_ISLAND_PARALLEL) return false;
     p->kw = is->anchor;
     if (!word(ast, p->kw, "parallel") || !ident(ast, p->kw + 1) || !word(ast, p->kw + 3, "(")) return false;
@@ -155,7 +155,7 @@ static bool analyze(const KAst *ast, const KIsland *is, const KAstNode *fn, Par 
         if (!word(ast, j + 1, "(")) return false;
         j += 2;
         while (!word(ast, j, ")")) {
-            if (p->ncaps == MAX_CAPS) { k_em_note_cap("!a `parallel` capture list with more than 16 names: the emitter holds 16 (MAX_CAPS in engine/emit/parallel.c); capture fewer names, or one struct"); return false; }
+            if (p->ncaps == MAX_CAPS) { k_em_note_cap(e, "!a `parallel` capture list with more than 16 names: the emitter holds 16 (MAX_CAPS in engine/emit/parallel.c); capture fewer names, or one struct"); return false; }
             if (!ident(ast, j)) return false;
             p->caps[p->ncaps++] = j++;
             if (word(ast, j, ",")) j++;
@@ -240,10 +240,11 @@ static const KAstNode *fn_of(const KAst *ast, size_t tok) {
     return NULL;
 }
 
-bool k_em_handles_parallel(const KAst *ast, const KIsland *is) {
+bool k_em_handles_parallel(Emit *e, const KIsland *is) {
+    const KAst *ast = e->ast;
     Par p;
     const KAstNode *fn = is->kind == K_ISLAND_PARALLEL ? fn_of(ast, is->anchor) : NULL;
-    return fn && analyze(ast, is, fn, &p);
+    return fn && analyze(e, ast, is, fn, &p);
 }
 
 /* the parallel block whose body holds token `tok`, or false; `n` is its ordinal in the function */
@@ -255,7 +256,7 @@ static bool block_of(const KAst *ast, size_t tok, Par *out, size_t *ordinal) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         Par p;
         if (is->kind != K_ISLAND_PARALLEL || is->anchor < fn->body_first || is->anchor >= tok ||
-            !analyze(ast, is, fn, &p)) continue;
+            !analyze(NULL, ast, is, fn, &p)) continue;
         if (tok > p.brace && tok < p.close) { *out = p; *ordinal = n; return true; }
         n++;
     }
@@ -310,7 +311,7 @@ void k_em_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         Par p;
         if (is->kind != K_ISLAND_PARALLEL || is->anchor < fn->body_first || is->anchor >= fn->body_end ||
-            k_em_tok_off(ast, is->anchor) >= b || !analyze(ast, is, fn, &p)) continue;
+            k_em_tok_off(ast, is->anchor) >= b || !analyze(e, ast, is, fn, &p)) continue;
         size_t M = ordinal++;
         size_t N = k_em_capture_ordinal(ast, fn, p.kw);
         size_t kw_off = k_em_tok_off(ast, p.kw), close_off = k_em_tok_off(ast, p.close);
@@ -464,7 +465,7 @@ size_t k_em_parallel_cut(const KAst *ast, size_t a, size_t b) {
         if (is->kind != K_ISLAND_PARALLEL || k_em_tok_off(ast, is->anchor) < a || k_em_tok_off(ast, is->anchor) >= b) continue;
         const KAstNode *fn = fn_of(ast, is->anchor);
         Par p;
-        if (fn && analyze(ast, is, fn, &p) && p.one_line) return k_em_tok_end(ast, p.brace);
+        if (fn && analyze(NULL, ast, is, fn, &p) && p.one_line) return k_em_tok_end(ast, p.brace);
     }
     return 0;
 }

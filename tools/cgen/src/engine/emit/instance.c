@@ -828,6 +828,8 @@ size_t k_emit_instance(const KAst *generic, const KEmitInstance *inst, keel_slic
     e.src_path = src_path;
     e.opt = opt;
     e.inst = inst;
+    e.spanned_end = 0;
+    e.pending_cap = NULL;
     e.done = 0;
     e.cache_off = 0;
     e.cmt_gap = SIZE_MAX;

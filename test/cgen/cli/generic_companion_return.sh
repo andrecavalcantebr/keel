@@ -53,7 +53,7 @@ EOF
 #include "r3/r3_use.h"
 int main(void) { return r3_use_run() == 2 ? 0 : 1; }
 EOF
-    cc -std=c2x -Wall -Werror -I "$tmp/out_$form" "$tmp/proof_$form.c" "$tmp/out_$form/r3/r3_use.c" -o "$tmp/proof_$form" 2>"$tmp/cc_$form" ||
+    cc -std=c2x -D_POSIX_C_SOURCE=200809L -Wall -Werror -I "$tmp/out_$form" "$tmp/proof_$form.c" "$tmp/out_$form/r3/r3_use.c" -o "$tmp/proof_$form" 2>"$tmp/cc_$form" ||
         { bad "$form: the C does not compile [$(head -3 "$tmp/cc_$form")]"; continue; }
     "$tmp/proof_$form" || bad "$form: the program returns the wrong value"
 done

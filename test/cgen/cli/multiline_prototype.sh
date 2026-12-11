@@ -29,7 +29,7 @@ out=$("$BIN" -I "$tmp" --base-dir "$K" --stop-after=gen --dest-dir "$tmp/gen_30"
 [ $rc -eq 0 ] || bad "30 params: rc=$rc [$out]"
 grep -q "owner_validate($" "$tmp/gen_30/owner.h" || bad "30 params: owner.h does not hold the multi-line prototype"
 grep -q "requested_token_count_29" "$tmp/gen_30/owner.h" || bad "30 params: the last parameter is missing"
-cc -std=c2x -fsyntax-only -I "$tmp/gen_30" "$tmp/gen_30/owner.c" 2>"$tmp/cc_30" || bad "30 params: the C does not compile [$(head -3 "$tmp/cc_30")]"
+cc -std=c2x -D_POSIX_C_SOURCE=200809L -fsyntax-only -I "$tmp/gen_30" "$tmp/gen_30/owner.c" 2>"$tmp/cc_30" || bad "30 params: the C does not compile [$(head -3 "$tmp/cc_30")]"
 
 gen_proto 24
 out=$("$BIN" -I "$tmp" --base-dir "$K" --stop-after=gen --dest-dir "$tmp/gen_24" "$tmp/owner.k" 2>&1); rc=$?

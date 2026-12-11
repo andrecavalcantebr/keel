@@ -39,7 +39,7 @@ pub int main(void) {
     return (g() == 7 && outcome.ok(t)) ? 0 : 1;
 }
 EOF
-out=$("$BIN" --base-dir "$K" -I "$tmp" --dest-dir "$tmp/g" -std=c2x -Wall -Wextra -Werror "$tmp/app.k" -o "$tmp/app" 2>&1) ||
+out=$("$BIN" --base-dir "$K" -I "$tmp" --dest-dir "$tmp/g" -std=c2x -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror "$tmp/app.k" -o "$tmp/app" 2>&1) ||
     bad "cgen/cc failed [$(printf '%s\n' "$out" | grep -v 'info:' | head -3)]"
 grep -rq 'own\.mat\|app\.Rec' "$tmp/g" && bad "a qualified own name reached the C"
 [ $fail -eq 0 ] && { "$tmp/app" || bad "wrong result"; }

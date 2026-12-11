@@ -39,7 +39,7 @@ cat > "$tmp/proof.c" <<'EOF'
 #include "r3/r3_use.h"
 int main(void) { return r3_use_run(); }
 EOF
-cc -std=c2x -Wall -Werror -I "$tmp/out" "$tmp/proof.c" "$tmp/out/r3/r3_use.c" -o "$tmp/proof" 2>"$tmp/cc" ||
+cc -std=c2x -D_POSIX_C_SOURCE=200809L -Wall -Werror -I "$tmp/out" "$tmp/proof.c" "$tmp/out/r3/r3_use.c" -o "$tmp/proof" 2>"$tmp/cc" ||
     bad "the C does not compile [$(head -3 "$tmp/cc")]"
 [ $fail -eq 0 ] && { "$tmp/proof" || bad "wrong result"; }
 [ $fail -eq 0 ] && echo ok

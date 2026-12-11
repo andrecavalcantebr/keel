@@ -45,7 +45,7 @@ EOF
 for m in use use_scalar; do
     out=$("$BIN" --base-dir "$K" -I "$tmp" --stop-after=gen --dest-dir "$tmp/out_$m" "$tmp/t/$m.k" 2>&1); rc=$?
     [ $rc -eq 0 ] || bad "$m: cgen rc=$rc [$out]"
-    cc -std=c2x -fsyntax-only -Wall -Werror -I "$tmp/out_$m" "$tmp/out_$m/t/t_$m.c" 2>"$tmp/cc_$m" || bad "$m: the C does not compile [$(head -3 "$tmp/cc_$m")]"
+    cc -std=c2x -D_POSIX_C_SOURCE=200809L -fsyntax-only -Wall -Werror -I "$tmp/out_$m" "$tmp/out_$m/t/t_$m.c" 2>"$tmp/cc_$m" || bad "$m: the C does not compile [$(head -3 "$tmp/cc_$m")]"
 done
 h="$tmp/out_use/keel/keel_slice_const_t_use_record.h"
 grep -q 'keel_slice_const_t_use_record_from(const t_use_record \*p, size_t n)' "$h" || bad "from is not spelled with const t_use_record"

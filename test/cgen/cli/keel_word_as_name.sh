@@ -24,7 +24,7 @@ check() {
         *) bad "$name: lost the keel-name-shadowed warning [$out]" ;;
     esac
     grep -q "$grep_for" "$tmp/gen_$name/owner.h" || bad "$name: owner.h does not hold '$grep_for'"
-    cc -std=c2x -fsyntax-only -Wall -Werror -I "$tmp/gen_$name" "$tmp/gen_$name/owner.c" 2>"$tmp/cc_$name" \
+    cc -std=c2x -D_POSIX_C_SOURCE=200809L -fsyntax-only -Wall -Werror -I "$tmp/gen_$name" "$tmp/gen_$name/owner.c" 2>"$tmp/cc_$name" \
         || bad "$name: the C does not compile [$(head -3 "$tmp/cc_$name")]"
 }
 

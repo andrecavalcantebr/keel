@@ -36,7 +36,7 @@ pub u32 total(void) {
 }
 pub int main(void) { return total() == 10 ? 0 : 1; }
 EOF
-    out=$("$BIN" --base-dir "$K" -I "$tmp" --dest-dir "$tmp/g_$form" -std=c2x -Wall -Wextra -Wno-instance-field-access -Werror "$tmp/$form.k" -o "$tmp/$form" 2>&1) ||
+    out=$("$BIN" --base-dir "$K" -I "$tmp" --dest-dir "$tmp/g_$form" -std=c2x -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wno-instance-field-access -Werror "$tmp/$form.k" -o "$tmp/$form" 2>&1) ||
         { bad "$form: cgen/cc failed [$(printf '%s\n' "$out" | grep -v 'info:' | head -3)]"; continue; }
     printf '%s\n' "$out" | grep -q 'shadowed' && bad "$form: spurious shadow warning"
     "$tmp/$form" || bad "$form: wrong sum"

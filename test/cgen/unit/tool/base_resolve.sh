@@ -11,7 +11,7 @@ BIN=$(mktemp)
 WORK=$(mktemp -d)
 trap 'rm -f "$BIN"; rm -rf "$WORK"' EXIT
 
-gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -I tools/cgen/gen-k/tool -Wall -Wextra -O0 -g $SRC "$TESTMAIN" -o "$BIN" || {
+gcc -std=c2x -D_POSIX_C_SOURCE=200809L -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -I tools/cgen/gen-k/tool -Wall -Wextra -O0 -g $SRC "$TESTMAIN" -o "$BIN" || {
     echo "FAIL: compile error"
     exit 1
 }

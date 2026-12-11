@@ -44,13 +44,13 @@ printf 'module other;\npub int f(void) { return 0; }\n' > "$tmp/bad.k"
 [ $? -ne 0 ] && [ ! -f "$tmp/log" ] || bad "the compiler ran after a language error"
 
 # the real compiler: the abort of golden 033 reports the column's line
-"$BIN" -std=c2x --base-dir "$K" -I "$CASE" --dest-dir "$tmp/gen3" --main app.dbg -o "$tmp/dbg" "$CASE/app/dbg.k" >/dev/null 2>&1 || bad "real build failed"
+"$BIN" -std=c2x -D_POSIX_C_SOURCE=200809L --base-dir "$K" -I "$CASE" --dest-dir "$tmp/gen3" --main app.dbg -o "$tmp/dbg" "$CASE/app/dbg.k" >/dev/null 2>&1 || bad "real build failed"
 err=$(sh -c '"$0" 1 2>&1 >/dev/null' "$tmp/dbg" 2>/dev/null | head -n1)
 [ "$err" = "app/dbg.k:14: keel: extent-index-out-of-bounds" ] || bad "abort report: [$err]"
 
 # the depfile: what the compiler reported, and the closure of .k files, in one rule (§4.10)
 mkdir "$tmp/w" && (cd "$tmp/w" &&
-    "$BIN" -std=c2x --base-dir "$K" -I "$CASE" --dest-dir gen -MMD -c -o d.o "$CASE/app/dbg.k" >/dev/null 2>&1) || bad "-MMD build failed"
+    "$BIN" -std=c2x -D_POSIX_C_SOURCE=200809L --base-dir "$K" -I "$CASE" --dest-dir gen -MMD -c -o d.o "$CASE/app/dbg.k" >/dev/null 2>&1) || bad "-MMD build failed"
 dep=$tmp/w/d.d
 [ "$(grep -c '^[^ ].*:' "$dep")" = 1 ] || bad "the depfile has more than one rule"
 grep -q "gen/app/app_dbg.h" "$dep" || bad "the depfile lacks the headers the compiler reported"
@@ -60,7 +60,7 @@ grep -q "$K/keel/routine.k" "$dep" || bad "the depfile lacks a .k the module rea
 head -1 "$tmp/w/g.d" | grep -q '^tgt:' || bad "--stop-after=gen depfile target"
 
 # --instance is a unit of its own (§4.3): compiled to an object, with its depfile
-(cd "$tmp/w" && "$BIN" -std=c2x --base-dir "$K" --dest-dir gi -MMD -c --instance "keel.buffer.buffer i32" -o bi.o >/dev/null 2>&1) || bad "--instance -c failed"
+(cd "$tmp/w" && "$BIN" -std=c2x -D_POSIX_C_SOURCE=200809L --base-dir "$K" --dest-dir gi -MMD -c --instance "keel.buffer.buffer i32" -o bi.o >/dev/null 2>&1) || bad "--instance -c failed"
 [ -f "$tmp/w/bi.o" ] || bad "--instance -c wrote no object"
 head -1 "$tmp/w/bi.d" | grep -q '^bi.o:' || bad "--instance depfile target"
 grep -q "$K/keel/buffer.k" "$tmp/w/bi.d" || bad "--instance depfile lacks the generic's .k"

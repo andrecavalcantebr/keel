@@ -32,7 +32,7 @@ echo "\$@" > "$tmp/cc.log"
 exit 0
 EOF
 chmod +x "$tmp/fakecc"
-run() { "$BIN" --base-dir "$K" --cc="$tmp/fakecc" -I "$tmp" --dest-dir "$tmp/g" -std=c2x "$@" -c "$tmp/u.k" -o "$tmp/u.o" 2>"$tmp/err"; echo $?; }
+run() { "$BIN" --base-dir "$K" --cc="$tmp/fakecc" -I "$tmp" --dest-dir "$tmp/g" -std=c2x -D_POSIX_C_SOURCE=200809L "$@" -c "$tmp/u.k" -o "$tmp/u.o" 2>"$tmp/err"; echo $?; }
 
 rc=$(run);                                   [ "$rc" = 0 ] || bad "plain: exit $rc"
 grep -q 'return-may-escape' "$tmp/err" && grep -q 'injected-names' "$tmp/err" || bad "plain: a diagnostic is missing"

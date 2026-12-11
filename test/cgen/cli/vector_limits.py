@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as directory:
     env = dict(os.environ, ASAN_OPTIONS='detect_leaks=0')
     for roots_cap, args_cap in [(128, 256), (2, 4), (129, 260)]:
         binary = root / 'cgen'
-        subprocess.run(['gcc', '-std=c2x', '-Itools/cgen/src', '-Itools/cgen/gen', '-Itools/cgen/gen-k', '-Itools/cgen/gen-k/engine','-Itools/cgen/gen-k/tool',
+        subprocess.run(['gcc', '-std=c2x', '-D_POSIX_C_SOURCE=200809L', '-Itools/cgen/src', '-Itools/cgen/gen', '-Itools/cgen/gen-k', '-Itools/cgen/gen-k/engine','-Itools/cgen/gen-k/tool',
                         f'-DCGEN_CLI_ROOTS_CAP={roots_cap}', f'-DCGEN_CLI_ARGS_CAP={args_cap}',
                         '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-g',
                         *map(str, sources), '-o', str(binary)], check=True)

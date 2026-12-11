@@ -27,7 +27,7 @@ pub int main(void) {
     return (buffer.length(t) == 4 && buffer.length(u) == 2 && buffer.length(v) == 4) ? 0 : 1;
 }
 EOF
-out=$("$BIN" --base-dir "$K" -I "$tmp" --dest-dir "$tmp/g" -std=c2x -Wall -Wextra -Werror "$tmp/textmod.k" -o "$tmp/textmod" 2>&1) ||
+out=$("$BIN" --base-dir "$K" -I "$tmp" --dest-dir "$tmp/g" -std=c2x -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror "$tmp/textmod.k" -o "$tmp/textmod" 2>&1) ||
     bad "cgen/cc failed [$(printf '%s\n' "$out" | grep -v 'info:' | head -3)]"
 grep -q 'textmod_text.*= keel_buffer_u8_of(' "$tmp/g/textmod.c" || bad "the call is not keel_buffer_u8_of"
 grep -q 'text_of\|textmod_text_' "$tmp/g/textmod.c" && bad "an instance of the alias appeared"

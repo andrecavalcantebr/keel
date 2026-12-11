@@ -16,7 +16,7 @@ pub inline i32 pick(type T, i32 x) { return x; }
 pub inline size_t width(type T) { return sizeof(T); }
 pub int main(void) { return (pick(u32, 3) == 3 && width(u64) == 8) ? 0 : 1; }
 EOF
-out=$("$BIN" --base-dir "$K" -I "$tmp" --dest-dir "$tmp/g" -std=c2x -Wall -Wextra -Werror "$tmp/t.k" -o "$tmp/t" 2>&1) ||
+out=$("$BIN" --base-dir "$K" -I "$tmp" --dest-dir "$tmp/g" -std=c2x -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror "$tmp/t.k" -o "$tmp/t" 2>&1) ||
     bad "cgen/cc failed [$(printf '%s\n' "$out" | head -3)]"
 grep -q 'pick(size_t keel__T_size, size_t keel__T_align, i32 x) { (void)keel__T_size; (void)keel__T_align; return x; }' "$tmp/g/t.h" ||
     bad "pick lacks the void casts"

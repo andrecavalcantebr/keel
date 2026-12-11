@@ -8,7 +8,7 @@ CASE=$PWD/golden/cases/033-debug-more
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 fail=0
 bad() { echo "FAIL: $1"; fail=1; }
-run() { "$BIN" -std=c2x --base-dir "$K" -I "$CASE" --dest-dir "$tmp/gen" --stop-after=gen "$@" "$CASE/app/dbg.k" >/dev/null 2>&1; }
+run() { "$BIN" -std=c2x -D_POSIX_C_SOURCE=200809L --base-dir "$K" -I "$CASE" --dest-dir "$tmp/gen" --stop-after=gen "$@" "$CASE/app/dbg.k" >/dev/null 2>&1; }
 
 run || bad "first generation failed"
 f=$tmp/gen/app/app_dbg.c

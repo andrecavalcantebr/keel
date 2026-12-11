@@ -213,7 +213,7 @@ size_t isl_instances_in(Ctx *c, int t, int *out, size_t n, size_t cap, int depth
     if (k->module && k->name.len) {
         char prefix[K_SYMBOL_MAX];
         KSymbol modifier = { .kind = K_SYM_MODIFIER, .name = k->name, .origin = k->module };
-        size_t len = k_mangle_symbol(&modifier, (keel_slice_char){ sizeof prefix, prefix });
+        size_t len = names_mangle(&modifier, (keel_slice_char){ sizeof prefix, prefix });
         if (len < sizeof prefix) {
             const char *base = symbol;
             while (strncmp(base, prefix, len) || (base[len] && base[len] != '_')) {
@@ -683,7 +683,7 @@ void isl_instance_decl(Ctx *c, const KAstNode *n) {
         return;
     }
     isl_check_arguments(c, &spec, isl_tok(a, n->name_first));
-    const KSymbol *m = k_symbol_resolve(a->symbols, spec.modifier_name);
+    const KSymbol *m = names_resolve(a->symbols, spec.modifier_name);
     const KAst *home = m && m->origin ? isl_ast_of(c, m->origin) : NULL;
     if (!home) return;
     for (size_t i = 0; i < home->nodes.len; i++) {

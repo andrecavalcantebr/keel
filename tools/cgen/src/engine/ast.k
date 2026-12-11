@@ -1,16 +1,25 @@
-#include <string.h>
-#include <stdint.h>
-#include "engine/ast.h"
-#include "engine/parser/parser.h"
+module ast;
+import_c "engine/ast_types.h";
+import_c "engine/parser/parser.h";
+import_c <stdint.h>;
+import_c <string.h>;
+import lexer;
+import token;
+import group_depth;
+/* engine/ast.k — the file-level syntax tree: the declarations of a module, its imports, and the index
+ * of the names it declares (keel-spec §2.2). Level 1: the C bodies are the same, the names are the
+ * module's. k_lexemes stays C, in a `priv extern_c` block (keel-spec §2.3: its content is not
+ * translated). */
 
-static bool named(const KAst *a, size_t i, const char *s) {
-    return i < a->tokens.len && token_spelled(keel_buffer_KLexeme_ptr(&a->tokens, i)->token, s);
+priv bool named(const KAst *a, size_t i, const char *s) {
+    return i < a->tokens.len && token.spelled(keel_buffer_KLexeme_ptr(&a->tokens, i)->token, s);
 }
 
-static bool punct(const KAst *a, size_t i, const char *s) {
-    return i < a->tokens.len && token_is_punct(keel_buffer_KLexeme_ptr(&a->tokens, i)->token, s);
+priv bool punct(const KAst *a, size_t i, const char *s) {
+    return i < a->tokens.len && token.is_punct(keel_buffer_KLexeme_ptr(&a->tokens, i)->token, s);
 }
 
+priv extern_c {
 size_t k_lexemes(keel_slice_char source, KLexeme *out, size_t cap,
                  KDiagnosticSink *diagnostics) {
     KLexer lexer;
@@ -25,16 +34,17 @@ size_t k_lexemes(keel_slice_char source, KLexeme *out, size_t cap,
     }
     return n;
 }
+}
 
-static size_t balanced(const KAst *a, size_t i, const char *open, const char *close) {
+priv size_t balanced(const KAst *a, size_t i, const char *open, const char *close) {
     /* the braces of a body, counted per alternative of a conditional group (spec §2.4);
        the other pairs keep the plain count */
     if (strcmp(open, "{") == 0) {
         KGroupDepth gd;
-        group_depth_init(&gd, K_GROUP_KIND_BRACE);
+        group_depth.init(&gd, K_GROUP_KIND_BRACE);
         for (size_t j = i; j < a->tokens.len; j++) {
             const KLexeme *l = keel_buffer_KLexeme_ptr(&a->tokens, j);
-            group_depth_feed(&gd, l->token, l->pp_kind);
+            group_depth.feed(&gd, l->token, l->pp_kind);
             if (gd.depth == 0 && gd.groups == 0 && (punct(a, j, close) || l->pp_kind == TK_PP_ENDIF)) return j + 1;
         }
         return SIZE_MAX;
@@ -54,7 +64,7 @@ static size_t balanced(const KAst *a, size_t i, const char *open, const char *cl
    (k_scan_decl_keel does not yet handle a function's parameter group —
    parser.h's own note on it: "no trailing suffix ... yet" — so a declarator
    followed by '(' still has to be found this way). */
-static size_t declaration_end(const KAst *a, size_t i, size_t *body_first,
+priv size_t declaration_end(const KAst *a, size_t i, size_t *body_first,
                               size_t *body_end) {
     size_t paren = 0, bracket = 0;
     bool initializer = false;
@@ -80,24 +90,24 @@ static size_t declaration_end(const KAst *a, size_t i, size_t *body_first,
     return SIZE_MAX;
 }
 
-static bool append(KAst *a, KAstNode n) {
+priv bool append(KAst *a, KAstNode n) {
     return keel_buffer_KAstNode_push_1(&a->nodes, n) != NULL;
 }
 
-/* Re-enters the token stream at (*keel_buffer_KLexeme_ptr(&a->tokens, i)), through a throwaway lexer, so
+/* Re-enters the token stream at (*keel_buffer_KLexeme_ptr(&a->tokens, i)), through a throwaway lx, so
    the recognizers of engine/parser/parser.h — each written against a live KLexer,
    one lexer_next call at a time — can be called from here without
    re-lexing the file from its start. Diagnostics are NOT re-emitted through
    it (NULL sink): the whole file was already lexed once, with the real
-   sink, before k_parse_ast ever runs (tool/stop_parse.c) — this second,
+   sink, before ast.parse ever runs (tool/stop_parse.c) — this second,
    local lex, over the tail of the same source buffer, would just repeat
    them. Returns keel_buffer_KLexeme_ptr(&a->tokens, i)->token itself, read as the recognizers expect
-   ("first" already consumed), with `lexer` positioned right after it. */
-static KToken reenter(const KAst *a, size_t i, KLexer *lexer, TKPpKind *pp) {
+   ("first" already consumed), with `lx` positioned right after it. */
+priv child KToken reenter(const KAst *a, size_t i, parent KLexer *lx, TKPpKind *pp) {
     KToken t = keel_buffer_KLexeme_ptr(&a->tokens, i)->token;
     keel_slice_char rest = { (size_t)((a->source.ptr + a->source.len) - t.ptr), t.ptr };
-    lexer_init(lexer, rest, NULL);
-    return lexer_next(lexer, pp);
+    lexer.init(lx, rest, NULL);
+    return lexer.next(lx, pp);
 }
 
 /* The index, searching from `from`, of the first token whose spelling
@@ -107,13 +117,13 @@ static KToken reenter(const KAst *a, size_t i, KLexer *lexer, TKPpKind *pp) {
    names a byte position between two tokens, not the start of any real one,
    and this returns the token right after it — the same index for both ends,
    exactly the empty-range convention this file already used. */
-static size_t index_at(const KAst *a, size_t from, const char *ptr) {
+priv size_t index_at(const KAst *a, size_t from, const char *ptr) {
     size_t k = from;
     while (k < a->tokens.len && keel_buffer_KLexeme_ptr(&a->tokens, k)->token.ptr < ptr) k++;
     return k;
 }
 
-static bool parse(KAst *a,
+priv bool scan_file(KAst *a,
                   KSymbolTable *symbols, bool headers_only) {
     a->nodes.len = 0;
     a->module = 0;
@@ -125,14 +135,14 @@ static bool parse(KAst *a,
     while (i < n && keel_buffer_KLexeme_ptr(&a->tokens, i)->directive) i++;
     if (i >= n || !named(a, i, "module")) return false;
 
-    KLexer lexer;
+    KLexer lx;
     TKPpKind pp;
-    reenter(a, i, &lexer, &pp);
+    reenter(a, i, &lx, &pp);
     KModuleHeader header;
     KToken next;
     TKPpKind next_pp;
     bool capacity_hit;
-    if (!k_scan_module_decl(&lexer, &header, &next, &next_pp, &capacity_hit)) {
+    if (!k_scan_module_decl(&lx, &header, &next, &next_pp, &capacity_hit)) {
         a->error_token = i;
         a->error_is_capacity = capacity_hit;
         return false;
@@ -174,7 +184,7 @@ static bool parse(KAst *a,
     k_symtab_init(&local, symtab_storage, 256);
     KSymbolTable *symtab = symbols ? symbols : &local;
     /* The module's own name is the qualifier of its own symbols (spec §2.5): an entry without `origin`,
-       which only `k_symbol_resolve` reads, so `own.mat(C, R)` inside module `own` is the modifier. */
+       which only `names.resolve` reads, so `own.mat(C, R)` inside module `own` is the modifier. */
     k_symtab_insert(symtab, header.module_name, K_SYM_MODULE, 0);
 
     while (i < n) {
@@ -205,16 +215,16 @@ static bool parse(KAst *a,
 
         if (named(a, i, "import") || named(a, i, "import_c")) {
             bool c = named(a, i, "import_c");
-            reenter(a, i, &lexer, &pp);
+            reenter(a, i, &lx, &pp);
             if (c) {
                 KImportCDecl imp;
-                if (!k_scan_import_c(&lexer, &imp, &next, &next_pp)) return false;
+                if (!k_scan_import_c(&lx, &imp, &next, &next_pp)) return false;
                 node.kind = K_AST_IMPORT_C;
                 node.name_first = index_at(a, i, imp.header.ptr);
                 node.name_end = index_at(a, node.name_first, imp.header.ptr + imp.header.len);
             } else {
                 KImportDecl imp;
-                if (!k_scan_import(&lexer, &imp, &next, &next_pp)) return false;
+                if (!k_scan_import(&lx, &imp, &next, &next_pp)) return false;
                 if (named(a, start, "priv") || node.is_inline) return false;
                 node.kind = K_AST_IMPORT;
                 node.is_public = named(a, start, "pub");
@@ -230,17 +240,17 @@ static bool parse(KAst *a,
             node.end = declaration_end(a, i, &node.body_first, &node.body_end);
             if (node.end > n) return false;
         } else if (named(a, i, "extern_c")) {
-            reenter(a, i, &lexer, &pp);
+            reenter(a, i, &lx, &pp);
             KExternCDecl ext;
-            k_scan_extern_c(&lexer, &ext, &next, &next_pp);
+            k_scan_extern_c(&lx, &ext, &next, &next_pp);
             node.kind = K_AST_EXTERN_C;
             node.body_first = index_at(a, i, ext.body.ptr);
             node.body_end = index_at(a, node.body_first, ext.body.ptr + ext.body.len);
             node.end = index_at(a, node.body_end, next.ptr);
         } else if (named(a, i, "modifier")) {
-            reenter(a, i, &lexer, &pp);
+            reenter(a, i, &lx, &pp);
             KModifierDecl mdef;
-            if (!k_scan_modifier_decl(&lexer, module_arity, symtab, &mdef, &next, &next_pp))
+            if (!k_scan_modifier_decl(&lx, module_arity, symtab, &mdef, &next, &next_pp))
                 return false;
             keel_buffer_KSymbol_ptr(symtab, symtab->len-1)->dim_arity=(int)header.dim_count;
             node.kind = K_AST_MODIFIER;
@@ -257,9 +267,9 @@ static bool parse(KAst *a,
             node.kind = K_AST_TAGS;
             node.name_first = node.name_end = i + 1;
         } else if (named(a, i, "tags")) {
-            KToken kw = reenter(a, i, &lexer, &pp);
+            KToken kw = reenter(a, i, &lx, &pp);
             KTagsDecl tdef;
-            if (!k_scan_tags_decl(&lexer, kw, symtab, &tdef, &next, &next_pp)) {
+            if (!k_scan_tags_decl(&lx, kw, symtab, &tdef, &next, &next_pp)) {
                 if (tdef.over_limit) { a->error_token = i + 1; a->error_is_tags_limit = true; }
                 return false;
             }
@@ -269,9 +279,9 @@ static bool parse(KAst *a,
             node.end = index_at(a, node.name_end, next.ptr);
         } else if ((named(a, i, "struct") || named(a, i, "union")) &&
                    (punct(a,i+1,"{") || punct(a,i+2,"{"))) {
-            KToken kw = reenter(a, i, &lexer, &pp);
+            KToken kw = reenter(a, i, &lx, &pp);
             KStructDecl sdef;
-            if (!k_scan_struct_decl(&lexer, kw, symtab, &sdef, &next, &next_pp)) return false;
+            if (!k_scan_struct_decl(&lx, kw, symtab, &sdef, &next, &next_pp)) return false;
             size_t after_name = i;
             if (sdef.tag_name.len != 0) {
                 node.kind = K_AST_TYPE;
@@ -291,9 +301,9 @@ static bool parse(KAst *a,
                 node.name_end=index_at(a,node.name_first,sdef.names[k].ptr+sdef.names[k].len);
             }
         } else if (named(a, i, "array") && symbols) {
-            KToken kw=reenter(a,i,&lexer,&pp);
+            KToken kw=reenter(a,i,&lx,&pp);
             KArrayDecl decl;
-            if(!k_scan_decl_array(&lexer,kw,symtab,&decl,&next,&next_pp))return false;
+            if(!k_scan_decl_array(&lx,kw,symtab,&decl,&next,&next_pp))return false;
             node.kind=K_AST_VARIABLE;
             node.end=index_at(a,i,next.ptr);
             for(size_t k=0;k<decl.name_count;k++) {
@@ -304,10 +314,10 @@ static bool parse(KAst *a,
                 if(k+1<decl.name_count&&!append(a,node))return false;
             }
         } else if (named(a, i, "constexpr")) {
-            reenter(a, i, &lexer, &pp);
+            reenter(a, i, &lx, &pp);
             KConstexprDecl cdef;
             node.kind = K_AST_CONSTEXPR;
-            if (!k_scan_decl_constexpr(&lexer, symtab, &cdef, &next, &next_pp)) {
+            if (!k_scan_decl_constexpr(&lx, symtab, &cdef, &next, &next_pp)) {
                 /* `=` at the top with no name before it: kept unnamed, so the
                    collection can say why (constexpr-name-missing, nonscalar-constexpr) */
                 node.end = declaration_end(a, i, &node.body_first, &node.body_end);
@@ -321,9 +331,9 @@ static bool parse(KAst *a,
                 node.end = index_at(a, i, next.ptr);
             }
         } else if (named(a, i, "extent")) {
-            KToken kw = reenter(a, i, &lexer, &pp);
+            KToken kw = reenter(a, i, &lx, &pp);
             KExtentDecl edef;
-            if (k_scan_extent_decl(&lexer, kw, symtab, &edef, &next, &next_pp)) {
+            if (k_scan_extent_decl(&lx, kw, symtab, &edef, &next, &next_pp)) {
                 /* `extent struct X [...] {...};` declares the type X
                    (keel-spec §4.11); without this branch it fell to the
                    generic path and came out as a variable. */
@@ -344,19 +354,19 @@ static bool parse(KAst *a,
                 node.kind = K_AST_OPAQUE;
             }
         } else if (named(a, i, "protocol") && i + 2 < n &&
-                   token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i + 1)->token) &&
+                   token.is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i + 1)->token) &&
                    (named(a, i + 2, "type") || punct(a, i + 2, "["))) {
             /* decl-protocol (keel-spec §2.2, §5.1): `protocol` is contextual,
                so only `protocol NAME type` or `protocol NAME [` opens one */
-            KToken kw = reenter(a, i, &lexer, &pp);
+            KToken kw = reenter(a, i, &lx, &pp);
             KProtocolDecl pdef;
-            if (!k_scan_decl_protocol(&lexer, kw, symtab, &pdef, &next, &next_pp)) return false;
+            if (!k_scan_decl_protocol(&lx, kw, symtab, &pdef, &next, &next_pp)) return false;
             node.kind = K_AST_PROTOCOL;
             node.name_first = index_at(a, i, pdef.name.ptr);
             node.name_end = index_at(a, node.name_first, pdef.name.ptr + pdef.name.len);
             node.end = index_at(a, node.name_end, next.ptr);
         } else if (named(a, i, "instance") && i + 1 < n &&
-                   token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i + 1)->token)) {
+                   token.is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i + 1)->token)) {
             /* decl-instance (keel-spec §2.2, §4.3): `instance known-type ;`
                names no symbol; the span of the type is what the node keeps */
             node.end = declaration_end(a, i, &node.body_first, &node.body_end);
@@ -366,9 +376,9 @@ static bool parse(KAst *a,
             node.name_end = node.end;
             while (node.name_end > node.name_first && punct(a, node.name_end - 1, ";")) node.name_end--;
         } else if (named(a, i, "typedef")) {
-            KToken kw = reenter(a, i, &lexer, &pp);
+            KToken kw = reenter(a, i, &lx, &pp);
             KTypedefDecl tdef;
-            if (k_scan_decl_typedef(&lexer, kw, symtab, &tdef, &next, &next_pp) &&
+            if (k_scan_decl_typedef(&lx, kw, symtab, &tdef, &next, &next_pp) &&
                 tdef.name_count > 0) {
                 node.kind = K_AST_TYPE;
                 node.end = index_at(a, i, next.ptr);
@@ -406,16 +416,16 @@ static bool parse(KAst *a,
                ending in a suffix: `const char *NAMES[3]` and
                `array Person people[4]` named nothing at all, and a node
                with no name is skipped by the dump. */
-            KToken kw = reenter(a, i, &lexer, &pp);
+            KToken kw = reenter(a, i, &lx, &pp);
             const char *limit = node.end < n ? keel_buffer_KLexeme_ptr(&a->tokens, node.end)->token.ptr
                                              : a->source.ptr + a->source.len;
-            KToken begin = k_find_declarator_start(&lexer, kw, limit);
+            KToken begin = k_find_declarator_start(&lx, kw, limit);
             /* Prefer the imported/local signature over the C fallback:
                a modifier may consume several arguments before its declarator. */
-            KLexer typed=lexer; KToken type_first=kw,type_next={0};
-            while(token_spelled(type_first,"const")||token_spelled(type_first,"volatile")||
-                  token_spelled(type_first,"static")||token_spelled(type_first,"extern"))
-                type_first=lexer_next(&typed,&pp);
+            KLexer typed=lx; KToken type_first=kw,type_next={0};
+            while(token.spelled(type_first,"const")||token.spelled(type_first,"volatile")||
+                  token.spelled(type_first,"static")||token.spelled(type_first,"extern"))
+                type_first=lexer.next(&typed,&pp);
             KSpecifier spec;
             bool type_ok=k_scan_known_type(&typed,type_first,symtab,&spec,&type_next,&pp);
             /* Inside a generic, its own modifier can omit its arguments;
@@ -424,10 +434,10 @@ static bool parse(KAst *a,
             if (begin.len != 0) {
                 KToken tok = kw;
                 while (tok.len != 0 && tok.ptr < begin.ptr)
-                    tok = lexer_next(&lexer, &pp);
+                    tok = lexer.next(&lx, &pp);
                 KDeclarator declarator;
                 while (tok.len != 0 &&
-                    k_scan_declarator(&lexer, tok, &declarator, &next, &next_pp) &&
+                    k_scan_declarator(&lx, tok, &declarator, &next, &next_pp) &&
                     declarator.name.len != 0) {
                     size_t name_first = index_at(a, i, declarator.name.ptr);
                     size_t name_end = index_at(a, name_first,
@@ -440,14 +450,14 @@ static bool parse(KAst *a,
                         node.name_end = name_end;
                     }
                     if(node.kind==K_AST_FUNCTION)break;
-                    if(token_is_punct(next,"=")) {
+                    if(token.is_punct(next,"=")) {
                         static const char *const terms[]={",",";"}; size_t which;
-                        KToken value=lexer_next(&lexer,&next_pp);
-                        k_scan_opaque_until(&lexer,value,terms,2,&which,&next,&next_pp);
+                        KToken value=lexer.next(&lx,&next_pp);
+                        k_scan_opaque_until(&lx,value,terms,2,&which,&next,&next_pp);
                     }
-                    if(!token_is_punct(next,","))break;
+                    if(!token.is_punct(next,","))break;
                     if(!append(a,node))return false;
-                    tok=lexer_next(&lexer,&next_pp);
+                    tok=lexer.next(&lx,&next_pp);
                 }
             }
         }
@@ -464,56 +474,62 @@ static bool parse(KAst *a,
     return true;
 }
 
-bool k_parse_headers(KAst *a) {
-    return parse(a, NULL, true);
+pub bool parse_headers(KAst *a) {
+    return scan_file(a, NULL, true);
 }
-bool k_collect_ast(KAst *a, KSymbolTable *symbols) {
+pub bool collect(KAst *a, KSymbolTable *symbols) {
     a->symbols = symbols;
-    return parse(a, symbols, false);
+    return scan_file(a, symbols, false);
 }
-bool k_parse_ast(KAst *a) {
-    return parse(a, NULL, false);
+/* Caller supplies nodes via ast->nodes; each parse resets its length.
+ * Returns false on malformed/truncated input or insufficient capacity. */
+pub bool parse(KAst *a) {
+    return scan_file(a, NULL, false);
 }
 
 /* ---- the index of declared names (emit_core.c k_em_declared_at) ---- */
 
-static bool is_decl_node(const KAstNode *d) {
+priv bool is_decl_node(const KAstNode *d) {
     return (d->kind == K_AST_TYPE || d->kind == K_AST_TAGS || d->kind == K_AST_FUNCTION ||
             d->kind == K_AST_VARIABLE || d->kind == K_AST_CONSTEXPR) && d->name_first < d->name_end;
 }
 
-static size_t name_hash(const char *p, size_t len) {
+priv size_t name_hash(const char *p, size_t len) {
     size_t h = 1469598103934665603u;
     for (size_t i = 0; i < len; i++) h = (h ^ (unsigned char)p[i]) * 1099511628211u;
     return h;
 }
 
-size_t k_ast_decl_slots(const KAst *ast) {
+/* The slots ast.decl_slots needs for `a` (a power of two, at least twice the nodes). */
+pub size_t decl_slots(const KAst *a) {
     size_t n = 8;
-    while (n < 2 * (ast->nodes.len + 1)) n *= 2;
+    while (n < 2 * (a->nodes.len + 1)) n *= 2;
     return n;
 }
 
 /* Open addressing, entries are node index + 1 (0 is empty). Nodes are inserted in order, and equal
  * names follow one probe sequence, so a lookup meets the lowest node first. */
-void k_ast_index_decls(KAst *ast, size_t *slots, size_t n) {
-    for (size_t k = 0; k < ast->nodes.len; k++) {
-        const KAstNode *d = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+/* Indexes the declared names (types, tags, values) of the nodes in `slots`, ast.decl_slots(a)
+ * zeroed entries: k_em_declared_at then finds a name without scanning every node. */
+pub void index_decls(KAst *a, size_t *slots, size_t n) {
+    for (size_t k = 0; k < a->nodes.len; k++) {
+        const KAstNode *d = keel_buffer_KAstNode_ptr(&a->nodes, k);
         if (!is_decl_node(d)) continue;
-        keel_slice_char name = keel_buffer_KLexeme_ptr(&ast->tokens, d->name_first)->token;
+        keel_slice_char name = keel_buffer_KLexeme_ptr(&a->tokens, d->name_first)->token;
         size_t s = name_hash(name.ptr, name.len) & (n - 1);
         while (slots[s]) s = (s + 1) & (n - 1);
         slots[s] = k + 1;
     }
-    ast->decl_slots = slots;
-    ast->decl_slots_n = n;
+    a->decl_slots = slots;
+    a->decl_slots_n = n;
 }
 
-const KAstNode *k_ast_decl_named(const KAst *ast, const char *name, size_t len) {
-    size_t n = ast->decl_slots_n;
-    for (size_t s = name_hash(name, len) & (n - 1); ast->decl_slots[s]; s = (s + 1) & (n - 1)) {
-        const KAstNode *d = keel_buffer_KAstNode_ptr(&ast->nodes, ast->decl_slots[s] - 1);
-        keel_slice_char t = keel_buffer_KLexeme_ptr(&ast->tokens, d->name_first)->token;
+/* The first declaration, in node order, named like `name`; NULL when there is none. */
+pub const KAstNode *decl_named(const KAst *a, const char *name, size_t len) {
+    size_t n = a->decl_slots_n;
+    for (size_t s = name_hash(name, len) & (n - 1); a->decl_slots[s]; s = (s + 1) & (n - 1)) {
+        const KAstNode *d = keel_buffer_KAstNode_ptr(&a->nodes, a->decl_slots[s] - 1);
+        keel_slice_char t = keel_buffer_KLexeme_ptr(&a->tokens, d->name_first)->token;
         if (t.len == len && memcmp(t.ptr, name, len) == 0) return d;
     }
     return NULL;

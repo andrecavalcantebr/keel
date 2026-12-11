@@ -44,7 +44,7 @@ int main(void) {
     if (!tokens || !nodes) return 1;
     k_lexemes(source, tokens, count, NULL);
     KAst ast = { .source = source, .tokens = keel_buffer_KLexeme_of(tokens,count), .nodes = keel_buffer_KAstNode_from(nodes,count+1) };
-    if (!k_parse_ast(&ast)) return 1;
+    if (!ast_parse(&ast)) return 1;
     if (ast.nodes.len != 9 || nodes[0].kind != K_AST_MODULE ||
         nodes[0].type_end != nodes[0].type_first + 1 ||
         !token_is_ident_named(keel_buffer_KLexeme_ptr(&ast.tokens, nodes[0].type_first)->token, "T") ||

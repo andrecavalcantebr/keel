@@ -12,7 +12,7 @@
 /* .type.h: the typedefs, the opaque C, the import_c lines and the body of
  * `extern_c [type_h]`, each with its own .k line (cgen design §8.3). A line
  * shared by two constructions (two typedefs) is written once. */
-/* an K_AST_OPAQUE node that is a run of preprocessor directive lines (engine/ast.c):
+/* an K_AST_OPAQUE node that is a run of preprocessor directive lines (engine/ast.k):
  * a file-level directive goes to the .type.h, in its place among the types and
  * preserved (linguagem §4.1, rule 13; backend §4.1, row "diretiva de topo"): it
  * precedes the types that use it, and the .type.h is the one layer an instance of

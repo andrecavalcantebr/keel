@@ -78,7 +78,7 @@ bool k_em_over_protocol(const KAst *ast, const KAstNode *n) {
     for (size_t i = n->name_first + 1; i < n->body_first; i++) {
         KToken t = k_em_tok(ast, i);
         if (!token_is_ident(t)) continue;
-        const KSymbol *s = k_symbol_resolve_plain(ast->symbols, (keel_slice_char){ t.len, (char *)t.ptr });
+        const KSymbol *s = names_resolve_plain(ast->symbols, (keel_slice_char){ t.len, (char *)t.ptr });
         if (s && s->kind == K_SYM_PROTOCOL) return true;
     }
     return false;

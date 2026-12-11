@@ -50,7 +50,7 @@ static const KModule *ast_module(const Ctx *c, const KAst *home) {
 static void kt_compose(Ctx *c, int t, const KSymbol *modifier) {
     KType *k = isl_kt(c, t);
     char buf[K_SYMBOL_MAX];
-    size_t n = k_mangle_symbol(modifier, (keel_slice_char){ sizeof buf, buf });
+    size_t n = names_mangle(modifier, (keel_slice_char){ sizeof buf, buf });
     if (n > sizeof buf) return;
     for (int i = 0; i < k->argc; i++) {
         const char *s = isl_kt_symbol(c, k->arg[i]);
@@ -70,7 +70,7 @@ static void kt_compose(Ctx *c, int t, const KSymbol *modifier) {
 static bool target_is_instance(const KAst *a, const KSpecifier *spec) {
     if (spec->kind == K_SPEC_MODIFIER) return true;
     if (spec->kind != K_SPEC_NAMED_TYPE) return false;
-    const KSymbol *s = k_symbol_resolve(a->symbols, spec->type_name);
+    const KSymbol *s = names_resolve(a->symbols, spec->type_name);
     return s && s->kind == K_SYM_TYPE && s->alias.len;
 }
 
@@ -78,7 +78,7 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
     int t = isl_kt_new(c);
     if (t < 0) return -1;
     char sym[K_SYMBOL_MAX];
-    size_t n = k_spec_symbol(text, symbols, sym, sizeof sym);
+    size_t n = instances_spec_symbol(text, symbols, sym, sizeof sym);
     if (n != SIZE_MAX) isl_kt_set_symbol(isl_kt(c, t), sym, n);
     isl_kt(c, t)->spell = text;
     KLexer lexer;
@@ -94,7 +94,7 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
         KLexer peek = lexer;
         TKPpKind peek_pp = pp;
         KToken after = lexer_next(&peek, &peek_pp);
-        if (k_c_arith_word(first) || (token_is_c_word_named(first, "char") && k_c_arith_word(after)))
+        if (names_c_arith_word(first) || (token_is_c_word_named(first, "char") && names_c_arith_word(after)))
             isl_kt(c, t)->spell = (keel_slice_char){0};
         /* a `struct` the module declares has its tag renamed (`struct recs_Person`): the instance spells it by its symbol */
         const char *kw = token_is_c_word_named(first, "struct") ? "struct" : token_is_c_word_named(first, "union") ? "union"
@@ -108,7 +108,7 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
         return t;
     }
     if (spec.kind == K_SPEC_NAMED_TYPE) {
-        const KSymbol *s = k_symbol_resolve(symbols, spec.type_name);
+        const KSymbol *s = names_resolve(symbols, spec.type_name);
         /* `typedef buffer u8 text;`: the name stands for that instance, written in the module that declares it.
          * A typedef is transparent all the way down (`typedef slice.cursor cursor;` over `pub typedef struct
          * {...} cursor;`, neither a modifier): any recognized kind the chase reaches is the real type, not just
@@ -122,12 +122,12 @@ static int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slic
                 return al;
             }
         }
-        isl_kt(c, t)->kind = k_primitive_name(spec.type_name) ? KT_PRIM : KT_NAMED;
+        isl_kt(c, t)->kind = names_primitive(spec.type_name) ? KT_PRIM : KT_NAMED;
         if (isl_kt(c, t)->kind == KT_PRIM) kt_own_spell(isl_kt(c, t));
         if (s) { isl_kt(c, t)->module = s->origin; isl_kt(c, t)->name = s->name; }
         return t;
     }
-    const KSymbol *m = k_symbol_resolve(symbols, spec.modifier_name);
+    const KSymbol *m = names_resolve(symbols, spec.modifier_name);
     isl_kt(c, t)->kind = KT_MODIFIER;
     if (m) { isl_kt(c, t)->module = m->origin; isl_kt(c, t)->name = m->name; }
     for (size_t i = 0; i < spec.arg_count; i++) {
@@ -159,7 +159,7 @@ static int kt_of_local(Ctx *c, const Local *l) {
         t = c->proto_mode ? kt_copy(c, 0) : isl_kt_new(c);   /* the protocol parameter: the concrete type */
     } else if (l->spec.kind == K_SPEC_NONE) {
         t = isl_kt_new(c);
-    } else if (c->proto_mode && !k_symbol_resolve(c->ast->symbols, l->spec.text)) {
+    } else if (c->proto_mode && !names_resolve(c->ast->symbols, l->spec.text)) {
         t = kt_copy(c, 0);                            /* the protocol parameter: the concrete type */
     } else if (c->inst_mode) {
         t = isl_kt_from_home(c, c->ast, l->spec.text, 0);
@@ -211,7 +211,7 @@ static bool kt_apply_dims(Ctx *c, const KAst *home, int inst, int t, const KSymb
         }
     }
     char buf[K_SYMBOL_MAX];
-    size_t n = k_mangle_symbol(modifier, (keel_slice_char){ sizeof buf, buf });
+    size_t n = names_mangle(modifier, (keel_slice_char){ sizeof buf, buf });
     if (n >= sizeof buf) return false;
     for (size_t i = 0; i < spec->dim_count; i++) {
         keel_slice_char d = spec->dims[i];
@@ -298,7 +298,7 @@ static int kt_invert_dims(Ctx *c, const KAst *home, const KModule *module, const
     k->name = modifier->name;
     for (int i = 0; i < arg->argc; i++) k->arg[k->argc++] = kt_copy(c, arg->arg[i]);
     char buf[K_SYMBOL_MAX];
-    size_t n = k_mangle_symbol(modifier, (keel_slice_char){ sizeof buf, buf });
+    size_t n = names_mangle(modifier, (keel_slice_char){ sizeof buf, buf });
     if (n >= sizeof buf) return -1;
     for (size_t d = 0; d < nd; d++) {
         if (n + 1 + val[d].len >= sizeof buf) return -1;
@@ -339,11 +339,11 @@ static int kt_sibling(Ctx *c, const KAst *home, int inst, KToken name) {
     if (t < 0) return -1;
     KType *k = isl_kt(c, t);
     if (inst < 0 || !k->name.len || k_symtab_same_name(k->name, name)) return t;
-    const KSymbol *from = k_symbol_resolve(home->symbols, k->name), *to = k_symbol_resolve(home->symbols, name);
+    const KSymbol *from = names_resolve(home->symbols, k->name), *to = names_resolve(home->symbols, name);
     if (!from || !to || from->kind != K_SYM_MODIFIER || to->kind != K_SYM_MODIFIER) return t;
     char old[K_SYMBOL_MAX], now[K_SYMBOL_MAX];
-    size_t on = k_mangle_symbol(from, (keel_slice_char){ sizeof old, old });
-    size_t nn = k_mangle_symbol(to, (keel_slice_char){ sizeof now, now });
+    size_t on = names_mangle(from, (keel_slice_char){ sizeof old, old });
+    size_t nn = names_mangle(to, (keel_slice_char){ sizeof now, now });
     size_t len = strlen(k->symbol);
     if (on >= sizeof old || nn >= sizeof now || on > len || memcmp(k->symbol, old, on) != 0 || nn + (len - on) >= sizeof k->symbol)
         return t;
@@ -360,7 +360,7 @@ static int kt_sibling(Ctx *c, const KAst *home, int inst, KToken name) {
 static int kt_argument_from_home(Ctx *c, const KAst *home, keel_slice_char text, int inst) {
     int arg = isl_kt_from_home(c, home, text, inst);
     if (arg >= 0 && isl_kt(c, arg)->kind == KT_NAMED) {
-        const KSymbol *s = k_symbol_resolve(home->symbols, isl_kt(c, arg)->name);
+        const KSymbol *s = names_resolve(home->symbols, isl_kt(c, arg)->name);
         if (s && s->kind == K_SYM_TYPE && s->alias.len)
             return isl_kt_from_text(c, home->symbols, text);
     }
@@ -391,7 +391,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
         TKPpKind lpp;
         KToken head = isl_enter_text(body, &look, &lpp);
         keel_slice_char qualified = k_scan_qualified_name(&look, head, &rest, &lpp);
-        const KSymbol *s = rest.len ? NULL : k_symbol_resolve(home->symbols, qualified);
+        const KSymbol *s = rest.len ? NULL : names_resolve(home->symbols, qualified);
         if (s && s->kind == K_SYM_MODIFIER && s->origin) {
             int t = isl_kt_new(c);
             if (t < 0) return -1;
@@ -429,14 +429,14 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
                 if (q->kind == K_SYM_TYPE && k_symtab_same_name(q->name, first) && q->origin &&
                     q->origin->ast == home) {
                     char buf[K_SYMBOL_MAX];
-                    size_t n = k_mangle_symbol(q, (keel_slice_char){ sizeof buf, buf });
+                    size_t n = names_mangle(q, (keel_slice_char){ sizeof buf, buf });
                     if (n < sizeof buf) isl_kt_set_symbol(isl_kt(c, t), buf, n);
                     isl_kt(c, t)->module = q->origin;
                 }
             }
             return t;
         }
-        const KSymbol *s = k_symbol_resolve(home->symbols, first);
+        const KSymbol *s = names_resolve(home->symbols, first);
         if (s && s->kind == K_SYM_MODIFIER && s->origin) {
             int t = isl_kt_new(c);
             if (t < 0) return -1;
@@ -462,7 +462,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
         spec.kind != K_SPEC_MODIFIER) {
         /* `outcome buffer` in keel.buffer: a one-argument modifier over the
            module's own modifier, written bare, which the scanner does not take */
-        const KSymbol *m = token_is_ident(head) ? k_symbol_resolve(home->symbols, head) : NULL;
+        const KSymbol *m = token_is_ident(head) ? names_resolve(home->symbols, head) : NULL;
         if (m && m->kind == K_SYM_MODIFIER && m->origin && m->arity - m->dim_arity == 1) {
             keel_slice_char rest = { (size_t)(body.ptr + body.len - after.ptr), after.ptr };
             int arg = kt_argument_from_home(c, home, rest, inst);
@@ -478,7 +478,7 @@ static int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text
         }
         return isl_kt_from_text(c, home->symbols, text);
     }
-    const KSymbol *m = k_symbol_resolve(home->symbols, spec.modifier_name);
+    const KSymbol *m = names_resolve(home->symbols, spec.modifier_name);
     if (!m || !m->origin) return -1;
     int t = isl_kt_new(c);
     if (t < 0) return -1;
@@ -965,7 +965,7 @@ static bool erased_type_arg_foreign(const Ctx *c, Range r) {
     for (size_t j = r.first; j < r.end; j++) if (isl_punct(a, j, ".")) return true;
     if (r.end != r.first + 1 || !isl_ident(a, r.first)) return false;
     KToken t = isl_tok(a, r.first);
-    if (k_primitive_name((keel_slice_char){ t.len, (char *)t.ptr })) return false;
+    if (names_primitive((keel_slice_char){ t.len, (char *)t.ptr })) return false;
     if (isl_binder(a, (keel_slice_char){ t.len, (char *)t.ptr })) return false;   /* this file's own `module` line */
     for (size_t k = 0; k < a->nodes.len; k++) {
         const KAstNode *n = isl_node_at(a, k);
@@ -1256,7 +1256,7 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
 
     int inst = -1;                                  /* the instance of the module the verb belongs to */
     bool direct = false;                            /* the object is the modifier itself */
-    bool named = false;                             /* inst came from isl_kt_from_text: its own symbol (k_spec_symbol,
+    bool named = false;                             /* inst came from isl_kt_from_text: its own symbol (instances_spec_symbol,
                                                          dims included, spec §4.9) names it, not module_instance_prefix's
                                                          module+type-args reconstruction — kt_find's (the `nested` case)
                                                          does not: its `symbol` is not the whole instance's */
@@ -1297,7 +1297,7 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
                 if (kt_param_dims_paren(home, &sig.p[recv], &dims_open)) {
                     size_t dims_close = isl_close_paren(home, dims_open, home->tokens.len);
                     const KSymbol *rm = dims_close == SIZE_MAX ? NULL
-                        : k_symbol_resolve(home->symbols, isl_tok(home, dims_open - 1));
+                        : names_resolve(home->symbols, isl_tok(home, dims_open - 1));
                     int solved = rm ? kt_invert_dims(c, home, module, rm, ok, dims_open, dims_close) : -1;
                     if (solved >= 0) inst = solved;
                 }
@@ -1399,7 +1399,7 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
                            function of this very file is not its own import (ast_module is null).
                            The concrete type is this instance, in its own module: the closure
                            needs both to resolve the function's body over it (backend §5.19) */
-                        const KSymbol *fs = k_symbol_resolve(a->symbols, name);
+                        const KSymbol *fs = names_resolve(a->symbols, name);
                         const KModule *proto_module = fs && fs->origin ? fs->origin : ast_module(c, proto_home);
                         if (module && proto_module)
                             isl_record_protocol_seed_plain(c, fn.s, proto_module, module, own.s, own.n, name);
@@ -1423,7 +1423,7 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
             if (!*isl_kt(c, inst)->symbol) return -1;
             isl_put_str(&t, isl_kt(c, inst)->symbol);
         } else if (named && *isl_kt(c, inst)->symbol) {
-            /* already named (k_spec_symbol, isl_kt_from_text): a dim binder's value is not
+            /* already named (instances_spec_symbol, isl_kt_from_text): a dim binder's value is not
                one of KType.arg (module_instance_prefix only knows those), so an instance
                found by selection or by the call's target — not `direct`, a container of the
                instance itself — would lose it (spec §4.9) */
@@ -1460,7 +1460,7 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
                this file's own: `ast_module` cannot find it (it is not its own import),
                but the function's own symbol already carries the right module (the
                same way a locally declared type's does, isl_kt_from_text above) */
-            const KSymbol *fs = k_symbol_resolve(a->symbols, name);
+            const KSymbol *fs = names_resolve(a->symbols, name);
             const KModule *proto_module = fs && fs->origin ? fs->origin : ast_module(c, proto_home);
             if (concrete_module && proto_module) {
                 Text fn = { .ok = true };
@@ -1624,10 +1624,10 @@ bool isl_tag_qualified(Ctx *c, size_t i) {
         isl_emit(c, K_ISLAND_NAME, i, &t);
         return true;
     }
-    const KSymbol *s = a->symbols ? k_symbol_resolve(a->symbols, set) : NULL;
+    const KSymbol *s = a->symbols ? names_resolve(a->symbols, set) : NULL;
     if (s && s->kind == K_SYM_TAGS && s->origin && s->origin->ast && tags_has_item(s->origin->ast, set, item)) {
         char sym[K_DETAIL_MAX];
-        size_t n = k_mangle_symbol(s, (keel_slice_char){ sizeof sym, sym });
+        size_t n = names_mangle(s, (keel_slice_char){ sizeof sym, sym });
         if (n > sizeof sym) return false;
         Text t = { .ok = true };
         isl_put_glued(&t, a, i, i + 3);
@@ -1649,7 +1649,7 @@ void isl_name_island(Ctx *c, size_t i) {
     Text t = { .ok = true };
     isl_put(&t, name.ptr, name.len);
     isl_put_str(&t, " \xe2\x86\x92 ");
-    const KSymbol *s = k_symbol_resolve(a->symbols, name);
+    const KSymbol *s = names_resolve(a->symbols, name);
     if (s && (s->kind == K_SYM_CONSTANT || s->kind == K_SYM_VARIABLE || s->kind == K_SYM_FUNCTION) && s->origin) {
         if (c->check_draft_uses && !c->quiet && s->kind == K_SYM_FUNCTION &&
             draft_only_name(s->origin->ast ? s->origin->ast : a, name, false)) {
@@ -1657,7 +1657,7 @@ void isl_name_island(Ctx *c, size_t i) {
             return;
         }
         char sym[K_DETAIL_MAX];
-        size_t n = k_mangle_symbol(s, (keel_slice_char){ sizeof sym, sym });
+        size_t n = names_mangle(s, (keel_slice_char){ sizeof sym, sym });
         if (n > sizeof sym) return;
         isl_put(&t, sym, n);
     } else if (!tag_value(a, name, &t)) {
@@ -1707,10 +1707,10 @@ size_t isl_own_qualified_name(Ctx *c, size_t i) {
         declared = (d->kind == K_AST_FUNCTION || d->kind == K_AST_VARIABLE || d->kind == K_AST_CONSTEXPR) &&
                    d->name_first < d->name_end && k_symtab_same_name(isl_tok(a, d->name_first), member);
     }
-    const KSymbol *s = declared ? k_symbol_resolve(a->symbols, member) : NULL;
+    const KSymbol *s = declared ? names_resolve(a->symbols, member) : NULL;
     if (!s || !s->origin || (s->kind != K_SYM_FUNCTION && s->kind != K_SYM_VARIABLE && s->kind != K_SYM_CONSTANT)) return 0;
     char sym[K_DETAIL_MAX];
-    size_t n = k_mangle_symbol(s, (keel_slice_char){ sizeof sym, sym });
+    size_t n = names_mangle(s, (keel_slice_char){ sizeof sym, sym });
     if (n > sizeof sym) return 0;
     Text t = { .ok = true };
     isl_put_glued(&t, a, i, i + q + 2);
@@ -1749,7 +1749,7 @@ size_t isl_qualified_name(Ctx *c, size_t i, size_t qlen, const KModule *module) 
             return qlen + 1;
         }
         char sym[K_DETAIL_MAX];
-        size_t n = k_mangle_symbol(found, (keel_slice_char){ sizeof sym, sym });
+        size_t n = names_mangle(found, (keel_slice_char){ sizeof sym, sym });
         if (n > sizeof sym) return qlen + 1;
         isl_put(&t, sym, n);
         if (end == dot + 4) {
@@ -1786,7 +1786,7 @@ size_t isl_qualified_name(Ctx *c, size_t i, size_t qlen, const KModule *module) 
 
 bool isl_is_arena(const KAst *a, const KSpecifier *spec) {
     if (spec->kind != K_SPEC_NAMED_TYPE) return false;
-    const KSymbol *s = k_symbol_resolve(a->symbols, spec->type_name);
+    const KSymbol *s = names_resolve(a->symbols, spec->type_name);
     return s && s->kind == K_SYM_TYPE && s->origin &&
            k_symtab_same_name(s->origin->name, diag_text("keel.arena")) &&
            k_symtab_same_name(s->name, diag_text("arena"));
@@ -1861,7 +1861,7 @@ size_t isl_declaration(Ctx *c, size_t i, const KSpecifier *spec, KLexer *lexer, 
     isl_check_arguments(c, spec, isl_tok(a, i));
     size_t end = isl_index_at(a, i, spec->text.ptr + spec->text.len);
 
-    bool primitive = spec->kind == K_SPEC_NAMED_TYPE && k_primitive_name(spec->type_name);
+    bool primitive = spec->kind == K_SPEC_NAMED_TYPE && names_primitive(spec->type_name);
     if (!primitive) {
         char sym[K_DETAIL_MAX];
         size_t n = SIZE_MAX;
@@ -1876,10 +1876,10 @@ size_t isl_declaration(Ctx *c, size_t i, const KSpecifier *spec, KLexer *lexer, 
             bool c_type = t >= 0 && (isl_kt(c, t)->kind == KT_PRIM || (!isl_kt(c, t)->module && isl_kt(c, t)->kind != KT_MODIFIER));
             if (kl && kl < sizeof sym && !c_type) { memcpy(sym, ks, kl); n = kl; }
             isl_resolution_end(c);
-        } else if (spec->kind == K_SPEC_MODIFIER) n = k_spec_symbol(spec->text, a->symbols, sym, sizeof sym);
+        } else if (spec->kind == K_SPEC_MODIFIER) n = instances_spec_symbol(spec->text, a->symbols, sym, sizeof sym);
         else {
-            const KSymbol *s = k_symbol_resolve(a->symbols, spec->type_name);
-            if (s && s->origin) n = k_mangle_symbol(s, (keel_slice_char){ sizeof sym, sym });
+            const KSymbol *s = names_resolve(a->symbols, spec->type_name);
+            if (s && s->origin) n = names_mangle(s, (keel_slice_char){ sizeof sym, sym });
         }
         if (n <= sizeof sym) {
             Text t = { .ok = true };

@@ -173,7 +173,7 @@ size_t k_em_header_of_module(const KAst *ast, const KModule *owner, const char *
         bool share = false;
         for (size_t k = 0; k < gm->symbol_count && !share; k++) {
             char ms[NAME_CAP];
-            size_t ml = k_mangle_symbol(&gm->symbols[k], (keel_slice_char){ sizeof ms, ms });
+            size_t ml = names_mangle(&gm->symbols[k], (keel_slice_char){ sizeof ms, ms });
             share = ml == len && memcmp(ms, sym, len) == 0;
         }
         for (size_t k = 0; gm->ast == ast && k < ast->nodes.len && !share; k++) {   /* the module's own share */
@@ -281,13 +281,13 @@ bool k_em_own_instance(const Emit *e, const char *sym, size_t len) {
  * (`typedef struct X X;` would name another type), so a pointer to it needs the definition */
 bool k_em_sym_is_tags_named(const KAst *ast, const char *sym, size_t len, const char *written, size_t wlen) {
     /* the written name (`corot.Status`) may be known to the table only qualified */
-    const KSymbol *w = written && ast->symbols ? k_symbol_resolve(ast->symbols, (keel_slice_char){ wlen, (char *)written }) : NULL;
+    const KSymbol *w = written && ast->symbols ? names_resolve(ast->symbols, (keel_slice_char){ wlen, (char *)written }) : NULL;
     if (w && w->kind == K_SYM_TAGS) return true;
     for (size_t i = 0; ast->symbols && i < ast->symbols->len; i++) {
         const KSymbol *s = keel_buffer_KSymbol_ptr(ast->symbols, i);
         char ms[NAME_CAP];
         if (s->kind != K_SYM_TAGS) continue;
-        size_t ml = k_mangle_symbol(s, (keel_slice_char){ sizeof ms, ms });
+        size_t ml = names_mangle(s, (keel_slice_char){ sizeof ms, ms });
         if (ml == len && memcmp(ms, sym, len) == 0) return true;
     }
     return false;

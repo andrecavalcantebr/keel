@@ -211,18 +211,18 @@ static bool scan_argument(KLexer *lexer, const KSymbolTable *symtab, int depth,
         if (!token_is_ident(*tok)) return false;
         keel_slice_char name = k_scan_qualified_name(lexer, *tok, tok, pp);
         to = name.ptr + name.len;
-    } else if (k_c_arith_word(*tok) || token_is_c_word_named(*tok, "char")) {
+    } else if (names_c_arith_word(*tok) || token_is_c_word_named(*tok, "char")) {
         /* base-type: the C words that make one type, `unsigned char`, `long long` (a run with no keel type,
            like `long`, is no argument) */
         KToken run[8];
         size_t n = 0;
         to = tok->ptr;
-        while (n < 8 && (k_c_arith_word(*tok) || token_is_c_word_named(*tok, "char"))) {
+        while (n < 8 && (names_c_arith_word(*tok) || token_is_c_word_named(*tok, "char"))) {
             run[n++] = *tok;
             to = tok->ptr + tok->len;
             *tok = lexer_next(lexer, pp);
         }
-        if (!k_c_words_primitive(run, n)) return false;
+        if (!names_c_words_primitive(run, n)) return false;
     } else if (token_is_c_word_named(*tok, "bool") ||
                token_is_c_word_named(*tok, "void")) {
         to = tok->ptr + tok->len;
@@ -230,8 +230,8 @@ static bool scan_argument(KLexer *lexer, const KSymbolTable *symtab, int depth,
     } else if (token_is_ident(*tok)) {
         KLexer look=*lexer; KToken after; TKPpKind look_pp;
         keel_slice_char qualified=k_scan_qualified_name(&look,*tok,&after,&look_pp);
-        const KSymbol *sym = k_symbol_resolve(symtab, qualified);
-        const char *primitive=k_primitive_name(qualified);
+        const KSymbol *sym = names_resolve(symtab, qualified);
+        const char *primitive=names_primitive(qualified);
         if (!sym && primitive) { *lexer=look; *tok=after; *pp=look_pp;
             to=qualified.ptr+qualified.len; goto trailing; }
         if (sym == NULL) return false;   /* not a keel argument */
@@ -273,7 +273,7 @@ static bool scan_known_type(KLexer *lexer, KToken first, const KSymbolTable *sym
 
     KLexer look=*lexer; KToken after; TKPpKind look_pp;
     keel_slice_char qualified=k_scan_qualified_name(&look,first,&after,&look_pp);
-    const KSymbol *sym = k_symbol_resolve(symtab, qualified);
+    const KSymbol *sym = names_resolve(symtab, qualified);
     if (sym == NULL) return true;   /* nothing consumed; *next_out untouched */
 
     if (sym->kind == K_SYM_TYPE || sym->kind == K_SYM_TAGS) {

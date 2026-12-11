@@ -19,11 +19,11 @@ int main(void) {
     KAst ast={.source={sizeof text-1,text},
         .tokens=keel_buffer_KLexeme_of(tokens,count),
         .nodes=keel_buffer_KAstNode_from(nodes,1)};
-    assert(!k_parse_ast(&ast));
+    assert(!ast_parse(&ast));
     assert(ast.nodes.len==1 && ast.nodes.cap==1);
     ast.nodes=keel_buffer_KAstNode_from(nodes,2);
-    assert(k_parse_ast(&ast) && ast.nodes.len==2);
-    assert(k_parse_ast(&ast) && ast.nodes.len==2); /* reset, not append */
+    assert(ast_parse(&ast) && ast.nodes.len==2);
+    assert(ast_parse(&ast) && ast.nodes.len==2); /* reset, not append */
     assert(keel_buffer_KAstNode_ptr(&ast.nodes,1)->kind==K_AST_VARIABLE);
     puts("ok");
 }

@@ -69,7 +69,7 @@ static size_t span_end(const KAst *ast, size_t anchor, const Detail *d) {
 static const KModule *qualifier_at(const KAst *ast, size_t first, size_t last, bool published) {
     KToken start = k_em_tok(ast, first), end = k_em_tok(ast, last);
     keel_slice_char name = { (size_t)(end.ptr + end.len - start.ptr), start.ptr };
-    return k_module_qualifier(ast->symbols, name, published);
+    return names_module_qualifier(ast->symbols, name, published);
 }
 
 /* A published path names the owner even when a direct import has the same
@@ -213,7 +213,7 @@ static const KAst *callee_module(const KAst *ast, size_t anchor, size_t end, siz
     }
     if (end - anchor != 1) return NULL;
     KToken f = k_em_tok(ast, anchor);
-    const KSymbol *s = k_symbol_resolve(ast->symbols, (keel_slice_char){ f.len, (char *)f.ptr });
+    const KSymbol *s = names_resolve(ast->symbols, (keel_slice_char){ f.len, (char *)f.ptr });
     if (s && s->kind == K_SYM_FUNCTION && s->origin) return s->origin->ast;
     for (size_t k = 0; k < ast->nodes.len; k++) {   /* a verb of this module */
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);

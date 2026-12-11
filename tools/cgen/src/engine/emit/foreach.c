@@ -172,7 +172,7 @@ static bool read_body(const KAst *ast, size_t close, size_t *body, size_t *last,
 static bool ptr_overloaded_of(const KAst *ast, const char *name, size_t len, bool *known) {
     *known = false;
     if (!ast->symbols || len == 0) return false;
-    const KSymbol *s = k_symbol_resolve(ast->symbols, (keel_slice_char){ len, (char *)name });
+    const KSymbol *s = names_resolve(ast->symbols, (keel_slice_char){ len, (char *)name });
     if (!s || s->kind != K_SYM_MODIFIER || !s->origin || !s->origin->ast) return false;
     *known = true;
     return k_em_name_overloaded(s->origin->ast, "ptr", 3);

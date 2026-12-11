@@ -129,7 +129,7 @@ const KAstNode *k_em_declared_at(const Emit *e, size_t i) {
     const KAst *ast = e->ast;
     if (i > 0 && (k_em_text_is(k_em_tok(ast, i - 1), ".") || k_em_text_is(k_em_tok(ast, i - 1), "->"))) return NULL;
     KToken t = k_em_tok(ast, i);
-    if (ast->decl_slots) return k_ast_decl_named(ast, t.ptr, t.len);
+    if (ast->decl_slots) return ast_decl_named(ast, t.ptr, t.len);
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *d = keel_buffer_KAstNode_ptr(&ast->nodes, k);
         if (d->kind != K_AST_TYPE && d->kind != K_AST_TAGS && !k_em_declares_value(d->kind)) continue;

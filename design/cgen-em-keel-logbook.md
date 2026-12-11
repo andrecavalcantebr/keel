@@ -312,3 +312,28 @@ conversão dos corpos e a renomeação das 280 chamadas, em 8 minutos, 51 chamad
   deu ao Haiku o que ele precisava para terminar sozinho, e as dúvidas dele vieram como
   perguntas, não como chutes. (c) O melhor retorno do Haiku aqui foi o relatório de
   dificuldades, que é o material deste diário.
+
+## Fase 1 — `names`, `instances`, `ast` (0.6.0, 2026-12-11)
+
+Segundo cartão (`L2-names-instances-ast.md`, relatório ao lado): as três folhas de dados do
+motor. O Haiku levou 17 minutos e 51 chamadas; o retrato de 228 fontes confere e a suíte passa.
+
+- **O que portou.** `names` (8 funções), `instances` (2), `ast` (6), nível 1. `ast.h` virou
+  `ast_types.h` (a `struct KAst` e os protótipos do que continua em C); `names.h` e `instances.h`
+  deixaram de existir, os cabeçalhos gerados os substituem sob o mesmo caminho.
+- **Dificuldades.**
+  1. **Erro do cartão (meu):** eu dei `k_lexemes` como função que "continua em C em outro
+     arquivo", e ela é definida no próprio `ast.c`. O Haiku achou, e a solução dele foi um
+     achado de método: `priv extern_c { ... }`. É a **válvula de escape para manter o nome C
+     antigo**, sem o prefixo do módulo, de uma função que ainda não vale a pena renomear; o
+     protótipo fica no cabeçalho de tipos à mão. Útil para todo o resto do porte.
+  2. **Achado D** (`achados/README.md`): `role-missing` num wrapper `return lexer.next(lx, pp);`
+     que só repassa o resultado; o Haiku resolveu com `child`/`parent` na assinatura.
+  3. `keel-name-shadowed` no identificador `module` (nome de campo e local, três usos): `owner`.
+  4. Funções internas com o nome de uma `pub` do mesmo módulo (`walk_qualifier`, `scan_file`).
+- **Ganhos e prejuízos.** As chamadas ficam legíveis (`names.resolve(...)` em vez de
+  `k_symbol_resolve(...)`), o nome C curto aparece de graça. Prejuízo pequeno: um módulo que
+  precisa manter um nome C antigo tem de usar `extern_c`, e então deixa de ser keel.
+- **Lições.** (a) O cartão tem erros, e o Haiku que os acha e os registra, em vez de inventar,
+  vale mais que um que obedece. (b) `extern_c` é o instrumento de migração gradual do nome:
+  uma função muda de dono sem mudar de nome até alguém escolher mudar.

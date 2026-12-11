@@ -17,7 +17,7 @@ static bool module_generic(const KModule *m) {
 /* the canonical names a symbol takes in C: its own, and each value of a set */
 static size_t canonical_names(const KSymbol *sym, const KAst *own, char out[][K_SYMBOL_MAX], size_t cap) {
     char buf[K_SYMBOL_MAX];
-    size_t n = k_mangle_symbol(sym, (keel_slice_char){ sizeof buf, buf });
+    size_t n = names_mangle(sym, (keel_slice_char){ sizeof buf, buf });
     if (n >= sizeof buf || !cap) return 0;
     memcpy(out[0], buf, n);
     out[0][n] = 0;
@@ -168,7 +168,7 @@ void isl_check_name(Ctx *c, KToken name, bool top, bool function) {
 bool isl_spec_byref(const KAst *a, const KSpecifier *spec) {
     if (isl_is_arena(a, spec)) return true;
     keel_slice_char name = spec->kind == K_SPEC_MODIFIER ? spec->modifier_name : spec->type_name;
-    const KSymbol *sym = k_symbol_resolve(a->symbols, name);
+    const KSymbol *sym = names_resolve(a->symbols, name);
     const KAst *home = sym && sym->origin && sym->origin->ast ? sym->origin->ast : a;
     if (!sym) return false;
     for (size_t i = 0; i < home->nodes.len; i++) {
@@ -202,16 +202,16 @@ void isl_check_arguments(Ctx *c, const KSpecifier *spec, KToken at) {
                 if (t.len) t = lexer_next(&lx, &pp);
                 continue;
             }
-            if (!k_c_arith_word(t) && !token_is_c_word_named(t, "char")) { t = lexer_next(&lx, &pp); continue; }
+            if (!names_c_arith_word(t) && !token_is_c_word_named(t, "char")) { t = lexer_next(&lx, &pp); continue; }
             KToken run[8];
             size_t n = 0;
             bool arith = false;
-            while (t.len && n < 8 && (k_c_arith_word(t) || token_is_c_word_named(t, "char"))) {
-                arith = arith || k_c_arith_word(t);
+            while (t.len && n < 8 && (names_c_arith_word(t) || token_is_c_word_named(t, "char"))) {
+                arith = arith || names_c_arith_word(t);
                 run[n++] = t;
                 t = lexer_next(&lx, &pp);
             }
-            const char *keel = arith ? k_c_words_primitive(run, n) : NULL;
+            const char *keel = arith ? names_c_words_primitive(run, n) : NULL;
             if (keel) {
                 keel_slice_char written = { (size_t)(run[n - 1].ptr + run[n - 1].len - run[0].ptr), (char *)run[0].ptr };
                 isl_diag3(c, K_DIAG_C_TYPE_SPELLING, at, written, diag_text(keel), diag_text(keel));
@@ -226,13 +226,13 @@ void isl_check_arguments(Ctx *c, const KSpecifier *spec, KToken at) {
         bool known = isl_digits(t, &v);
         if (!known) {
             const Local *l = isl_find_local(c, t);
-            const KSymbol *sym = l ? NULL : k_symbol_resolve(a->symbols, t);
+            const KSymbol *sym = l ? NULL : names_resolve(a->symbols, t);
             known = l ? l->is_constexpr && isl_digits(l->value, &v) : sym && sym->kind == K_SYM_CONSTANT && isl_digits(sym->value, &v);
         }
         if (!known) isl_diag3(c, K_DIAG_NONCONSTANT_DIM, at, t, spec->text, none);
         else if (v < 1) isl_diag3(c, K_DIAG_DIM_BELOW_ONE, at, t, spec->text, none);
     }
-    const KSymbol *m = k_symbol_resolve(a->symbols, spec->modifier_name);
+    const KSymbol *m = names_resolve(a->symbols, spec->modifier_name);
     const KAst *home = m && m->origin ? m->origin->ast : NULL;
     if (!home) return;
     const KAstNode *mn = isl_module_node(home);
@@ -249,7 +249,7 @@ void isl_check_arguments(Ctx *c, const KSpecifier *spec, KToken at) {
     size_t tags = 0;
     for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (isl_ident(home, j)) tags++;
     for (size_t k = 0; k < tags && k < spec->arg_count; k++) {
-        const KSymbol *s = k_symbol_resolve(a->symbols, spec->args[k]);
+        const KSymbol *s = names_resolve(a->symbols, spec->args[k]);
         if (!s || s->kind != K_SYM_TAGS) isl_diag3(c, K_DIAG_UNDECLARED_TAGS, at, spec->args[k], spec->text, none);
     }
 }
@@ -312,7 +312,7 @@ void isl_check_declarations(Ctx *c) {
                     keel_slice_char val = t.values[k];
                     if (!val.len) continue;
                     if (val.ptr[0] == '-') { val.ptr++; val.len--; while (val.len && val.ptr[0] == ' ') { val.ptr++; val.len--; } }
-                    const KSymbol *sym = isl_digits(val, &v) ? NULL : k_symbol_resolve(a->symbols, val);
+                    const KSymbol *sym = isl_digits(val, &v) ? NULL : names_resolve(a->symbols, val);
                     if (!isl_digits(val, &v) && !(sym && sym->kind == K_SYM_CONSTANT))
                         isl_diag3(c, K_DIAG_NONCONSTANT_TAG_VALUE, t.items[k], t.values[k], t.items[k], none);
                 }
@@ -570,8 +570,8 @@ static void check_type_params(Ctx *c, const KAstNode *fn) {
             b++;
         }
         if (binder) { selects = true; continue; }
-        const KSymbol *s = k_symbol_resolve(a->symbols, x);
-        if (k_primitive_name(x) || (s && (s->kind == K_SYM_TYPE || s->kind == K_SYM_MODIFIER || s->kind == K_SYM_TAGS))) {
+        const KSymbol *s = names_resolve(a->symbols, x);
+        if (names_primitive(x) || (s && (s->kind == K_SYM_TYPE || s->kind == K_SYM_MODIFIER || s->kind == K_SYM_TAGS))) {
             isl_diag3(c, K_DIAG_TYPE_PARAM_SHADOWS_TYPE, x, x, none, none);
             continue;
         }
@@ -700,7 +700,7 @@ static bool holds(const KAst *a, keel_slice_char text, keel_slice_char target, T
     if (!k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) || spec.kind == K_SPEC_NONE)
         return k_symtab_same_name(first, target);
     if (spec.kind == K_SPEC_NAMED_TYPE) return k_symtab_same_name(spec.type_name, target);
-    const KSymbol *m = k_symbol_resolve(a->symbols, spec.modifier_name);
+    const KSymbol *m = names_resolve(a->symbols, spec.modifier_name);
     const KAst *home = m && m->origin ? m->origin->ast : NULL;
     if (!home) return false;
     keel_slice_char binders[8];

@@ -357,7 +357,7 @@ void isl_check_uses(Ctx *c, size_t i) {
     if (l && l->decl_at == i) return;
     bool constant = l ? l->is_constexpr : false;
     if (!l) {
-        const KSymbol *sym = k_symbol_resolve(a->symbols, name);
+        const KSymbol *sym = names_resolve(a->symbols, name);
         constant = sym && sym->kind == K_SYM_CONSTANT && sym->origin;
     }
     bool address = i > 0 && isl_punct(a, i - 1, "&") && !isl_after_operand(a, i - 1);

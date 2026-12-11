@@ -109,7 +109,7 @@ static bool exports(CgenTool *t, CgenModuleEntry *e) {
            found by the general declarator path). Imported identities stay.
            The kind must also match: a module whose own name collides with one of
            its declarations (`module strview` with `typedef ... strview;`) left a
-           same-named, origin-less `K_SYM_MODULE` self-qualifier (ast.c) sitting
+           same-named, origin-less `K_SYM_MODULE` self-qualifier (ast.k) sitting
            earlier in the table, and without this check it was clobbered here
            instead of the real provisional entry, which this loop then never found
            and left behind as an orphan — losing the declaration's alias. */
@@ -216,7 +216,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
             return failure(t,e,K_DIAG_LOAD_FAILED,before);
         }
     }
-    if(!k_parse_headers(&e->ast)) {
+    if(!ast_parse_headers(&e->ast)) {
         /* a `dim`/`tags`/`type` list past 8 binders is a capacity, not a
            syntax error (B4 of design/analise-qualidade-codigo-compilador-02.md) */
         if(e->ast.error_is_capacity)return limit(t,e,before,"more than 8 binders in one `dim`, `tags` or `type` list of the `module` line: the cgen holds 8 per list; split the module");
@@ -238,7 +238,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
         return failure(t,e,K_DIAG_LOAD_FAILED,before);
     }
     char declared_name[4096];
-    size_t declared_size=k_name_normalize(declared,(keel_slice_char){sizeof declared_name,declared_name});
+    size_t declared_size=names_normalize(declared,(keel_slice_char){sizeof declared_name,declared_name});
     if(declared_size==SIZE_MAX||!k_symtab_same_name(name,(keel_slice_char){declared_size,declared_name})) {
         diag_emit(t->diag,K_DIAG_MODULE_PATH_MISMATCH,declared,(KDiagArgs){{e->module.name,declared}});
         return failure(t,e,K_DIAG_LOAD_FAILED,before);
@@ -280,7 +280,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
         if(token_is_ident(keel_buffer_KLexeme_ptr(&e->ast.tokens, i)->token))
             if(!k_symtab_insert(&e->symbols,keel_buffer_KLexeme_ptr(&e->ast.tokens, i)->token,K_SYM_TYPE,0))return limit(t,e,own,"the symbol table of this module is full: split the module");
     (void)k_scan_limit_hit();
-    if(!k_collect_ast(&e->ast,&e->symbols)) {
+    if(!ast_collect(&e->ast,&e->symbols)) {
         if(e->ast.error_is_tags_limit) {
             keel_slice_char at=keel_buffer_KLexeme_ptr(&e->ast.tokens,e->ast.error_token)->token;
             diag_emit(t->diag,K_DIAG_TAGS_LIMIT_EXCEEDED,at,(KDiagArgs){{at,diag_text(K_TAGS_MAX_ITEMS_TEXT)}});
@@ -296,16 +296,16 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
         return failure(t,e,K_DIAG_PARSE_FAILED,own);
     }
     if(!exports(t,e))return limit(t,e,own,"the arena has no room for this module's exported symbols: import fewer modules, or raise CGEN_ARENA_CAPACITY and rebuild the cgen");
-    {   size_t n=k_ast_decl_slots(&e->ast);
+    {   size_t n=ast_decl_slots(&e->ast);
         size_t *slots=CGEN_NEW(t->arena,size_t,n);
         if(!slots)return limit(t,e,own,"the arena has no room for this module's declaration index: import fewer modules, or raise CGEN_ARENA_CAPACITY and rebuild the cgen");
-        k_ast_index_decls(&e->ast,slots,n);   }
+        ast_index_decls(&e->ast,slots,n);   }
     /* one entry per token is the worst case; a module has few distinct instances, so the table takes
        the arena's tail while it is filled and keeps only what it used */
     size_t instances_cap;
     KInstanceUse *instances=cgen_tail_reserve(t->arena,sizeof(KInstanceUse),_Alignof(KInstanceUse),count+1,&instances_cap);
     e->ast.instances=keel_buffer_KInstanceUse_from(instances,instances_cap);
-    bool collected=instances&&k_collect_instances(&e->ast,t->diag);
+    bool collected=instances&&instances_collect(&e->ast,t->diag);
     if(collected){
         cgen_tail_commit(t->arena,instances,sizeof(KInstanceUse),e->ast.instances.len,"KInstanceUse");
         e->ast.instances.cap=e->ast.instances.len;
@@ -330,7 +330,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
 KLoadResult cgen_load(void *v, keel_slice_char name, KModule **out) {
     CgenTool *t=v;*out=NULL;
     char canonical[4096];
-    size_t length=k_name_normalize(name,(keel_slice_char){sizeof canonical,canonical});
+    size_t length=names_normalize(name,(keel_slice_char){sizeof canonical,canonical});
     if(length==SIZE_MAX){diag_emit(t->diag,K_DIAG_LOAD_FAILED,name,(KDiagArgs){{name}});return K_LOAD_ERROR;}
     name=(keel_slice_char){length,canonical};
     CgenModuleEntry *e=find(t,name);

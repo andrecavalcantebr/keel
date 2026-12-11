@@ -230,7 +230,7 @@ int isl_chain_search(Ctx *c, const KSymbol *s, int it, const char *const *protos
         KSpecifier sp;
         KToken nxt;
         if (!first.len || !token_is_ident(first) || !k_scan_known_type(&lexer, first, home, &sp, &nxt, &pp)) break;
-        const KSymbol *s2 = sp.kind == K_SPEC_NAMED_TYPE ? k_symbol_resolve(home, sp.type_name) : NULL;
+        const KSymbol *s2 = sp.kind == K_SPEC_NAMED_TYPE ? names_resolve(home, sp.type_name) : NULL;
         if (!s2 || s2->kind != K_SYM_TYPE || !s2->alias.len) break;
         s = s2;
     }
@@ -256,7 +256,7 @@ int isl_chain_search(Ctx *c, const KSymbol *s, int it, const char *const *protos
 /* the chain of names of a container declared as the local `l` */
 static int chain_of_local(Ctx *c, const Local *l, const char *const *protos, size_t nprotos, Range box, IslChain *out) {
     if (l->spec.kind != K_SPEC_NAMED_TYPE) return 0;
-    const KSymbol *s = k_symbol_resolve(c->ast->symbols, l->spec.type_name);
+    const KSymbol *s = names_resolve(c->ast->symbols, l->spec.type_name);
     return isl_chain_search(c, s, isl_kt_from_text(c, c->ast->symbols, l->spec.text), protos, nprotos, box, out);
 }
 
@@ -450,7 +450,7 @@ static int match_set(Ctx *c, Range op, const KAst **where, keel_slice_char *set)
     const KType *k = isl_kt(c, t);
     const KAst *own = k->module && k->module->ast ? k->module->ast : c->ast;
     if (k->kind == KT_NAMED) {
-        const KSymbol *s = k_symbol_resolve(c->ast->symbols, k->name);
+        const KSymbol *s = names_resolve(c->ast->symbols, k->name);
         if (s && s->kind == K_SYM_TAGS) { *where = own; *set = k->name; return 1; }
         /* written qualified (`corot.Status`): the set is declared by the type's own module */
         KTagsDecl probe;
@@ -1044,7 +1044,7 @@ static void else_island(Ctx *c, const KAstNode *n, size_t at) {
         head++;
     KToken first = isl_enter(a, head, &lexer, &pp);
     bool keel_decl = k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE;
-    if (keel_decl && !(spec.kind == K_SPEC_NAMED_TYPE && k_primitive_name(spec.type_name))) {
+    if (keel_decl && !(spec.kind == K_SPEC_NAMED_TYPE && names_primitive(spec.type_name))) {
         if (commas) { isl_diag3(c, K_DIAG_ELSE_MULTIPLE_DECLARATORS, isl_tok(a, at), none, none, none); return; }
         if (eq == SIZE_MAX) { isl_diag3(c, K_DIAG_ELSE_WITHOUT_INITIALIZER, isl_tok(a, at), none, none, none); return; }
     } else if (eq == SIZE_MAX) {
@@ -1113,8 +1113,8 @@ static size_t inst_arg_end(Ctx *c, size_t i, int depth) {
     if (depth > 4 || !isl_ident(a, i)) return 0;
     KToken t = isl_tok(a, i);
     if (isl_is_modifier(a, t)) return i + 1;
-    if (depth > 0 && (isl_binder(a, t) || k_primitive_name(t))) return i + 1;
-    const KSymbol *s = k_symbol_resolve(a->symbols, t);
+    if (depth > 0 && (isl_binder(a, t) || names_primitive(t))) return i + 1;
+    const KSymbol *s = names_resolve(a->symbols, t);
     if (depth > 0 && s && (s->kind == K_SYM_TYPE || s->kind == K_SYM_TAGS)) return i + 1;
     if (isl_punct(a, i + 1, ".") && isl_ident(a, i + 2)) {
         size_t qlen = 0;
@@ -1323,7 +1323,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
                the spec refuses (§2.5, symbol-redeclaration). */
             size_t ty = i - 1;                          /* the last word of the type, past the `*` */
             while (ty > n->first && isl_punct(a, ty, "*")) ty--;
-            const KSymbol *known = k_symbol_resolve(a->symbols, isl_tok(a, i));
+            const KSymbol *known = names_resolve(a->symbols, isl_tok(a, i));
             /* A type written as a C keyword (`int total;`): the pattern of §2.5
                reads the first identifier of the statement, and a keyword is not
                one, so the check below the walk never sees this declaration. */
@@ -1450,7 +1450,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
         }
         if (!scanned && isl_punct(a, i + 1, "(") == false) {
             /* a modifier that reads a C arithmetic keyword as its argument (spec §4.2, item 6) */
-            const KSymbol *m = k_symbol_resolve(a->symbols, t);
+            const KSymbol *m = names_resolve(a->symbols, t);
             static const char *const arithmetic[] = { "int", "long", "short", "unsigned", "signed", "float", "double" };
             if (m && m->kind == K_SYM_MODIFIER)
                 for (size_t k = 0; k < sizeof arithmetic / sizeof *arithmetic; k++)
@@ -1467,7 +1467,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
                 size_t decl = arg + 1;
                 while (isl_punct(a, decl, "*")) decl++;
                 KToken name = isl_tok(a, arg);
-                if (isl_ident(a, arg) && !k_symbol_resolve(a->symbols, name) && !k_primitive_name(name) &&
+                if (isl_ident(a, arg) && !names_resolve(a->symbols, name) && !names_primitive(name) &&
                     !token_is_c_word(name) && decl > arg && isl_ident(a, decl) &&
                     (isl_punct(a, decl + 1, ";") || isl_punct(a, decl + 1, "=") || isl_punct(a, decl + 1, ",") ||
                      isl_punct(a, decl + 1, ")") || isl_punct(a, decl + 1, "[")))
@@ -1479,7 +1479,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
         if (!scanned && !c->inst_mode && !c->proto_mode && !isl_punct(a, i + 1, ".") && !isl_punct(a, i + 1, "(") &&
             (i == n->first || isl_punct(a, i - 1, "(") || isl_punct(a, i - 1, ",") || isl_punct(a, i - 1, ";") ||
              isl_punct(a, i - 1, "{") || isl_punct(a, i - 1, "}") || isl_word(a, i - 1, "const") || isl_word(a, i - 1, "volatile"))) {
-            const KSymbol *m = isl_ident(a, i) ? k_symbol_resolve(a->symbols, t) : NULL;
+            const KSymbol *m = isl_ident(a, i) ? names_resolve(a->symbols, t) : NULL;
             const KAst *home = m && m->kind == K_SYM_MODIFIER && m->origin ? m->origin->ast : NULL;
             size_t need = m ? (size_t)(m->arity - m->dim_arity) : 0;
             size_t nm = isl_punct(a, i + 1, "*") ? i + 1 : i + 1;
@@ -1487,8 +1487,8 @@ void isl_walk(Ctx *c, const KAstNode *n) {
             bool declarator = isl_ident(a, nm) && (isl_punct(a, nm + 1, ";") || isl_punct(a, nm + 1, "=") || isl_punct(a, nm + 1, ",") ||
                                                    isl_punct(a, nm + 1, ")") || isl_punct(a, nm + 1, "["));
             /* the word after a bare `m` is the declarator, not an argument keel or C could read */
-            bool bare = nm > i + 1 || !k_symbol_resolve(a->symbols, isl_tok(a, i + 1));
-            if (home && home != a && need > 0 && declarator && bare && !k_primitive_name(isl_tok(a, i + 1)) &&
+            bool bare = nm > i + 1 || !names_resolve(a->symbols, isl_tok(a, i + 1));
+            if (home && home != a && need > 0 && declarator && bare && !names_primitive(isl_tok(a, i + 1)) &&
                 !token_is_c_word(isl_tok(a, i + 1))) {
                 Text want = { .ok = true };
                 isl_put_uint(&want, need);
@@ -1505,7 +1505,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
                                      isl_punct(a, second + 1, ",") || isl_punct(a, second + 1, "["))) {
                 KToken nm = isl_tok(a, second);
                 const Local *l = isl_find_local(c, nm);
-                const KSymbol *sym = l ? NULL : k_symbol_resolve(a->symbols, nm);
+                const KSymbol *sym = l ? NULL : names_resolve(a->symbols, nm);
                 bool known = (l && l->spec.kind != K_SPEC_NONE) ||
                              (sym && sym->origin && (sym->kind == K_SYM_VARIABLE || sym->kind == K_SYM_FUNCTION ||
                                                      sym->kind == K_SYM_CONSTANT));
@@ -1569,7 +1569,7 @@ static void specifier_island(Ctx *c, size_t i) {
     KToken next = {0};
     KToken first = isl_enter(a, i, &lexer, &pp);
     if (k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind != K_SPEC_NONE &&
-        !(spec.kind == K_SPEC_NAMED_TYPE && k_primitive_name(spec.type_name)))
+        !(spec.kind == K_SPEC_NAMED_TYPE && names_primitive(spec.type_name)))
         isl_declaration(c, i, &spec, &lexer, next, true, false);
 }
 

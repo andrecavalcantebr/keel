@@ -212,7 +212,7 @@ bool isl_decimal_of_token(const Ctx *c, KToken t, long *out) {
     if (!token_is_ident(t)) return false;
     const Local *l = isl_find_local(c, t);
     if (l) return l->is_constexpr && isl_digits(l->value, out);
-    const KSymbol *sym = k_symbol_resolve(c->ast->symbols, t);
+    const KSymbol *sym = names_resolve(c->ast->symbols, t);
     return sym && sym->kind == K_SYM_CONSTANT && isl_digits(sym->value, out);
 }
 
@@ -483,7 +483,7 @@ bool isl_put_verb_suffix(const Ctx *c, const KType *k, const Sig *sig, size_t ar
 static const KModule *module_alias(const KSymbolTable *symbols, keel_slice_char name, bool *indirect) {
     if (indirect) *indirect = false;
     if (!symbols) return NULL;
-    const KModule *direct = k_module_qualifier(symbols, name, false);
+    const KModule *direct = names_module_qualifier(symbols, name, false);
     if (direct) return direct;
     /* spec §4.1 regra 8: resolution also reaches the transitive closure of
        this file's own direct imports — flattened the same way
@@ -1303,7 +1303,7 @@ bool k_collect_instance_islands(KAst *a, const KIslandInstance *inst, KDiagnosti
     isl_kt_set_symbol(k, inst->symbol.ptr, inst->symbol.len);
     for (size_t i = 0; i < inst->argc; i++) {
         KType *x = &ctx.inst_types[i + 1];
-        *x = (KType){ .kind = k_primitive_name(inst->arg[i]) ? KT_PRIM : KT_NAMED, .name = inst->arg[i], .elem = -1 };
+        *x = (KType){ .kind = names_primitive(inst->arg[i]) ? KT_PRIM : KT_NAMED, .name = inst->arg[i], .elem = -1 };
         isl_kt_set_symbol(x, inst->arg[i].ptr, inst->arg[i].len);
         k->arg[k->argc++] = (int)i + 1;
     }

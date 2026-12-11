@@ -154,7 +154,7 @@ static const KAstNode *struct_type(const KAst *own, keel_slice_char name) {
 static const KSymbol *field_set(const KAst *ast, const KModule *owner, KToken setk) {
     keel_slice_char name = { setk.len, (char *)setk.ptr };
     if (!owner) {
-        const KSymbol *s = ast->symbols ? k_symbol_resolve(ast->symbols, name) : NULL;
+        const KSymbol *s = ast->symbols ? names_resolve(ast->symbols, name) : NULL;
         return s && s->kind == K_SYM_TAGS ? s : NULL;
     }
     for (size_t i = 0; i < owner->symbol_count; i++)
@@ -180,7 +180,7 @@ static bool field_operand(const KAst *ast, Match *m) {
     const KModule *owner = NULL;
     const KAstNode *n = struct_type(ast, (keel_slice_char){ tname.len, (char *)tname.ptr });
     if (!n) {
-        const KSymbol *ts = ast->symbols ? k_symbol_resolve(ast->symbols, (keel_slice_char){ tname.len, (char *)tname.ptr }) : NULL;
+        const KSymbol *ts = ast->symbols ? names_resolve(ast->symbols, (keel_slice_char){ tname.len, (char *)tname.ptr }) : NULL;
         if (!ts || ts->kind != K_SYM_TYPE || !ts->origin || !ts->origin->ast || ts->origin->ast == ast) return false;
         own = ts->origin->ast;
         owner = ts->origin;
@@ -211,7 +211,7 @@ static bool field_operand(const KAst *ast, Match *m) {
             if (!ident(own, j + 1) || !(word_like(own, name - 1) || word(own, name - 1, "*"))) return false;
             const KSymbol *sym = field_set(own, owner, k_em_tok(own, j + 1));
             if (!sym) return false;
-            m->set_len = k_mangle_symbol(sym, (keel_slice_char){ sizeof m->set, m->set });
+            m->set_len = names_mangle(sym, (keel_slice_char){ sizeof m->set, m->set });
             if (m->set_len == 0 || m->set_len > sizeof m->set) return false;
             bool fptr = word(own, name - 1, "*");
             const char *label = fptr ? "->tag" : ".tag";
@@ -311,9 +311,9 @@ static bool resolve_operand(const KAst *ast, const KIsland *is, Match *m, KToken
         while (e < te && t[e] != ' ') e++;
         if (e == s) return false;
         for (size_t k = s; k < e; k++) if (t[k] == '.') return false;
-        const KSymbol *sym = ast->symbols ? k_symbol_resolve(ast->symbols, (keel_slice_char){ e - s, (char *)t + s }) : NULL;
+        const KSymbol *sym = ast->symbols ? names_resolve(ast->symbols, (keel_slice_char){ e - s, (char *)t + s }) : NULL;
         if (!sym) return false;
-        m->set_len = k_mangle_symbol(sym, (keel_slice_char){ sizeof m->set, m->set });
+        m->set_len = names_mangle(sym, (keel_slice_char){ sizeof m->set, m->set });
         if (m->set_len == 0 || m->set_len > sizeof m->set) return false;
         memcpy(m->disc, name.ptr, name.len);
         q = name.len;
@@ -326,12 +326,12 @@ static bool resolve_operand(const KAst *ast, const KIsland *is, Match *m, KToken
     size_t sym_len;
     if (!ast->symbols || !k_em_type_symbol(ast, t + ts, te - ts, &sym, &sym_len)) return false;
     /* the written name (`corot.Status`) may be a set the table knows only by its qualified name */
-    const KSymbol *by_name = k_symbol_resolve(ast->symbols, (keel_slice_char){ te - ts, (char *)t + ts });
+    const KSymbol *by_name = names_resolve(ast->symbols, (keel_slice_char){ te - ts, (char *)t + ts });
     for (size_t i = 0; i < ast->symbols->len + 1; i++) {
         const KSymbol *s = i < ast->symbols->len ? keel_buffer_KSymbol_ptr(ast->symbols, i) : by_name;
         if (!s) continue;
         char ms[NAME_CAP];
-        size_t ml = k_mangle_symbol(s, (keel_slice_char){ sizeof ms, ms });
+        size_t ml = names_mangle(s, (keel_slice_char){ sizeof ms, ms });
         if (ml != sym_len || memcmp(ms, sym, ml) != 0) continue;
         if (s->kind == K_SYM_TAGS) {
             memcpy(m->set, ms, ml);

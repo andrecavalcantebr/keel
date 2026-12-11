@@ -413,9 +413,9 @@ bool k_em_column_set(const KAst *ast, const KIsland *is, char *out, size_t cap, 
                 memcmp(w + tag.len + 1, col.ptr, col.len) != 0 || memcmp(w + tag.len + 1 + col.len, "_ptr", 4) != 0) continue;
             if (x.type_b[c] - x.type_a[c] > 2) return false;   /* `Kind` or `Kind *` */
             KToken ty = k_em_tok(ast, x.type_a[c]);
-            const KSymbol *ts = k_symbol_resolve(ast->symbols, (keel_slice_char){ ty.len, (char *)ty.ptr });
+            const KSymbol *ts = names_resolve(ast->symbols, (keel_slice_char){ ty.len, (char *)ty.ptr });
             if (!ts || ts->kind != K_SYM_TAGS) return false;
-            *len = k_mangle_symbol(ts, (keel_slice_char){ cap, out });
+            *len = names_mangle(ts, (keel_slice_char){ cap, out });
             return *len > 0 && *len <= cap;
         }
     }

@@ -25,7 +25,7 @@ static KAst parse(keel_slice_char source) {
     k_lexemes(source, tokens, count, NULL);
     KAst ast = { .source = source, .tokens = keel_buffer_KLexeme_of(tokens, count),
                  .nodes = keel_buffer_KAstNode_from(nodes, count + 1) };
-    if (!k_parse_ast(&ast)) { fprintf(stderr, "FAIL: parse\n"); exit(1); }
+    if (!ast_parse(&ast)) { fprintf(stderr, "FAIL: parse\n"); exit(1); }
     return ast;
 }
 

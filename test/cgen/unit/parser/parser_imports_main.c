@@ -63,8 +63,8 @@ static void run(const char *label, const char *src, bool want_ok,
     KAstNode nodes[64];
     KAst ast = {.source=source, .tokens=keel_buffer_KLexeme_of(tokens,n),
                 .nodes=keel_buffer_KAstNode_from(nodes,64)};
-    if (!k_parse_ast(&ast)) {
-        fprintf(stderr, "FAIL: %s — k_parse_ast returned false\n", label);
+    if (!ast_parse(&ast)) {
+        fprintf(stderr, "FAIL: %s — ast_parse returned false\n", label);
         failures++;
         return;
     }

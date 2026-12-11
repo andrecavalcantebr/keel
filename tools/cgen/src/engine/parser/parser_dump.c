@@ -91,7 +91,7 @@ size_t k_dump_ast(const KAst *a, const char *path, keel_slice_char output) {
                                                    keel_buffer_KLexeme_ptr(&a->tokens, n->name_first)->token.ptr),
                                           (char *)keel_buffer_KLexeme_ptr(&a->tokens, n->name_first)->token.ptr };
                 char sym[256];
-                size_t len = a->symbols ? k_spec_symbol(text, a->symbols, sym, sizeof sym) : SIZE_MAX;
+                size_t len = a->symbols ? instances_spec_symbol(text, a->symbols, sym, sizeof sym) : SIZE_MAX;
                 if (len == SIZE_MAX) put_c(&o, '-');
                 else for (size_t j = 0; j < len; j++) put_c(&o, sym[j]);
                 break;

@@ -13,7 +13,11 @@
 #include "emit/emit_parallels.h"
 #include "emit/emit_shared.h"
 #include "emit/emit_subscript.h"
+#include "emit/emit_traversals.h"
+#include "emit/emit_uses.h"
 #line 1 "emit/supported.k"
+
+
 
 
 
@@ -63,17 +67,17 @@ static bool emit_supported_islands_supported(Emit *e) {
         if (is->kind != K_ISLAND_TYPE && is->kind != K_ISLAND_NAME && is->kind != K_ISLAND_CALL) {
 
 
-            if (emit_arrays_handles_array(ast, is) || k_em_handles_foreach(ast, is) ||
+            if (emit_arrays_handles_array(ast, is) || emit_traversals_handles_foreach(ast, is) ||
                 emit_indexing_handles_index(ast, is) || emit_constexpr_block_handles_constblock(ast, is) ||
-                emit_defers_handles_defer(e, is) || k_em_handles_implicit_init(ast, is) || k_em_handles_ref(ast, is) ||
+                emit_defers_handles_defer(e, is) || emit_uses_handles_implicit_init(ast, is) || emit_uses_handles_ref(ast, is) ||
                 emit_elses_handles_else(ast, is) || emit_subscript_handles_subscript(ast, is) || emit_matches_handles_match(ast, is) ||
                 emit_parallels_handles_parallel(e, is) || emit_parallels_handles_worker_exit(ast, is) ||
                 is->kind == K_ISLAND_EXTENT || emit_extents_handles_column(ast, is)) continue;
             return emit_supported_refuse_island(e, is);
         }
 
-        if (k_em_foreign_island(ast, is)) {
-            if (!k_em_handles_use(ast, is) && !emit_core_handles_core(ast, is)) return emit_supported_refuse_island(e, is);
+        if (emit_uses_foreign_island(ast, is)) {
+            if (!emit_uses_handles_use(ast, is) && !emit_core_handles_core(ast, is)) return emit_supported_refuse_island(e, is);
             continue;
         }
         const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);

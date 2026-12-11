@@ -172,7 +172,7 @@ void edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_
 
 /* The W(&x, of a default whose value starts a line of its own (the tail is on a later line
  * than the `else`): written here, on the tail's line, in front of the value. It is a separate
- * pass, run after uses.c (emit.c): uses.c drops the edits inside a foreign call it rewrites,
+ * pass, run after uses.k (emit.c): uses.k drops the edits inside a foreign call it rewrites,
  * and an insertion at the call's first token is one of them. */
 void edits_else_tail(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;

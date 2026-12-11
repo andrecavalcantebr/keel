@@ -260,7 +260,7 @@ static void put_gap(Emit *e, size_t g0, size_t g1) {
 /* The tokens of `n` in the source bytes [a, b), with the gaps as written. The
  * visibility word is dropped with the blanks after it (vis_static false), or
  * becomes `static` (true). `ed` are the renames of another module's names
- * (k_em_edits_uses), by position: a replaced name is written whole. */
+ * (emit_uses_edits_uses), by position: a replaced name is written whole. */
 static void put_span(Emit *e, const KAstNode *n, size_t a, size_t b, bool vis_static, const Edit *ed, size_t ned) {
     bool fields = n->kind == K_AST_MODIFIER;
     const KAst *ast = e->ast;
@@ -318,7 +318,7 @@ static void emit_modifier(Emit *e, const KAstNode *n) {
     e->at_line = emit_shared_line_at(e, a);
     Edit ed[MAX_EDITS];
     size_t ned = 0;
-    k_em_edits_uses(e, n, a, b, ed, &ned);
+    emit_uses_edits_uses(e, n, a, b, ed, &ned);
     emit_shared_sort_edits(ed, 0, ned);
     e->n = 0;
     emit_shared_put_bytes(e, "typedef struct ", 15);
@@ -350,7 +350,7 @@ static void emit_typedef(Emit *e, const KAstNode *n) {
     if (!one_line(e, a, b)) { e->ok = false; return; }
     Edit ed[MAX_EDITS];
     size_t ned = 0;
-    k_em_edits_uses(e, n, a, b, ed, &ned);
+    emit_uses_edits_uses(e, n, a, b, ed, &ned);
     emit_shared_sort_edits(ed, 0, ned);
     e->n = 0;
     /* `typedef struct { … } Name;`: the anonymous struct takes the tag of its first
@@ -618,7 +618,7 @@ static void emit_type_header(Emit *e) {
     raw(e, "#include \"keel.type.h\"\n");
     /* an argument that is an instance: its .type.h when a field holds it by
      * value, a declaration ahead when only by pointer (backend §4.3.2, rule 2) */
-    if (e->inst->unit_len) k_em_instance_type_includes(e);
+    if (e->inst->unit_len) emit_uses_instance_type_includes(e);
     bool ahead = false;
     for (int pass = 0; pass < 2; pass++) {
         if (!e->inst->unit_len) sibling_refs(e, pass, &ahead);

@@ -4,15 +4,15 @@
 
 #include "keel.type.h"
 
-#line 43 "emit/matches.k"
+#line 44 "emit/matches.k"
 #include <string.h>
 #include "engine/names.h"
 #include "engine/symtab.h"
 #include "engine/emit/emit_types.h"
-#line 48 "emit/matches.k"
+#line 49 "emit/matches.k"
 #define NO_TOKEN ((size_t)-1)
 #define MAX_LABELS 32
-#line 51 "emit/matches.k"
+#line 52 "emit/matches.k"
 typedef struct emit_matches_Match {
     size_t kw, open, close;
     size_t operand;
@@ -29,7 +29,7 @@ typedef struct emit_matches_Match {
     bool inl[MAX_LABELS];
     size_t n;
 } emit_matches_Match;
-#line 69 "emit/matches.k"
+#line 70 "emit/matches.k"
 #define BLOCK_CAP 32
 #define BREAK_OWN 0
 #define BREAK_ARM 1

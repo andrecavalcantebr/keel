@@ -1,10 +1,12 @@
 /* emit/emit_use_paths.c — generated from emit/use_paths.k by cgen, C11 profile. */
 #include "emit/emit_use_paths.h"
+#include "emit/emit_common.h"
 #include "emit/emit_generic.h"
 #include "emit/emit_mangle.h"
 #include "emit/emit_shared.h"
 #include "emit/emit_writer.h"
 #line 1 "emit/use_paths.k"
+
 
 
 
@@ -286,7 +288,7 @@ size_t emit_use_paths_arg_header(const Emit *e, const char *sym, size_t len, con
 bool emit_use_paths_own_instance(const Emit *e, const char *sym, size_t len) {
     return e->inst && (emit_use_paths_prefix_of(sym, len, e->inst->symbol.ptr, e->inst->symbol.len) ||
                        (e->inst->unit_len && emit_use_paths_prefix_of(sym, len, e->inst->unit_buf, e->inst->unit_len)) ||
-                       k_em_own_declaration(e, sym, len));
+                       emit_common_own_declaration(e, sym, len));
 }
 
 

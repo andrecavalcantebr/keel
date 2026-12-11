@@ -247,7 +247,7 @@ void emit_shared_put_range(Emit *e, size_t tok_a, size_t tok_b) {
         for (size_t k = 0; k < namp; k++) if (amp[k] == i) emit_shared_put_bytes(e, "&", 1);
         for (size_t k = 0; k < nstar; k++) if (star[k] == i) emit_shared_put_bytes(e, "*", 1);
         KRangeUse u;
-        int r = k_em_range_use(ast, i, &u);
+        int r = emit_uses_range_use(ast, i, &u);
         if (r < 0) { e->ok = false; return; }
         if (r > 0) {
             for (size_t k = 0; k < u.namp && namp < 16; k++) amp[namp++] = u.amp[k];
@@ -304,7 +304,7 @@ static bool emit_shared_container_foreach_at(const KAst *ast, size_t kw) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->anchor != kw || (is->kind != K_ISLAND_FOREACH && is->kind != K_ISLAND_WALK && is->kind != K_ISLAND_PARALLEL)) continue;
         if (is->kind != K_ISLAND_FOREACH) return true;
-        return k_em_traversal(ast, is)->container != K_TRAV_RANGE_LITERAL;
+        return emit_traversals_traversal(ast, is)->container != K_TRAV_RANGE_LITERAL;
     }
     return false;
 }

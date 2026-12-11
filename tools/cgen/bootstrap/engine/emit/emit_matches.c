@@ -1,10 +1,12 @@
 /* emit/emit_matches.c — generated from emit/matches.k by cgen, C11 profile. */
 #include "emit/emit_matches.h"
+#include "emit/emit_common.h"
 #include "emit/emit_defer_scope.h"
 #include "emit/emit_extents.h"
 #include "emit/emit_mangle.h"
 #include "emit/emit_shared.h"
 #line 1 "emit/matches.k"
+
 
 
 
@@ -336,7 +338,7 @@ static bool emit_matches_resolve_operand(const KAst *ast, const KIsland *is, emi
     }
     const char *sym;
     size_t sym_len;
-    if (!ast->symbols || !k_em_type_symbol(ast, t + ts, te - ts, &sym, &sym_len)) return false;
+    if (!ast->symbols || !emit_common_type_symbol(ast, t + ts, te - ts, &sym, &sym_len)) return false;
 
     const KSymbol *by_name = names_resolve(ast->symbols, (keel_slice_char){ te - ts, (char *)t + ts });
     for (size_t i = 0; i < ast->symbols->len + 1; i++) {

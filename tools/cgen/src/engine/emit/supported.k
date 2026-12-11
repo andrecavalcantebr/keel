@@ -18,6 +18,8 @@ import emit.subscript;
 import emit.defers;
 import emit.matches;
 import emit.parallels;
+import emit.traversals;
+import emit.uses;
 import_c "engine/emit/emit_types.h";
 
 /* whether island `is` sits inside a declaration that is out (its anchor token) */
@@ -47,17 +49,17 @@ priv bool islands_supported(Emit *e) {
         if (is->kind != K_ISLAND_TYPE && is->kind != K_ISLAND_NAME && is->kind != K_ISLAND_CALL) {
             /* a construction a file of its own lowers answers for its kind; the
              * rename check below does not apply to it */
-            if (emit.arrays.handles_array(ast, is) || k_em_handles_foreach(ast, is) ||
+            if (emit.arrays.handles_array(ast, is) || emit.traversals.handles_foreach(ast, is) ||
                 emit.indexing.handles_index(ast, is) || emit.constexpr_block.handles_constblock(ast, is) ||
-                emit.defers.handles_defer(e, is) || k_em_handles_implicit_init(ast, is) || k_em_handles_ref(ast, is) ||
+                emit.defers.handles_defer(e, is) || emit.uses.handles_implicit_init(ast, is) || emit.uses.handles_ref(ast, is) ||
                 emit.elses.handles_else(ast, is) || emit.subscript.handles_subscript(ast, is) || emit.matches.handles_match(ast, is) ||
                 emit.parallels.handles_parallel(e, is) || emit.parallels.handles_worker_exit(ast, is) ||
                 is->kind == K_ISLAND_EXTENT || emit.extents.handles_column(ast, is)) continue;
             return refuse_island(e, is);
         }
-        /* a name another module declares: renamed by its island (uses.c) */
-        if (k_em_foreign_island(ast, is)) {
-            if (!k_em_handles_use(ast, is) && !emit.core.handles_core(ast, is)) return refuse_island(e, is);
+        /* a name another module declares: renamed by its island (uses.k) */
+        if (emit.uses.foreign_island(ast, is)) {
+            if (!emit.uses.handles_use(ast, is) && !emit.core.handles_core(ast, is)) return refuse_island(e, is);
             continue;
         }
         const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);

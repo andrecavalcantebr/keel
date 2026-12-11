@@ -23,7 +23,7 @@ typedef void (*Analyzer)(Emit *, const KAstNode *, size_t, size_t, Edit *, size_
 /* Lower the other constructions first. Defer consumes the C exits attached to
  * their edits, so it must run after the edits for match and parallel exist. */
 static const Analyzer fn_analyzers[] = {
-    emit_roles_edits_roles, emit_roles_edits_range_check, emit_arrays_edits_array, k_em_edits_foreach,
+    emit_roles_edits_roles, emit_roles_edits_range_check, emit_arrays_edits_array, emit_traversals_edits_foreach,
     emit_constexpr_block_edits_constblock, emit_indexing_edits_index, emit_elses_edits_else, emit_matches_edits_match,
     emit_parallels_edits_parallel, emit_parallels_edits_worker_exit, emit_subscript_edits_subscript, emit_rangelit_edits_rangelit,
     emit_routine_edits_routine, emit_extents_edits_column, emit_core_edits_core, emit_defers_edits_defer,
@@ -87,9 +87,9 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
         emit_routine_edits_routine(e, n, a, b, ed, cnt);
         emit_shared_sort_edits(ed, before, *cnt);
     }
-    /* the uses of another module's names, by their islands (uses.c) */
-    if (n->kind != K_AST_MODULE && n->kind != K_AST_IMPORT) k_em_edits_uses(e, n, a, b, ed, cnt);
-    /* a default whose value starts a line of its own: after uses.c, which drops the edits in a call it rewrites */
+    /* the uses of another module's names, by their islands (uses.k) */
+    if (n->kind != K_AST_MODULE && n->kind != K_AST_IMPORT) emit_uses_edits_uses(e, n, a, b, ed, cnt);
+    /* a default whose value starts a line of its own: after uses.k, which drops the edits in a call it rewrites */
     if (n->kind == K_AST_FUNCTION) {
         size_t before = *cnt;
         emit_elses_edits_else_tail(e, n, a, b, ed, cnt);

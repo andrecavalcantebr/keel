@@ -138,7 +138,7 @@ pub void copy_edited(Emit *e, size_t ln, size_t a, size_t b, const Edit *ed, siz
 /* A construction that rewrites a span whole (the `return` of an inline `defer`
  * cleanup, a use of another module) rebuilds its text with the renames already
  * applied (emit.shared.put_range): an edit another construction made inside that span
- * is dropped, as uses.c does for its own (drop_edits). The edits are sorted. */
+ * is dropped, as uses.k does for its own (drop_edits). The edits are sorted. */
 pub void drop_nested(Edit *ed, size_t *cnt) {
     size_t j = 0, end = 0;
     for (size_t k = 0; k < *cnt; k++) {

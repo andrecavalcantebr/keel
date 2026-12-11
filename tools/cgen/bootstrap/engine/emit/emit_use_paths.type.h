@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 12 "emit/use_paths.k"
+#line 13 "emit/use_paths.k"
 #include <string.h>
 #include "engine/emit/emit_types.h"
 #include "engine/names.h"

@@ -102,7 +102,7 @@ static bool header_body(const Emit *e, const KAstNode *n) {
 }
 
 static void h_body(Emit *e) {
-    k_em_h_forward_decls(e);
+    emit_uses_h_forward_decls(e);
     for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
         if (skip(e, n)) continue;
@@ -131,7 +131,7 @@ static void h_body(Emit *e) {
         if (!blank) {
             raw(e, "\n");
             /* section 3: the .h of what the bodies call (backend §4.3.2, rule 3) */
-            if (k_em_h_body_includes(e)) raw(e, "\n");
+            if (emit_uses_h_body_includes(e)) raw(e, "\n");
             blank = true;
         }
         if (extent) { emit_extents_extent_bodies(e, n); continue; }
@@ -213,11 +213,11 @@ static void emit_header(Emit *e, KEmitFile which) {
         if (!c23) raw(e, "#include <stdbool.h>\n#include <assert.h>\n");
     } else if (type_h) {
         raw(e, "#include \"keel.type.h\"\n");
-        if (!e->inst) k_em_type_h_includes(e);
+        if (!e->inst) emit_uses_type_h_includes(e);
     } else {
         raw(e, "#include \""); raw_slice(e, type_path); raw(e, "\"\n");
         if (e->inst && emit_decls_uses_share(e)) { raw(e, "#include \""); raw_slice(e, own_type); raw(e, "\"\n"); }
-        k_em_h_type_includes(e);
+        emit_uses_h_type_includes(e);
     }
     if (block && has_content) raw(e, "\n");
     if (type_h) type_h_body(e);
@@ -267,7 +267,7 @@ static void emit_c(Emit *e) {
        places, not for one that does nothing else) */
     bool places = k_em_places_instances(e->ast);
     if (places && k_em_only_places(e->ast)) { k_em_placement_c(e); return; }
-    k_em_use_includes(e);
+    emit_uses_use_includes(e);
 
     size_t len = e->ast->source.len;
     char nl[] = "\n";

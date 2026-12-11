@@ -232,8 +232,8 @@ pub void put_continued(Emit *e, size_t tok_a, size_t tok_b) {
 
 pub void put_range(Emit *e, size_t tok_a, size_t tok_b) {
     const KAst *ast = e->ast;
-    size_t amp[16], namp = 0;   /* the tokens that take `&` before them (uses.c) */
-    size_t star[16], nstar = 0; /* the tokens that take `*` before them (uses.c) */
+    size_t amp[16], namp = 0;   /* the tokens that take `&` before them (uses.k) */
+    size_t star[16], nstar = 0; /* the tokens that take `*` before them (uses.k) */
     for (size_t i = tok_a; i < tok_b && e->ok; i++) {
         if (i > tok_a) {   /* the gap between the two tokens, as written, without its comments */
             size_t g0 = tok_end(ast, i - 1), g1 = tok_off(ast, i);
@@ -242,7 +242,7 @@ pub void put_range(Emit *e, size_t tok_a, size_t tok_b) {
         for (size_t k = 0; k < namp; k++) if (amp[k] == i) put_bytes(e, "&", 1);
         for (size_t k = 0; k < nstar; k++) if (star[k] == i) put_bytes(e, "*", 1);
         KRangeUse u;
-        int r = k_em_range_use(ast, i, &u);
+        int r = emit_uses_range_use(ast, i, &u);
         if (r < 0) { e->ok = false; return; }
         if (r > 0) {
             for (size_t k = 0; k < u.namp && namp < 16; k++) amp[namp++] = u.amp[k];
@@ -299,7 +299,7 @@ priv bool container_foreach_at(const KAst *ast, size_t kw) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->anchor != kw || (is->kind != K_ISLAND_FOREACH && is->kind != K_ISLAND_WALK && is->kind != K_ISLAND_PARALLEL)) continue;
         if (is->kind != K_ISLAND_FOREACH) return true;   /* `walk` and `parallel` always hold their container in a temporary */
-        return k_em_traversal(ast, is)->container != K_TRAV_RANGE_LITERAL;
+        return emit_traversals_traversal(ast, is)->container != K_TRAV_RANGE_LITERAL;
     }
     return false;
 }

@@ -33,6 +33,7 @@
  * workers other than `0..K`, any other policy, a partition binder with more than one name, a
  * capture not declared in the function. */
 module emit.parallels;
+import emit.common;
 import emit.defer_scope;
 import emit.indexing;
 import emit.shared;
@@ -210,7 +211,7 @@ priv bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode *f
     size_t ts = q + cont.len + 2, te = ts, depth2 = 1;
     while (te < arrow && depth2) { if (t[te] == '(') depth2++; else if (t[te] == ')') depth2--; te++; }
     if (depth2) return false;
-    if (!k_em_type_symbol(ast, t + ts, te - 1 - ts, &p->sym, &p->sym_len)) return false;
+    if (!emit.common.type_symbol(ast, t + ts, te - 1 - ts, &p->sym, &p->sym_len)) return false;
 
     /* by value or by pointer: the declaration of the container in the function */
     KToken c = emit.shared.tok(ast, p->cont);
@@ -525,7 +526,7 @@ void edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed
 }
 
 /* `parallel.interrupted(NAME)` in a worker: the flag read where it stands. True when the
- * call island `is` was written (uses.c then leaves it alone). */
+ * call island `is` was written (uses.k then leaves it alone). */
 bool parallel_interrupted(Emit *e, const KIsland *is, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     if (is->kind != K_ISLAND_CALL) return false;

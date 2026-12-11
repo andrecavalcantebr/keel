@@ -1,9 +1,11 @@
 /* emit/emit_parallels.c — generated from emit/parallels.k by cgen, C11 profile. */
 #include "emit/emit_parallels.h"
+#include "emit/emit_common.h"
 #include "emit/emit_defer_scope.h"
 #include "emit/emit_indexing.h"
 #include "emit/emit_shared.h"
 #line 1 "emit/parallels.k"
+
 
 
 
@@ -216,7 +218,7 @@ static bool emit_parallels_analyze(Emit *e, const KAst *ast, const KIsland *is, 
     size_t ts = q + cont.len + 2, te = ts, depth2 = 1;
     while (te < arrow && depth2) { if (t[te] == '(') depth2++; else if (t[te] == ')') depth2--; te++; }
     if (depth2) return false;
-    if (!k_em_type_symbol(ast, t + ts, te - 1 - ts, &p->sym, &p->sym_len)) return false;
+    if (!emit_common_type_symbol(ast, t + ts, te - 1 - ts, &p->sym, &p->sym_len)) return false;
 
 
     KToken c = emit_shared_tok(ast, p->cont);

@@ -1,10 +1,11 @@
 /* engine/emit/use_paths.k — the header of a symbol another module owns: the
  * imported module's, or an instance's (backend §4.3.2, rules 2, 3 and 4). Split
- * from uses.c, whose rename of a use (Detail, detail_of) this does not need: a
+ * from uses.k, whose rename of a use (Detail, detail_of) this does not need: a
  * self-contained "which header does this symbol live in" library that
  * forward_decls, h_type_includes, use_includes, h_body_includes, type_h_includes
- * and instance_type_includes (uses.c) share. No I/O, no allocation. */
+ * and instance_type_includes (uses.k) share. No I/O, no allocation. */
 module emit.use_paths;
+import emit.common;
 import emit.shared;
 import emit.mangle;
 import emit.generic;
@@ -279,7 +280,7 @@ size_t arg_header(const Emit *e, const char *sym, size_t len, const char *ext, c
 bool own_instance(const Emit *e, const char *sym, size_t len) {
     return e->inst && (prefix_of(sym, len, e->inst->symbol.ptr, e->inst->symbol.len) ||
                        (e->inst->unit_len && prefix_of(sym, len, e->inst->unit_buf, e->inst->unit_len)) ||
-                       k_em_own_declaration(e, sym, len));
+                       emit.common.own_declaration(e, sym, len));
 }
 
 /* whether `sym` is the symbol of a `tags` set: an `enum`, which C cannot declare ahead

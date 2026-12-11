@@ -36,6 +36,7 @@
  * instruction goes on to the next line; labels sharing a line with other text, unless
  * stacked or on a one-line match; a one-line match whose operand is a column. */
 module emit.matches;
+import emit.common;
 import emit.defer_scope;
 import emit.extents;
 import emit.mangle;
@@ -329,7 +330,7 @@ priv bool resolve_operand(const KAst *ast, const KIsland *is, Match *m, KToken n
     }
     const char *sym;
     size_t sym_len;
-    if (!ast->symbols || !k_em_type_symbol(ast, t + ts, te - ts, &sym, &sym_len)) return false;
+    if (!ast->symbols || !emit.common.type_symbol(ast, t + ts, te - ts, &sym, &sym_len)) return false;
     /* the written name (`corot.Status`) may be a set the table knows only by its qualified name */
     const KSymbol *by_name = names_resolve(ast->symbols, (keel_slice_char){ te - ts, (char *)t + ts });
     for (size_t i = 0; i < ast->symbols->len + 1; i++) {

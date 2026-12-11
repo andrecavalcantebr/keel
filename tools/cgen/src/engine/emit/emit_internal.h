@@ -29,5 +29,8 @@
 #include "engine/emit/emit_defers.h"    /* generated: module emit.defers */
 #include "engine/emit/emit_matches.h"   /* generated: module emit.matches */
 #include "engine/emit/emit_parallels.h" /* generated: module emit.parallels */
+#include "engine/emit/emit_common.h"    /* generated: module emit.common */
+#include "engine/emit/emit_uses.h"      /* generated: module emit.uses */
+#include "engine/emit/emit_traversals.h" /* generated: module emit.traversals */
 
 #endif /* CGEN_ENGINE_EMIT_EMIT_INTERNAL_H */

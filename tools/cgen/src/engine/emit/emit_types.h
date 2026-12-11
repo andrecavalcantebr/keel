@@ -1,6 +1,6 @@
 /* engine/emit/emit_types.h — internal to engine/emit/: the state of one
  * k_emit_file call, the edits of a line, the helpers that emit.c and the
- * construction files (arrays.k, foreach.c, constexpr_block.k, indexing.k) share.
+ * construction files (arrays.k, traversals.k, constexpr_block.k, indexing.k) share.
  * Nothing outside engine/emit/ includes it (emit.h is the API). */
 #ifndef CGEN_ENGINE_EMIT_EMIT_TYPES_H
 #define CGEN_ENGINE_EMIT_EMIT_TYPES_H
@@ -172,12 +172,9 @@ void k_em_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
  * named like the handles_* of an island (below) */
 
 /* use_paths.k: the header a symbol another module owns lives in (backend §4.3.2,
- * rules 2, 3 and 4), and the small library around it; shared with uses.c */
+ * rules 2, 3 and 4), and the small library around it; shared with uses.k */
 #define MAX_INCLUDES 32
 typedef struct { char path[MAX_INCLUDES][NAME_CAP]; size_t len[MAX_INCLUDES]; size_t n; } Includes;
-/* uses.c: a type or constant of the generic the instance declares (backend §4.3,
- * rule 1), shared with use_paths.k's emit_use_paths_own_instance */
-bool k_em_own_declaration(const Emit *e, const char *sym, size_t len);
 
 /* defer_scope.k: the scope and jump target of a token inside a function's
  * body (backend §5.5, §4.6 rule 9); shared with defers.k */
@@ -206,11 +203,10 @@ typedef struct { KEmExitKind kind; KEmJump jump; } KEmExit;
 /* the `array` fields of a struct type n (no island): lowered like a declaration, and whether
  * every one is a form the file lowers (supported() refuses the module when one is not) */
 
-void k_em_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-/* what the `foreach` or `walk` island `is` goes over, as pass 3 resolved it */
-const KTraversal *k_em_traversal(const KAst *ast, const KIsland *is);
-bool k_em_handles_foreach(const KAst *ast, const KIsland *is);
 
+/* traversals.k (L8): what the `foreach` or `walk` island `is` goes over, as pass 3 resolved it.
+ * shared.k calls it by this C name and does not import traversals (that would close a cycle). */
+const KTraversal *emit_traversals_traversal(const KAst *ast, const KIsland *is);
 /* the `array` declaration a plain name refers to in function fn (its own, a parameter's,
  * or the module's), for the verbs of the core: the token spans of its dimensions. */
 #define K_ARRAY_RANK 8
@@ -231,7 +227,7 @@ typedef struct {
 /* the parameters written in keel: `type T` is one (backend §2.1.1, rule 5) */
 
 /* elses.k: the `else` of a result (spec §4.10, backend §5.12) */
-/* the W(&x, of a default whose value is on a later line: after uses.c, see elses.k */
+/* the W(&x, of a default whose value is on a later line: after uses.k, see elses.k */
 
 /* subscript.k: `x[i]` and `x[a..b]` over a modifier instance (backend §5.3) */
 
@@ -268,46 +264,23 @@ size_t k_em_placed_header(const KAst *ast, size_t closure_index, char *path, siz
 void k_em_placement_c(Emit *e);                  /* the whole .c of a module that only places */
 void k_em_placement_bodies(Emit *e);             /* the bodies placed, after the module's own code */
 
-/* uses.c: the uses of another module's names (backend §4.3.2, rule 4).
- * foreign_island: a type, name or call island whose name this module does not
- * declare; handles_use: one of those that a rename lowers. edits_uses: the
- * renames in [a, b) of node n; use_includes: the #include of the .h of each
- * module and instance the module uses, for its .c. */
-bool k_em_foreign_island(const KAst *ast, const KIsland *is);
-bool k_em_handles_use(const KAst *ast, const KIsland *is);
-bool k_em_handles_implicit_init(const KAst *ast, const KIsland *is);
-bool k_em_handles_ref(const KAst *ast, const KIsland *is);
-void k_em_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
-void k_em_use_includes(Emit *e);
-/* the .h, section 1: the .type.h of another module's type a public signature
- * takes by value */
-void k_em_h_type_includes(Emit *e);
-/* the .h: `typedef struct X X;` for another module's type a public signature
- * takes by pointer */
-void k_em_h_forward_decls(Emit *e);
-/* .h, section 3: the .h of each module and instance the `pub inline` bodies
- * call, in the order of the path; whether any was written */
-bool k_em_h_body_includes(Emit *e);
-/* .type.h: the .type.h of the types of other modules the struct fields hold by value */
-void k_em_type_h_includes(Emit *e);
-/* .type.h of an instance: the .type.h of what its typedefs and modifier name (another
- * module's type, a type argument that is a type of the program), in order of first use */
-void k_em_instance_type_includes(Emit *e);
+/* the parts of a foreign use, `<written> -> <symbol> [marks]` (uses.k and common.k, L8) */
+typedef struct {
+    const char *left; size_t left_len;      /* the written name: "stack i32", "coll.EMPTY", "length" */
+    const char *sym; size_t sym_len;        /* the symbol */
+    const char *marks; size_t marks_len;    /* after the symbol: " &1", or empty */
+} Detail;
+
+/* uses.k (L8): the range of a use, read by shared.k, which calls range_use by this C name
+ * and does not import uses (that would close the cycle shared -> uses -> shared). */
 typedef struct {
     const char *sym; size_t sym_len;   /* NULL: the tokens stay (an own call) */
     size_t end;                        /* the token after the written name */
     size_t amp[16]; size_t namp;       /* the arguments' first tokens that take `&` */
     size_t star[16]; size_t nstar;     /* the arguments' first tokens that take `*` (spec §4.4, rule 5) */
 } KRangeUse;
-int k_em_range_use(const KAst *ast, size_t i, KRangeUse *r);
-/* the symbol a type island resolved the written type `spelled` to */
-/* whether the instance with this symbol is of a modifier that is not `byref`: a value, copied into a temporary */
-bool k_em_type_by_value(const KAst *ast, const char *sym, size_t len);
-/* the symbol of the type island anchored at token `at`, if one starts there */
-bool k_em_type_island_at(const KAst *ast, size_t at, const char **sym, size_t *sym_len);
-/* the dimension 0 of the `array` variable at token tok, as written (a decimal), or its binder (uses.c) */
-bool k_em_array_dim0(const KAst *ast, size_t tok, const char **p, size_t *len, bool *binder);
-bool k_em_type_symbol(const KAst *ast, const char *spelled, size_t len, const char **sym, size_t *sym_len);
+int emit_uses_range_use(const KAst *ast, size_t i, KRangeUse *r);
+
 
 /* engine/emit/extents.k (L6): the limits and the shape of an extent declaration, read by shared (is_extent) and extents */
 #define MAX_GROUPS 4

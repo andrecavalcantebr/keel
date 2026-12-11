@@ -76,7 +76,7 @@ priv bool declared_in(const KAst *m, KToken name) {
 }
 
 /* The generic module an import alias names: the tree behind the module symbol
- * `alias`, as callee_module (uses.c) finds it. */
+ * `alias`, as callee_module (uses.k) finds it. */
 priv const KAst *module_of(const KAst *ast, KToken alias) {
     if (!ast->symbols) return NULL;
     for (size_t i = 0; i < ast->symbols->len; i++) {

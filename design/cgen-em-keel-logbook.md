@@ -471,3 +471,24 @@ comum). O Haiku levou 24 minutos e 64 chamadas e **não precisou da licença**.
   objeto na primeira passada). **Lição:** o bug estava na infra que eu escrevi; os agentes o
   reportaram como "dúvida", e dúvida repetida de dois agentes é bug.
 - Um `keel-name-shadowed` (`win`) e um `typedef` renomeado por precaução (`Plan` → `DeferPlan`).
+
+## Fase 1 — `foreach` e `uses` do emissor (0.6.0, 2026-12-11)
+
+Oitavo cartão (`L8-emissor-foreach-uses.md`): `traversals` (era `foreach.c`, 968 linhas) e `uses`
+(946 linhas), os dois maiores arquivos que restavam. 22 minutos, 84 chamadas do Haiku.
+
+- **O módulo `emit.common` nasceu** (a licença do L7, usada): seis funções que `uses`, `traversals` e
+  mais três módulos já portados (`matches`, `parallels`, `use_paths`) precisavam (`type_symbol`,
+  `own_declaration`, `detail_of`, `array_dim0`, `type_island_at`, `type_by_value`). Os três módulos
+  anteriores ganharam um `import emit.common`: aprovei a decisão (a alternativa, chamar pelo nome C
+  sem `import`, é a que `shared` usa para `uses` e `traversals`, e deixa dependência escondida).
+  `shared` ainda chama por nome C duas funções de módulos acima dele
+  (`emit_uses_range_use`, `emit_traversals_traversal`): é a dívida que o nível 2 resolve com o
+  desenho `emit.put` já anotado.
+- **Achado F** (`achados/README.md`): campo de `struct` chamado `array` → `implementation-limit`.
+  O porte acha nomes de campo que a keel trata como palavra: `array`, `extent`, `module`.
+- **Lições.** (a) `emit.common` saiu sem nenhum ciclo `circular-import` desta vez: o desenho em
+  camadas (`writer` → `shared` → `lines`/`decls` → `common` → construções) já estava certo; a ordem
+  em que os cartões foram escritos (de baixo para cima) valeu. (b) Os nomes de campo ou de local que
+  colidem com as palavras do keel são o custo mais frequente do porte: `module` apareceu em quatro
+  cartões. Um passo anterior ao porte do próximo projeto C: `grep -w` nas palavras do keel.

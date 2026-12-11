@@ -261,7 +261,7 @@ que o montou já retornou.
   Não há carga à parte de outro módulo de protocolos.
 - **`-o`** (ferramenta §4.2): com `--stop-after=lex` ou `--stop-after=parse`, o
   dump vai para o arquivo de `-o` em vez de `stdout`, escrito por
-  `cgen_write_output` (`tool/output.c`) com temporário e `rename`, sem tocar um
+  `output_write` (`tool/output.k`) com temporário e `rename`, sem tocar um
   arquivo idêntico. Com `--stop-after=gen`, `-o` é `output-with-gen`: a fase
   escreve vários arquivos, e quem os nomeia é `--dest-dir`.
 - **`#define`/`#undef` sobre nome keel** (spec §2.5, `lexer.c`): nome que começa

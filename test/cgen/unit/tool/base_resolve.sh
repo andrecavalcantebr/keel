@@ -4,7 +4,7 @@
 # generated C file by loop.py.
 set -u
 
-SRC="tools/cgen/src/tool/base_resolve.c tools/cgen/src/tool/memory.c"
+SRC="tools/cgen/gen-k/tool/base_resolve.c tools/cgen/src/tool/memory.c"
 
 TESTMAIN=test/cgen/unit/tool/base_resolve_main.c
 BIN=$(mktemp)

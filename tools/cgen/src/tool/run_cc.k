@@ -1,25 +1,25 @@
-/* tool/run_cc.c — the C compiler phase (cgen-tool-spec §4, §7): the driver hands the
+module run_cc;
+/* tool/run_cc.k — the C compiler phase (cgen-tool-spec §4, §7): the driver hands the
  * generated unit to the compiler with the options it was given, verbatim and in order,
  * plus the `-I` of the destination (§4.1) and `-DKEEL_CHECKS=0` under --checks=off
  * (backend §5.17). The compiler's exit code is the tool's (§7). */
-#define _POSIX_C_SOURCE 200809L
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <sys/wait.h>
-#include "tool/cli_limits.h"
-#include "tool/tool.h"
+import_c <stdio.h>;
+import_c <stdlib.h>;
+import_c <string.h>;
+import_c <unistd.h>;
+import_c <sys/wait.h>;
+import_c "tool/cli_limits.h";
+import_c "tool/tool_types.h";
 
 /* ---- the depfile (cgen-tool-spec §4.10) ----
  * The trigger is the gcc's: -MMD or -MD on the line. The file is -MF's, else the output's name
  * with `.d`, else the unit's. What the compiler reported stays, and the closure of .k files joins
  * its one rule, sorted, so that two runs write the same bytes (§6.1). */
 
-static int by_path(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+priv int by_path(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
 
 /* `out` names the dependency the way make reads it: a space, `#` and `$` are escaped */
-static size_t make_escape(char *out, size_t cap, const char *s) {
+priv size_t make_escape(char *out, size_t cap, const char *s) {
     size_t n = 0;
     for (; *s && n + 3 < cap; s++) {
         if (*s == ' ' || *s == '#') out[n++] = '\\';
@@ -30,14 +30,14 @@ static size_t make_escape(char *out, size_t cap, const char *s) {
     return n;
 }
 
-static bool wants_depfile(const char *const *pass, int pass_n) {
+priv bool wants_depfile(const char *const *pass, int pass_n) {
     for (int i = 0; i < pass_n; i++)
         if (strcmp(pass[i], "-MMD") == 0 || strcmp(pass[i], "-MD") == 0) return true;
     return false;
 }
 
 /* the depfile's path (gcc's rule), into buf */
-static void depfile_path(char *buf, size_t cap, const char *const *pass, int pass_n, const char *unit) {
+priv void depfile_path(char *buf, size_t cap, const char *const *pass, int pass_n, const char *unit) {
     const char *mf = NULL, *out = NULL;
     for (int i = 0; i < pass_n; i++) {
         if (strcmp(pass[i], "-MF") == 0 && i + 1 < pass_n) mf = pass[i + 1];
@@ -53,7 +53,7 @@ static void depfile_path(char *buf, size_t cap, const char *const *pass, int pas
 }
 
 /* the target of the rule: -MT, else -MQ (escaped), else `fallback` */
-static void depfile_target(char *buf, size_t cap, const char *const *pass, int pass_n, const char *fallback) {
+priv void depfile_target(char *buf, size_t cap, const char *const *pass, int pass_n, const char *fallback) {
     for (int i = 0; i + 1 < pass_n; i++) {
         if (strcmp(pass[i], "-MT") == 0) { snprintf(buf, cap, "%s", pass[i + 1]); return; }
         if (strcmp(pass[i], "-MQ") == 0) { make_escape(buf, cap, pass[i + 1]); return; }
@@ -63,7 +63,7 @@ static void depfile_target(char *buf, size_t cap, const char *const *pass, int p
 
 /* Appends the closure of .k files to the first rule of the compiler's depfile, or writes the
  * whole file when the compiler wrote none (`target` then names the rule). */
-static int fuse_depfile(const char *path, const char *target, bool compiler_wrote, const CgenUnits *units) {
+priv int fuse_depfile(const char *path, const char *target, bool compiler_wrote, const CgenUnits *units) {
     char *text = NULL;
     size_t len = 0;
     if (compiler_wrote) {
@@ -105,7 +105,7 @@ static int fuse_depfile(const char *path, const char *target, bool compiler_wrot
 }
 
 /* --stop-after=gen: no compiler to consult, the depfile has the closure, and the generated .c as the target */
-int cgen_gen_depfile(const char *const *pass, int pass_n, const CgenUnits *units) {
+pub int gen_depfile(const char *const *pass, int pass_n, const CgenUnits *units) {
     if (!wants_depfile(pass, pass_n)) return 0;
     char path[8192], target[8192];
     depfile_path(path, sizeof path, pass, pass_n, units->unit);
@@ -114,7 +114,7 @@ int cgen_gen_depfile(const char *const *pass, int pass_n, const CgenUnits *units
 }
 
 /* one compiler process; its exit code, or 128+signal */
-static int spawn(const char *cc, char *const *argv) {
+priv int spawn(const char *cc, char *const *argv) {
     fflush(NULL);
     pid_t pid = fork();
     if (pid < 0) { perror("fork"); return 2; }
@@ -128,7 +128,7 @@ static int spawn(const char *cc, char *const *argv) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : WIFSIGNALED(status) ? 128 + WTERMSIG(status) : 2;
 }
 
-static bool is_dep_option(const char *a) {
+priv bool is_dep_option(const char *a) {
     return strcmp(a, "-MMD") == 0 || strcmp(a, "-MD") == 0 || strcmp(a, "-MP") == 0 || strcmp(a, "-MF") == 0 ||
            strcmp(a, "-MT") == 0 || strcmp(a, "-MQ") == 0;
 }
@@ -136,7 +136,7 @@ static bool is_dep_option(const char *a) {
 /* The entry unit under `-c`, `-S` or `-E` (§4.7, §4.10): a unit, an output, so a second compiler
  * run, as a build would write it. The output goes beside the module's, named after the unit
  * (`main_app_dbg.o`); the dependency options are the module's, and stay out of this run. */
-static int compile_entry(const char *cc, const char *const *pass, int pass_n, const char *dest_flag,
+priv int compile_entry(const char *cc, const char *const *pass, int pass_n, const char *dest_flag,
                          bool checks_off, const char *entry) {
     char *argv[CGEN_CLI_ARGS_CAP + 8];
     char out[8192];
@@ -173,7 +173,7 @@ static int compile_entry(const char *cc, const char *const *pass, int pass_n, co
  * `-Wl,` and `-Xlinker`. The linker resolves an archive only against what came before it, so the
  * generated `.c` have to precede these (cgen-tool-spec §4.3). The ones that take a separate value
  * (`-l m`, `-L dir`, `-Xlinker opt`) bring it along: `*value` says the next argument is theirs. */
-static bool is_late_input(const char *a, bool *value) {
+priv bool is_late_input(const char *a, bool *value) {
     size_t n = strlen(a);
     *value = false;
     if (strcmp(a, "-l") == 0 || strcmp(a, "-L") == 0 || strcmp(a, "-Xlinker") == 0) { *value = true; return true; }
@@ -184,7 +184,7 @@ static bool is_late_input(const char *a, bool *value) {
     return strstr(a, ".so.") != NULL;
 }
 
-int cgen_run_cc(const char *cc, const char *const *pass, int pass_n, const char *dest, bool checks_off, const CgenUnits *units) {
+pub int run(const char *cc, const char *const *pass, int pass_n, const char *dest, bool checks_off, const CgenUnits *units) {
     char *argv[CGEN_CLI_ARGS_CAP + 8];
     int argc = 0;
     char dest_flag[8192 + 2];

@@ -3,7 +3,7 @@
 # CGEN_SOURCES_CAP (1024) bounds it. Past the bound the list was cut in silence and the build would
 # miss a dependency. Expected by hand: 900 imported modules are accepted; 1100 are refused with an
 # implementation-limit that names 1024, never accepted with a shorter list. (The writing limit of the imports
-# trips first, at 1023, so the cut itself is unreachable today: cgen_record_sources guards it all the same.)
+# trips first, at 1023, so the cut itself is unreachable today: stop_gen_record_sources guards it all the same.)
 cd "$(dirname "$0")/../.." && cd .. || exit 2
 BIN=${CGEN_BIN:-$PWD/tools/cgen/cgen}
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

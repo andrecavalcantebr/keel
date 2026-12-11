@@ -13,15 +13,15 @@ probe = r'''
 int main(int argc,char **argv) {
     keel_arena arena; if (!cgen_memory_init(&arena)) return 2;
     KDiagnostic ds[128]; KDiagnosticSink sink; diag_init(&sink,ds,128);
-    void *tool=calloc(1,cgen_loader_size()); KLoader loader;
-    const char *roots[]={argv[1]}; cgen_loader_init(tool,&arena,roots,1,&sink,&loader);
+    void *tool=calloc(1,loading_size()); KLoader loader;
+    const char *roots[]={argv[1]}; loading_init(tool,&arena,roots,1,&sink,&loader);
     for(int i=2;i<argc;i++) {
         KModule *m=NULL; size_t before=diag_count(&sink,K_ERROR);
         KLoadResult result=loader.load(loader.tool,diag_text(argv[i]),&m);
         printf("%s %d %zu %lld %zu\n",argv[i],result,diag_count(&sink,K_ERROR)-before,
                m?m->closure_mtime:0,m?m->symbol_count:0);
     }
-    cgen_loader_destroy(tool);free(tool);cgen_memory_destroy(&arena);
+    loading_destroy(tool);free(tool);cgen_memory_destroy(&arena);
 }
 '''
 with tempfile.TemporaryDirectory() as directory:
@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as directory:
     engine=Path('tools/cgen/src/engine')
     files=[f for d in ('.','lexer','parser','emit') for f in (engine/d).glob('*.c')]   # emit: the keel modules of emit.* call its C
     files += list(Path('tools/cgen/gen-k/engine').rglob('*.c'))
-    files += [Path('tools/cgen/src/tool')/x for x in ['tool.c','paths.c','read_source.c','report.c','memory.c']]
+    files += [Path('tools/cgen/gen-k/tool')/x for x in ['loading.c','paths.c','read_source.c','report.c']] + [Path('tools/cgen/src/tool/memory.c')]
     subprocess.run(['gcc','-std=c2x', '-D_POSIX_C_SOURCE=200809L','-Itools/cgen/src','-Itools/cgen/gen','-Itools/cgen/gen-k','-Itools/cgen/gen-k/engine','-Itools/cgen/gen-k/tool',
                     '-fsanitize=address,undefined','-fno-sanitize-recover=all','-g',
                     str(source),*map(str,files),'-o',str(binary)],check=True)

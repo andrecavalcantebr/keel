@@ -134,7 +134,7 @@ int main(int argc, char *argv[]) {
             bool has_value;
             const char *value;
 
-            if (cgen_match_long_option(w, "dest-dir", &has_value, &value)) {
+            if (match_option_named(w, "dest-dir", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -142,7 +142,7 @@ int main(int argc, char *argv[]) {
                 } else {
                     dest_dir = value;
                 }
-            } else if (cgen_match_long_option(w, "base-dir", &has_value, &value)) {
+            } else if (match_option_named(w, "base-dir", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -150,7 +150,7 @@ int main(int argc, char *argv[]) {
                 } else {
                     base_dir = value;
                 }
-            } else if (cgen_match_long_option(w, "instance", &has_value, &value)) {
+            } else if (match_option_named(w, "instance", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -158,7 +158,7 @@ int main(int argc, char *argv[]) {
                 } else {
                     instance = value;
                 }
-            } else if (cgen_match_long_option(w, "stop-after", &has_value, &value)) {
+            } else if (match_option_named(w, "stop-after", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -166,7 +166,7 @@ int main(int argc, char *argv[]) {
                 } else {
                     stop_after = value;
                 }
-            } else if (cgen_match_long_option(w, "checks", &has_value, &value)) {
+            } else if (match_option_named(w, "checks", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -174,7 +174,7 @@ int main(int argc, char *argv[]) {
                 } else {
                     checks = value;
                 }
-            } else if (cgen_match_long_option(w, "line", &has_value, &value)) {
+            } else if (match_option_named(w, "line", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -182,7 +182,7 @@ int main(int argc, char *argv[]) {
                 } else {
                     line = value;
                 }
-            } else if (cgen_match_long_option(w, "main", &has_value, &value)) {
+            } else if (match_option_named(w, "main", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -190,7 +190,7 @@ int main(int argc, char *argv[]) {
                 } else {
                     main_module = value;
                 }
-            } else if (cgen_match_long_option(w, "cc", &has_value, &value)) {
+            } else if (match_option_named(w, "cc", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -198,7 +198,7 @@ int main(int argc, char *argv[]) {
                 } else {
                     cc = value;
                 }
-            } else if (cgen_match_long_option(w, "profile", &has_value, &value)) {
+            } else if (match_option_named(w, "profile", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -206,7 +206,7 @@ int main(int argc, char *argv[]) {
                 } else {
                     profile = value;
                 }
-            } else if (cgen_match_long_option(w, "parallel-lowering", &has_value, &value)) {
+            } else if (match_option_named(w, "parallel-lowering", &has_value, &value)) {
                 if (!has_value) {
                     if (i + 1 >= argc)
                         fatal("invalid-option", "option requires an argument");
@@ -291,18 +291,18 @@ int main(int argc, char *argv[]) {
             ROOT_ROOM();
             roots[root_count++] = ".";
         }
-        if (cgen_source_in_multiple_roots(k_file, roots, root_count))
+        if (roots_source_in_several(k_file, roots, root_count))
             fatal("source-in-multiple-roots", "source file is under multiple -I roots");
     }
 
     /* parsed and validated, consumed by the cc and depfile milestones (M4) */
-    cgen_output_force(f_flag);
+    output_force(f_flag);
 
     keel_arena arena;
     if (!cgen_memory_init(&arena)) return 2;
     int result=1;
     if (k_file_count == 1 && stop_after && strcmp(stop_after,"lex") == 0) {
-        result=cgen_stop_after_lex(&arena,k_file,output);
+        result=stop_lex_run(&arena,k_file,output);
     } else if (k_file_count == 1) {
         /* the source first: a binary with no base beside it (the development one) must still say that
            `nope.k` is missing, not that the base is */
@@ -311,15 +311,15 @@ int main(int argc, char *argv[]) {
         if (stat(k_file, &src_st) != 0 || !S_ISREG(src_st.st_mode)) {
             fprintf(stderr, "cgen: error: cannot read source '%s' [source-not-found]\n", k_file);
             result = 2;
-        } else base = cgen_resolve_base_dir(&arena, base_dir);
+        } else base = base_resolve_dir(&arena, base_dir);
         if (!base) result=2;
         else if (stop_after && strcmp(stop_after,"parse") == 0)
-            result=cgen_stop_after_parse(&arena,k_file,roots,root_count,base,output);
+            result=stop_parse_run(&arena,k_file,roots,root_count,base,output);
         else if (stop_after && strcmp(stop_after,"gen") == 0) {
             static CgenUnits units;
-            result=cgen_stop_after_gen(&arena,k_file,roots,root_count,base,dest_dir,profile,passthrough,passthrough_count,
+            result=stop_gen_run(&arena,k_file,roots,root_count,base,dest_dir,profile,passthrough,passthrough_count,
                                        !(line && strcmp(line,"off") == 0),main_module,parallel_lowering,&units);
-            if (result == 0) result=cgen_gen_depfile(passthrough,passthrough_count,&units);
+            if (result == 0) result=run_cc_gen_depfile(passthrough,passthrough_count,&units);
         } else {
             /* the default phase: generate, then hand the unit to the C compiler (cgen-tool-spec §4) */
             static CgenUnits units;
@@ -330,24 +330,24 @@ int main(int argc, char *argv[]) {
                 const char *a = passthrough[i];
                 if (strcmp(a, "-c") == 0 || strcmp(a, "-S") == 0 || strcmp(a, "-E") == 0 || strcmp(a, "-shared") == 0) links = false;
             }
-            result=cgen_stop_after_gen(&arena,k_file,roots,root_count,base,dest_dir,profile,passthrough,passthrough_count,
+            result=stop_gen_run(&arena,k_file,roots,root_count,base,dest_dir,profile,passthrough,passthrough_count,
                                        !(line && strcmp(line,"off") == 0),main_module ? main_module : (links ? "" : NULL),parallel_lowering,&units);
             if (result == 0)
-                result=cgen_run_cc(cc,passthrough,passthrough_count,dest_dir ? dest_dir : "gen",checks && strcmp(checks,"off") == 0,&units);
+                result=run_cc_run(cc,passthrough,passthrough_count,dest_dir ? dest_dir : "gen",checks && strcmp(checks,"off") == 0,&units);
         }
     } else if (instance && k_file_count == 0 && (!stop_after || strcmp(stop_after,"gen") == 0)) {
         /* the instance is a translation unit of its own (cgen-tool-spec §4.3): generated, and then compiled unless gen stops it */
         static CgenUnits units;
         if (root_count == 0) roots[root_count++] = ".";
-        char *base=cgen_resolve_base_dir(&arena,base_dir);
+        char *base=base_resolve_dir(&arena,base_dir);
         if (!base) result=2;
         else {
-            result=cgen_stop_after_instance(&arena,instance,roots,root_count,base,dest_dir,profile,passthrough,passthrough_count,
+            result=stop_gen_run_instance(&arena,instance,roots,root_count,base,dest_dir,profile,passthrough,passthrough_count,
                                             !(line && strcmp(line,"off") == 0),parallel_lowering,&units);
-            if (result == 0 && stop_after) result=units.unit[0] ? cgen_gen_depfile(passthrough,passthrough_count,&units) : 0;
+            if (result == 0 && stop_after) result=units.unit[0] ? run_cc_gen_depfile(passthrough,passthrough_count,&units) : 0;
             else if (result == 0 && !units.unit[0]) fprintf(stderr,"cgen: info: the instance is a function over a protocol, entirely inline: no translation unit to compile\n");
             else if (result == 0)
-                result=cgen_run_cc(cc,passthrough,passthrough_count,dest_dir ? dest_dir : "gen",checks && strcmp(checks,"off") == 0,&units);
+                result=run_cc_run(cc,passthrough,passthrough_count,dest_dir ? dest_dir : "gen",checks && strcmp(checks,"off") == 0,&units);
         }
     } else fprintf(stderr,"cgen: not yet implemented\n");
     cgen_memory_destroy(&arena);

@@ -9,7 +9,7 @@
 #include <string.h>
 #include "keel/keel_buffer_char.type.h"
 
-bool cgen_read_source(keel_arena *, const char *path, keel_buffer_char *out);
+bool read_source_read(keel_arena *, const char *path, keel_buffer_char *out);
 
 static int failures = 0;
 
@@ -31,7 +31,7 @@ int main(void) {
     char *path = write_temp(content, sizeof content);
 
     keel_buffer_char b;
-    bool ok = cgen_read_source(&arena,path, &b);
+    bool ok = read_source_read(&arena,path, &b);
     if (!ok) {
         fprintf(stderr, "FAIL: normal file — expected success\n");
         failures++;
@@ -51,7 +51,7 @@ int main(void) {
     /* empty file: not an error, len 0 */
     char *empty_path = write_temp("", 0);
     keel_buffer_char eb;
-    bool eok = cgen_read_source(&arena,empty_path, &eb);
+    bool eok = read_source_read(&arena,empty_path, &eb);
     if (!eok) {
         fprintf(stderr, "FAIL: empty file — expected success (true), got false\n");
         failures++;
@@ -66,7 +66,7 @@ int main(void) {
     /* nonexistent path: false, and the diagnostic tag on stderr (checked
        by the shell oracle around this binary, not here) */
     keel_buffer_char nb;
-    bool nok = cgen_read_source(&arena,"/nonexistent/path/that/does/not/exist.k", &nb);
+    bool nok = read_source_read(&arena,"/nonexistent/path/that/does/not/exist.k", &nb);
     if (nok) {
         fprintf(stderr, "FAIL: nonexistent file — expected false, got true\n");
         failures++;

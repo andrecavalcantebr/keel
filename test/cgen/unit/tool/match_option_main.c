@@ -5,14 +5,14 @@
 #include <stdio.h>
 #include <string.h>
 
-bool cgen_match_long_option(const char *arg, const char *name, bool *has_value, const char **value);
+bool match_option_named(const char *arg, const char *name, bool *has_value, const char **value);
 
 static int failures = 0;
 
 static void expect_no_match(const char *arg, const char *name, const char *label) {
     bool has_value = false;
     const char *value = NULL;
-    bool got = cgen_match_long_option(arg, name, &has_value, &value);
+    bool got = match_option_named(arg, name, &has_value, &value);
     if (got) {
         fprintf(stderr, "FAIL: %s — match('%s', '%s') = true, want false\n", label, arg, name);
         failures++;
@@ -22,7 +22,7 @@ static void expect_no_match(const char *arg, const char *name, const char *label
 static void expect_match_no_value(const char *arg, const char *name, const char *label) {
     bool has_value = true; /* deliberately wrong default, to catch a function that forgets to set it */
     const char *value = "not-null"; /* same idea */
-    bool got = cgen_match_long_option(arg, name, &has_value, &value);
+    bool got = match_option_named(arg, name, &has_value, &value);
     if (!got) {
         fprintf(stderr, "FAIL: %s — match('%s', '%s') = false, want true\n", label, arg, name);
         failures++;
@@ -37,7 +37,7 @@ static void expect_match_no_value(const char *arg, const char *name, const char 
 static void expect_match_value(const char *arg, const char *name, const char *want_value, const char *label) {
     bool has_value = false;
     const char *value = NULL;
-    bool got = cgen_match_long_option(arg, name, &has_value, &value);
+    bool got = match_option_named(arg, name, &has_value, &value);
     if (!got) {
         fprintf(stderr, "FAIL: %s — match('%s', '%s') = false, want true\n", label, arg, name);
         failures++;

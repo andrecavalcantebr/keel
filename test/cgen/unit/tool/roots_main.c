@@ -4,13 +4,13 @@
 #include <stdbool.h>
 #include <stdio.h>
 
-bool cgen_source_under_root(const char *source, const char *root);
-bool cgen_source_in_multiple_roots(const char *source, const char *const *roots, int root_count);
+bool roots_source_under_root(const char *source, const char *root);
+bool roots_source_in_several(const char *source, const char *const *roots, int root_count);
 
 static int failures = 0;
 
 static void check_under(const char *source, const char *root, bool want, const char *label) {
-    bool got = cgen_source_under_root(source, root);
+    bool got = roots_source_under_root(source, root);
     if (got != want) {
         fprintf(stderr, "FAIL: %s — under('%s', '%s') = %d, want %d\n",
                 label, source, root, got, want);
@@ -19,7 +19,7 @@ static void check_under(const char *source, const char *root, bool want, const c
 }
 
 static void check_multi(const char *source, const char *const *roots, int n, bool want, const char *label) {
-    bool got = cgen_source_in_multiple_roots(source, roots, n);
+    bool got = roots_source_in_several(source, roots, n);
     if (got != want) {
         fprintf(stderr, "FAIL: %s — in_multiple('%s', %d roots) = %d, want %d\n",
                 label, source, n, got, want);
@@ -28,7 +28,7 @@ static void check_multi(const char *source, const char *const *roots, int n, boo
 }
 
 int main(void) {
-    /* cgen_source_under_root */
+    /* roots_source_under_root */
     check_under("a.k", ".", true, "dot contains a bare relative file");
     check_under("src/a.k", ".", true, "dot contains a nested relative path (the special case)");
     check_under("src/a.k", "src", true, "exact directory prefix");
@@ -38,7 +38,7 @@ int main(void) {
     check_under("src/sub/a.k", "src", true, "root contains a deeper nested path");
     check_under("s", "src", false, "root longer than source never contains it");
 
-    /* cgen_source_in_multiple_roots */
+    /* roots_source_in_several */
     {
         const char *roots[] = {".", "src"};
         check_multi("src/a.k", roots, 2, true, "dot + src both contain src/a.k");

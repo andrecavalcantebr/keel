@@ -1,10 +1,11 @@
-/* tool/paths.c — caminho ↔ módulo (cgen-tool §2.7, §3.3). Só texto:
+module paths;
+/* tool/paths.k — caminho ↔ módulo (cgen-tool §2.7, §3.3). Só texto:
    nenhuma destas funções abre arquivo nem consulta o sistema. É por isso
    que elas ficam separadas do `tool.c`, que faz as duas coisas. */
-#include <stdbool.h>
-#include <stddef.h>
-#include <string.h>
-#include "tool/tool.h"
+import_c <stdbool.h>;
+import_c <stddef.h>;
+import_c <string.h>;
+import_c "tool/tool_types.h";
 
 /* Normaliza lexicalmente, como o §3.3 item 4 manda: remove `./`, colapsa
    `//`, resolve `..`. Lexical de propósito — não segue symlink e não
@@ -12,7 +13,7 @@
    Um `..` que sobe além do começo de um caminho relativo é preservado,
    porque `../x` é um caminho legítimo; num caminho absoluto ele é
    descartado, porque `/..` é `/`. Devolve false se não couber. */
-bool cgen_path_normalize(const char *path, char *out, size_t cap) {
+pub bool normalize(const char *path, char *out, size_t cap) {
     if (path == NULL || out == NULL || cap == 0) return false;
     bool absolute = path[0] == '/';
     size_t len = 0;
@@ -64,7 +65,7 @@ bool cgen_path_normalize(const char *path, char *out, size_t cap) {
    o `.k`, com `/` virando `.` (§3.3 item 4). `source` e `root` já
    normalizados. Devolve false se o fonte não estiver sob a raiz, se não
    terminar em `.k`, ou se não couber. */
-bool cgen_module_name_of(const char *source, const char *root,
+pub bool module_name_of(const char *source, const char *root,
                          char *out, size_t cap) {
     if (source == NULL || root == NULL || out == NULL) return false;
     size_t slen = strlen(source);
@@ -96,7 +97,7 @@ bool cgen_module_name_of(const char *source, const char *root,
 /* O caminho candidato de um módulo sob uma raiz: `<raiz>/<a>/<b>.k`,
    com `.` virando `/` (§3.3 item 6). Quem percorre as raízes na ordem,
    base por último, e decide qual existe, é o `tool.c`. */
-bool cgen_module_path(const char *module_name, size_t name_len,
+pub bool module_path(const char *module_name, size_t name_len,
                       const char *root, char *out, size_t cap) {
     if (module_name == NULL || root == NULL || out == NULL) return false;
     size_t len = 0;

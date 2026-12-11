@@ -1,27 +1,32 @@
-/* tool/stop_gen.c — `--stop-after=gen` (cgen design §5.3; cgen-tool-spec
+module stop_gen;
+/* tool/stop_gen.k — `--stop-after=gen` (cgen design §5.3; cgen-tool-spec
  * §4.2): load the module and the prelude, run the emitter (engine/emit/emit.c)
  * once per generated file, and write each under --dest-dir. The files follow
- * the writing rules of §6 (cgen_write_output: an identical file is not touched).
+ * the writing rules of §6 (output.write: an identical file is not touched).
  * The slice of the language the emitter covers is its own (emit.h); a module
  * outside it is refused here, never half-written. */
-#define _POSIX_C_SOURCE 200809L
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/stat.h>
-#include <errno.h>
-#include <unistd.h>
-#include "tool/tool.h"
-#include "tool/cli_limits.h"
-#include "engine/emit/emit.h"
-#include "engine/emit/emit_mangle.h"
-#include "engine/islands.h"
-#include "engine/names.h"
+import instance_use;
+import loading;
+import output;
+import paths;
+import report;
+import_c <stdio.h>;
+import_c <stdlib.h>;
+import_c <string.h>;
+import_c <sys/stat.h>;
+import_c <errno.h>;
+import_c <unistd.h>;
+import_c "tool/tool_types.h";
+import_c "tool/cli_limits.h";
+import_c "engine/emit/emit.h";
+import_c "engine/emit/emit_mangle.h";
+import_c "engine/islands.h";
+import_c "engine/names.h";
 
 
 /* the sources the depfile will list (cgen-tool-spec §4.5): refused, not cut, past CGEN_SOURCES_CAP */
-int cgen_record_sources(void *tool, CgenUnits *units) {
-    size_t n = cgen_loader_sources(tool, units->sources, CGEN_SOURCES_CAP);
+pub int record_sources(void *tool, CgenUnits *units) {
+    size_t n = loading.sources(tool, units->sources, CGEN_SOURCES_CAP);
     if (n > CGEN_SOURCES_CAP) {
         fprintf(stderr, "cgen: error: the module reaches %zu sources, more than the depfile holds (%d); adjust CGEN_SOURCES_CAP [implementation-limit]\n", n, CGEN_SOURCES_CAP);
         return 2;
@@ -30,16 +35,16 @@ int cgen_record_sources(void *tool, CgenUnits *units) {
     return 0;
 }
 
-static bool absolute(const char *path, char *out, size_t cap) {
-    if (path[0] == '/') return cgen_path_normalize(path, out, cap);
+priv bool absolute(const char *path, char *out, size_t cap) {
+    if (path[0] == '/') return paths.normalize(path, out, cap);
     char cwd[4096], joined[8192];
     if (!getcwd(cwd, sizeof cwd)) return false;
     int n = snprintf(joined, sizeof joined, "%s/%s", cwd, path);
-    return n >= 0 && (size_t)n < sizeof joined && cgen_path_normalize(joined, out, cap);
+    return n >= 0 && (size_t)n < sizeof joined && paths.normalize(joined, out, cap);
 }
 
 /* cgen-tool-spec §4.9: --profile, else the -std= among the passed-through options */
-static bool profile_is_c23(const char *profile, const char *const *pass, int pass_n) {
+priv bool profile_is_c23(const char *profile, const char *const *pass, int pass_n) {
     if (profile && strcmp(profile, "c23") == 0) return true;
     if (profile && strcmp(profile, "c11") == 0) return false;
     for (int i = 0; i < pass_n; i++) {
@@ -53,7 +58,7 @@ static bool profile_is_c23(const char *profile, const char *const *pass, int pas
 
 /* cgen-tool-spec §4.8: --parallel-lowering; `auto` (and no option) reads -fopenmp among the
  * passed-through options. `openmp` without it was refused by the caller. */
-static bool parallel_is_omp(const char *lowering, const char *const *pass, int pass_n) {
+priv bool parallel_is_omp(const char *lowering, const char *const *pass, int pass_n) {
     if (lowering && strcmp(lowering, "serie") == 0) return false;
     if (lowering && strcmp(lowering, "openmp") == 0) return true;
     for (int i = 0; i < pass_n; i++)
@@ -62,7 +67,7 @@ static bool parallel_is_omp(const char *lowering, const char *const *pass, int p
 }
 
 /* mkdir -p of the directories above `path` */
-static bool make_parents(const char *path) {
+priv bool make_parents(const char *path) {
     char buf[8192];
     size_t len = strlen(path);
     if (len >= sizeof buf) return false;
@@ -76,7 +81,7 @@ static bool make_parents(const char *path) {
     return true;
 }
 
-static int write_failed(const char *path) {
+priv int write_failed(const char *path) {
     fprintf(stderr, "cgen: error: cannot write '%s' [write-failure]\n", path);
     return 2;
 }
@@ -84,7 +89,7 @@ static int write_failed(const char *path) {
 /* The message of a refused generated file (`need` is K_EMIT_IS_FAILURE). A limit names
  * itself and its value (cgen-tool-spec §7.1); a construction the emitter does not cover
  * keeps its site's text, `cover`. */
-static void report_refused(size_t need, int len, const char *what, const char *cover, const KEmitRefusal *site) {
+priv void report_refused(size_t need, int len, const char *what, const char *cover, const KEmitRefusal *site) {
     if (need == K_EMIT_UNSUPPORTED && site && site->what && site->what[0] == '!')   /* a capacity of an analyzer: a whole message */
         fprintf(stderr, "%.*s:%zu:%zu: error: %s [implementation-limit]\n", len, what, site->line, site->col, site->what + 1);
     else if (need == K_EMIT_UNSUPPORTED && site && site->what)
@@ -99,33 +104,33 @@ static void report_refused(size_t need, int len, const char *what, const char *c
 }
 
 /* One generated file: measure, fill, create the directories, write. */
-static int emit_one(keel_arena *arena, const char *dest, const KAst *ast, keel_slice_char module,
+priv int emit_one(keel_arena *arena, const char *dest, const KAst *ast, keel_slice_char mod,
                     keel_slice_char src_path, KEmitFile which, const char *ext, KEmitOptions opt) {
     KEmitRefusal site = {0};
     opt.refusal = &site;
-    size_t need = emit_files_file(ast, module, src_path, which, opt, (keel_slice_char){0});
+    size_t need = emit_files_file(ast, mod, src_path, which, opt, (keel_slice_char){0});
     if (K_EMIT_IS_FAILURE(need)) {
         report_refused(need, (int)src_path.len, src_path.ptr, "this module's constructions", &site);
         return 2;
     }
     char *data = cgen_alloc(arena, need ? need : 1, 1, 1, false, "generated file");
     if (!data) return 2;
-    emit_files_file(ast, module, src_path, which, opt, (keel_slice_char){ need, data });
+    emit_files_file(ast, mod, src_path, which, opt, (keel_slice_char){ need, data });
 
     char rel[4096];
     size_t rel_len;
-    if (which == K_EMIT_ENTRY) rel_len = emit_mangle_entry(module, (keel_slice_char){ sizeof rel, rel });
-    else rel_len = emit_mangle_path(module, ext, (keel_slice_char){ sizeof rel, rel });
+    if (which == K_EMIT_ENTRY) rel_len = emit_mangle_entry(mod, (keel_slice_char){ sizeof rel, rel });
+    else rel_len = emit_mangle_path(mod, ext, (keel_slice_char){ sizeof rel, rel });
     char path[8192];
     if (rel_len >= sizeof rel) return write_failed(dest);
     int n = snprintf(path, sizeof path, "%s/%.*s", dest, (int)rel_len, rel);
     if (n < 0 || (size_t)n >= sizeof path || !make_parents(path)) return write_failed(dest);
-    return cgen_write_output(path, data, need);
+    return output.write(path, data, need);
 }
 
 /* The .k path of a module, for `#line` and the header comment: its name with
  * `/` for each `.`, and `.k` (backend §4.1: the file is the symbol). */
-static keel_slice_char source_path(keel_slice_char name, char *buf, size_t cap) {
+priv keel_slice_char source_path(keel_slice_char name, char *buf, size_t cap) {
     if (name.len + 2 > cap) return (keel_slice_char){ 0 };
     for (size_t i = 0; i < name.len; i++) buf[i] = name.ptr[i] == '.' ? '/' : name.ptr[i];
     memcpy(buf + name.len, ".k", 2);
@@ -139,7 +144,7 @@ typedef struct {
     size_t n;
 } Written;
 
-static keel_slice_char name_span(const KAst *a, size_t first, size_t end) {
+priv keel_slice_char name_span(const KAst *a, size_t first, size_t end) {
     KToken x = keel_buffer_KLexeme_ptr(&a->tokens, first)->token, y = keel_buffer_KLexeme_ptr(&a->tokens, end-1)->token;
     return (keel_slice_char){ (size_t)(y.ptr + y.len - x.ptr), x.ptr };
 }
@@ -149,16 +154,16 @@ static keel_slice_char name_span(const KAst *a, size_t first, size_t end) {
  * #include, not the imports). The prelude and the compiled module are in `w`
  * already. A generic module writes what the emitter says it owns (backend
  * §4.4.1). */
-static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base);
+priv int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base);
 
-static int emit_imports(keel_arena *arena, void *tool, const char *dest, const KModule *m,
+priv int emit_imports(keel_arena *arena, void *tool, const char *dest, const KModule *m,
                         Written *w, KEmitOptions opt, bool base) {
     const KAst *ast = m->ast;
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         if (n->kind != K_AST_IMPORT) continue;
         KModule *dep = NULL;
-        KLoadResult r = cgen_load(tool, name_span(ast, n->name_first, n->name_end), &dep);
+        KLoadResult r = loading.load(tool, name_span(ast, n->name_first, n->name_end), &dep);
         if ((r != K_LOAD_OK && r != K_LOAD_ALREADY) || !dep) return 2;
         /* the base's modules (keel.*) are written with the base, not by their users */
         keel_slice_char dn = dep->name;
@@ -195,7 +200,7 @@ static int emit_imports(keel_arena *arena, void *tool, const char *dest, const K
  * concrete type is the closure's instance whose symbol ends the entry's. */
 /* Most instance analysis is speculative. A draft dependency, however,
    prevents emitting the instance in the same way it prevents emitting a module. */
-static bool report_draft_uses(const KAst *ast, char *path, size_t len, const KDiagnosticSink *sink) {
+priv bool report_draft_uses(const KAst *ast, char *path, size_t len, const KDiagnosticSink *sink) {
     if (!len) return false;
     path[len] = '\0';
     bool found = false;
@@ -203,13 +208,13 @@ static bool report_draft_uses(const KAst *ast, char *path, size_t len, const KDi
         KDiagnostic *item = &sink->items[i];
         if (item->id != K_DIAG_USE_OF_DRAFT_FUNCTION) continue;
         KDiagnosticSink one = { .items = item, .len = 1 };
-        cgen_report(path, ast->source, &one);
+        report.show(path, ast->source, &one);
         found = true;
     }
     return found;
 }
 
-static int emit_protocol_functions(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base) {
+priv int emit_protocol_functions(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base) {
     for (size_t i = 0; i < ast->closure.len; i++) {
         const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
         if (c->kind != K_CLOSURE_PROTOCOL_FUNCTION || !c->module || !c->module->ast) continue;
@@ -298,7 +303,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
             if (rel_len >= sizeof rel) { rc = write_failed(dest); break; }
             int n = snprintf(path, sizeof path, "%s/%.*s", dest, (int)rel_len, rel);
             if (n < 0 || (size_t)n >= sizeof path || !make_parents(path)) { rc = write_failed(dest); break; }
-            rc = cgen_write_output(path, data, need);
+            rc = output.write(path, data, need);
         }
         generic->islands.len = save_islands;
         generic->island_text.len = save_island_text;
@@ -314,7 +319,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
 /* An instance the emitter cannot name has no site of its own: the closure keeps none. Its first use in
  * the file that asked for it is the nearest honest place: a written use (`box i32`), or the first
  * `alias.` whose module is the generic. false when neither is found. */
-static bool instance_site(const KAst *ast, const KClosure *c, size_t *line, size_t *col, KToken *tok) {
+priv bool instance_site(const KAst *ast, const KClosure *c, size_t *line, size_t *col, KToken *tok) {
     size_t at = SIZE_MAX;
     for (size_t i = 0; i < ast->instances.len && at == SIZE_MAX; i++) {
         const KInstanceUse *u = keel_buffer_KInstanceUse_ptr(&ast->instances, i);
@@ -335,7 +340,7 @@ static bool instance_site(const KAst *ast, const KClosure *c, size_t *line, size
 }
 
 /* "the emitter does not cover this instance yet", at the first use of the instance in `ast` when one is found */
-static void report_unnamed_instance(const KAst *ast, const KClosure *c) {
+priv void report_unnamed_instance(const KAst *ast, const KClosure *c) {
     size_t line, col;
     KToken use;
     const KAstNode *mod = keel_buffer_KAstNode_ptr(&ast->nodes, ast->module);
@@ -355,7 +360,7 @@ static void report_unnamed_instance(const KAst *ast, const KClosure *c) {
                 (int)c->symbol_len, c->symbol);
 }
 
-static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base) {
+priv int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base) {
     int prc = emit_protocol_functions(arena, dest, ast, opt, base);
     if (prc) return prc;
     for (size_t i = 0; i < ast->closure.len; i++) {
@@ -398,7 +403,7 @@ static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, 
             if (rel_len >= sizeof rel) return write_failed(dest);
             int n = snprintf(path, sizeof path, "%s/%.*s", dest, (int)rel_len, rel);
             if (n < 0 || (size_t)n >= sizeof path || !make_parents(path)) return write_failed(dest);
-            int rc = cgen_write_output(path, data, need);
+            int rc = output.write(path, data, need);
             if (rc) return rc;
         }
         generic->islands.len = 0;
@@ -410,7 +415,7 @@ static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, 
     return 0;
 }
 
-static bool has_public_main(const KAst *ast) {
+priv bool has_public_main(const KAst *ast) {
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         if (n->kind != K_AST_FUNCTION || !n->is_public || n->is_draft) continue;
@@ -420,7 +425,7 @@ static bool has_public_main(const KAst *ast) {
     return false;
 }
 
-int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *roots, int n,
+pub int run(keel_arena *arena, const char *path, const char *const *roots, int n,
                         const char *base, const char *dest_dir, const char *profile,
                         const char *const *pass, int pass_n, bool line_on, const char *main_module,
                         const char *lowering, CgenUnits *units) {
@@ -433,7 +438,7 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
     bool found = false;
     for (int i = 0; i < n; i++)
         if (absolute(roots[i], normalized, sizeof normalized) &&
-            cgen_module_name_of(source, normalized, name, sizeof name)) { found = true; break; }
+            paths.module_name_of(source, normalized, name, sizeof name)) { found = true; break; }
     if (!found) name[0] = '\0';
     const char *search[CGEN_SEARCH_ROOTS_CAP];
     for (int i = 0; i < n; i++) search[i] = roots[i];
@@ -441,20 +446,20 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
     KDiagnostic items[4096];
     KDiagnosticSink sink;
     diag_init(&sink, items, 4096);
-    void *tool = cgen_alloc(arena, 1, cgen_loader_size(), _Alignof(max_align_t), true, "loader");
+    void *tool = cgen_alloc(arena, 1, loading.size(), _Alignof(max_align_t), true, "loader");
     if (!tool) return 2;
     KLoader loader;
-    cgen_loader_init(tool, arena, search, n, &sink, &loader);
-    cgen_loader_for_generation(tool);
-    KModule *module = NULL;
-    KLoadResult result = cgen_load_path(tool, path, name, &module);
-    cgen_loader_report(tool, &sink);
+    loading.init(tool, arena, search, n, &sink, &loader);
+    loading.for_generation(tool);
+    KModule *kmod = NULL;
+    KLoadResult result = loading.load_path(tool, path, name, &kmod);
+    loading.diagnostics(tool, &sink);
     int rc = 1;
     if (result == K_LOAD_NOT_FOUND) { fprintf(stderr, "cgen: error: cannot read source '%s' [source-not-found]\n", path); rc = 2; }
     if (result == K_LOAD_ERROR && diag_count(&sink, K_ERROR) == 0) rc = 2;   /* the read said why (tool.c, Q3) */
-    if (result == K_LOAD_OK && module && diag_count(&sink, K_ERROR) == 0) {
+    if (result == K_LOAD_OK && kmod && diag_count(&sink, K_ERROR) == 0) {
         KModule *prelude = NULL;
-        KLoadResult pr = cgen_load(tool, diag_text("keel"), &prelude);
+        KLoadResult pr = loading.load(tool, diag_text("keel"), &prelude);
         const char *dest = dest_dir ? dest_dir : "gen";
         KEmitOptions opt = { .c23 = profile_is_c23(profile, pass, pass_n), .line_on = line_on,
                           .omp = parallel_is_omp(lowering, pass, pass_n) };
@@ -462,15 +467,15 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
         char src_buf[8192];
         keel_slice_char src_path = source_path(mod, src_buf, sizeof src_buf);
         /* the invocation links and gave no --main (cgen-tool-spec §4.7): the entry is this module's, when it has one */
-        if (main_module && !*main_module) main_module = has_public_main(module->ast) ? name : NULL;
-        if (emit_instances_module_is_generic(module->ast)) {
+        if (main_module && !*main_module) main_module = has_public_main(kmod->ast) ? name : NULL;
+        if (emit_instances_module_is_generic(kmod->ast)) {
             /* a generic module is not translatable alone (cgen design §2.8, §8.8) */
             fprintf(stderr, "cgen: error: %s is a generic module; use --instance [generic-source-without-instance]\n", name);
             rc = 2;
         } else if (main_module && strcmp(main_module, name) != 0) {
             fprintf(stderr, "cgen: error: --main names '%s', but the compiled module is '%s' [invalid-option]\n", main_module, name);
             rc = 2;
-        } else if (main_module && !has_public_main(module->ast)) {
+        } else if (main_module && !has_public_main(kmod->ast)) {
             fprintf(stderr, "%s: error: module '%s' has no public function main [missing-entry-point]\n", path, name);
             rc = 2;
         } else if (pr != K_LOAD_OK && pr != K_LOAD_ALREADY) {
@@ -478,25 +483,25 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
             rc = 2;
         } else {
             rc = 0;
-            keel_slice_char keel_mod = diag_text("keel"), keel_src = diag_text("keel.k");
-            if (!rc) rc = emit_one(arena, dest, prelude->ast, keel_mod, keel_src, K_EMIT_TYPE_H, ".type.h", opt);
-            if (!rc) rc = emit_one(arena, dest, prelude->ast, keel_mod, keel_src, K_EMIT_H, ".h", opt);
-            if (!rc) rc = emit_instances(arena, dest, module->ast, opt, true);
-            if (!rc) rc = emit_one(arena, dest, module->ast, mod, src_path, K_EMIT_TYPE_H, ".type.h", opt);
-            if (!rc) rc = emit_one(arena, dest, module->ast, mod, src_path, K_EMIT_H, ".h", opt);
-            if (!rc) rc = emit_one(arena, dest, module->ast, mod, src_path, K_EMIT_C, ".c", opt);
+            keel_slice_char prelude_mod = diag_text("keel"), prelude_src = diag_text("keel.k");
+            if (!rc) rc = emit_one(arena, dest, prelude->ast, prelude_mod, prelude_src, K_EMIT_TYPE_H, ".type.h", opt);
+            if (!rc) rc = emit_one(arena, dest, prelude->ast, prelude_mod, prelude_src, K_EMIT_H, ".h", opt);
+            if (!rc) rc = emit_instances(arena, dest, kmod->ast, opt, true);
+            if (!rc) rc = emit_one(arena, dest, kmod->ast, mod, src_path, K_EMIT_TYPE_H, ".type.h", opt);
+            if (!rc) rc = emit_one(arena, dest, kmod->ast, mod, src_path, K_EMIT_H, ".h", opt);
+            if (!rc) rc = emit_one(arena, dest, kmod->ast, mod, src_path, K_EMIT_C, ".c", opt);
             Written written = { .n = 0 };
             written.seen[written.n++] = prelude;
-            written.seen[written.n++] = module;
-            if (!rc) rc = emit_imports(arena, tool, dest, module, &written, opt, true);
-            if (!rc && main_module) rc = emit_one(arena, dest, module->ast, mod, src_path, K_EMIT_ENTRY, NULL, opt);
+            written.seen[written.n++] = kmod;
+            if (!rc) rc = emit_imports(arena, tool, dest, kmod, &written, opt, true);
+            if (!rc && main_module) rc = emit_one(arena, dest, kmod->ast, mod, src_path, K_EMIT_ENTRY, NULL, opt);
             if (!rc && units) {
                 /* the translation units the C compiler is given (cgen-tool-spec §4.3, §4.7) */
                 char rel[4096];
                 size_t rl = emit_mangle_path(mod, ".c", (keel_slice_char){ sizeof rel, rel });
                 if (rl >= sizeof rel || snprintf(units->unit, sizeof units->unit, "%s/%.*s", dest, (int)rl, rel) >= (int)sizeof units->unit) rc = write_failed(dest);
                 units->entry[0] = '\0';
-                if (cgen_record_sources(tool, units)) rc = 2;
+                if (record_sources(tool, units)) rc = 2;
                 if (!rc && main_module) {
                     rl = emit_mangle_entry(mod, (keel_slice_char){ sizeof rel, rel });
                     if (rl >= sizeof rel || snprintf(units->entry, sizeof units->entry, "%s/%.*s", dest, (int)rl, rel) >= (int)sizeof units->entry) rc = write_failed(dest);
@@ -504,7 +509,7 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
             }
         }
     }
-    cgen_loader_destroy(tool);
+    loading.destroy(tool);
     return rc;
 }
 
@@ -516,7 +521,7 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
  * and instance the closure reaches (the base's too: this is how the base is
  * built), and the instance's .c, with the bodies of its non-inline functions. */
 
-int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *const *roots, int n,
+pub int run_instance(keel_arena *arena, const char *use, const char *const *roots, int n,
                              const char *base, const char *dest_dir, const char *profile,
                              const char *const *pass, int pass_n, bool line_on, const char *lowering, CgenUnits *units) {
     if (n < 0 || n > CGEN_CLI_ROOTS_CAP) {
@@ -529,15 +534,15 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
     KDiagnostic items[4096];
     KDiagnosticSink sink;
     diag_init(&sink, items, 4096);
-    void *tool = cgen_alloc(arena, 1, cgen_loader_size(), _Alignof(max_align_t), true, "loader");
+    void *tool = cgen_alloc(arena, 1, loading.size(), _Alignof(max_align_t), true, "loader");
     if (!tool) return 2;
     KLoader loader;
-    cgen_loader_init(tool, arena, search, n, &sink, &loader);
-    cgen_loader_for_generation(tool);
+    loading.init(tool, arena, search, n, &sink, &loader);
+    loading.for_generation(tool);
 
     CgenInstanceUse parsed;
-    int prc = cgen_instance_use_parse(tool, &sink, use, &parsed);
-    if (prc) { cgen_loader_destroy(tool); return prc; }
+    int prc = instance_use.parse(tool, &sink, use, &parsed);
+    if (prc) { loading.destroy(tool); return prc; }
     KModule *family = parsed.family;
     keel_slice_char proto_fn = parsed.proto_fn;
     size_t tl = parsed.len;
@@ -545,8 +550,8 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
     if (!saved) return 2;
     memcpy(saved, parsed.text, tl + 1);
 
-    KModule *module = NULL;
-    KLoadResult result = cgen_load_text(tool, "<instance>", "cgen_instance", (keel_slice_char){ tl, saved }, &module);
+    KModule *kmod = NULL;
+    KLoadResult result = loading.load_text(tool, "<instance>", "cgen_instance", (keel_slice_char){ tl, saved }, &kmod);
     /* the synthetic module's own redundant-instance would name its aliases: the
        invocation reports it below, in the words of the use */
     size_t kept = 0;
@@ -559,15 +564,15 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
     if (mismatch) {
         /* §2.8, step 4: the arguments do not match the `module` line */
         fprintf(stderr, "cgen: error: '%s': the arguments do not match the parameters of the generic [invalid-instance]\n", use);
-        cgen_loader_destroy(tool);
+        loading.destroy(tool);
         return 2;
     }
-    cgen_loader_report(tool, &sink);
+    loading.diagnostics(tool, &sink);
     int rc = 1;
-    if (result != K_LOAD_OK || !module || diag_count(&sink, K_ERROR) != 0) { cgen_loader_destroy(tool); return rc; }
+    if (result != K_LOAD_OK || !kmod || diag_count(&sink, K_ERROR) != 0) { loading.destroy(tool); return rc; }
 
     /* the instance the use names: the entry `instance` wrote */
-    const KAst *ast = module->ast;
+    const KAst *ast = kmod->ast;
     const KClosure *target = NULL;
     for (size_t i = 0; i < ast->closure.len && !target; i++) {
         const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
@@ -576,27 +581,27 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
     }
     if (!target || !target->module) {
         fprintf(stderr, "cgen: error: '%s' does not name a modifier in full [invalid-instance]\n", use);
-        cgen_loader_destroy(tool);
+        loading.destroy(tool);
         return 2;
     }
     KModule *prelude = NULL;
-    KLoadResult pr = cgen_load(tool, diag_text("keel"), &prelude);
+    KLoadResult pr = loading.load(tool, diag_text("keel"), &prelude);
     if (pr != K_LOAD_OK && pr != K_LOAD_ALREADY) {
         fprintf(stderr, "cgen: error: cannot load the prelude keel [module-not-found]\n");
-        cgen_loader_destroy(tool);
+        loading.destroy(tool);
         return 2;
     }
     const char *dest = dest_dir ? dest_dir : "gen";
     KEmitOptions opt = { .c23 = profile_is_c23(profile, pass, pass_n), .line_on = line_on,
                           .omp = parallel_is_omp(lowering, pass, pass_n) };
-    keel_slice_char keel_mod = diag_text("keel"), keel_src = diag_text("keel.k");
-    rc = emit_one(arena, dest, prelude->ast, keel_mod, keel_src, K_EMIT_TYPE_H, ".type.h", opt);
-    if (!rc) rc = emit_one(arena, dest, prelude->ast, keel_mod, keel_src, K_EMIT_H, ".h", opt);
+    keel_slice_char prelude_mod = diag_text("keel"), prelude_src = diag_text("keel.k");
+    rc = emit_one(arena, dest, prelude->ast, prelude_mod, prelude_src, K_EMIT_TYPE_H, ".type.h", opt);
+    if (!rc) rc = emit_one(arena, dest, prelude->ast, prelude_mod, prelude_src, K_EMIT_H, ".h", opt);
     if (!rc) rc = emit_instances(arena, dest, ast, opt, true);
     Written written = { .n = 0 };
     written.seen[written.n++] = prelude;
-    written.seen[written.n++] = module;
-    if (!rc) rc = emit_imports(arena, tool, dest, module, &written, opt, true);
+    written.seen[written.n++] = kmod;
+    if (!rc) rc = emit_imports(arena, tool, dest, kmod, &written, opt, true);
 
     /* the instance's .c: its header, then the bodies of its non-inline functions;
        a function over a protocol is `inline` in its own headers, and has none */
@@ -623,12 +628,12 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
                 size_t rel_len = emit_mangle_instance_path(target->module->name, k_emit_unit(&inst), ".c", (keel_slice_char){ sizeof rel, rel });
                 int w = rel_len < sizeof rel ? snprintf(path, sizeof path, "%s/%.*s", dest, (int)rel_len, rel) : -1;
                 if (w < 0 || (size_t)w >= sizeof path || !make_parents(path)) rc = write_failed(dest);
-                else rc = cgen_write_output(path, data, need);
+                else rc = output.write(path, data, need);
                 if (!rc && units && snprintf(units->unit, sizeof units->unit, "%s", path) >= (int)sizeof units->unit) rc = write_failed(dest);
             }
         }
     }
-    if (!rc && units && cgen_record_sources(tool, units)) rc = 2;
-    cgen_loader_destroy(tool);
+    if (!rc && units && record_sources(tool, units)) rc = 2;
+    loading.destroy(tool);
     return rc;
 }

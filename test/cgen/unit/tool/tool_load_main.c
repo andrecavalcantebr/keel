@@ -14,9 +14,9 @@
 #include "engine/ast.h"
 #include "engine/loader.h"
 
-void   cgen_loader_init(void *tool, keel_arena *arena, const char *const *roots, int root_count,
+void   loading_init(void *tool, keel_arena *arena, const char *const *roots, int root_count,
                         KDiagnosticSink *diag, KLoader *out);
-size_t cgen_loader_size(void);
+size_t loading_size(void);
 
 static int failures = 0;
 #define S(lit) ((keel_slice_char){ sizeof(lit) - 1, (char *)(lit) })
@@ -35,9 +35,9 @@ int main(void) {
     KDiagnosticSink sink;
     diag_init(&sink, diags, 64);
 
-    void *tool = calloc(1, cgen_loader_size());
+    void *tool = calloc(1, loading_size());
     KLoader loader;
-    cgen_loader_init(tool,&arena, roots, 1, &sink, &loader);
+    loading_init(tool,&arena, roots, 1, &sink, &loader);
 
     /* the prelude: base/keel.k, found under the one root */
     KModule *keel = NULL;

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Hand-written oracle for tool/paths.c. Not model-generated.
 set -u
-SRC=tools/cgen/src/tool/paths.c
+SRC=tools/cgen/gen-k/tool/paths.c
 TESTMAIN=test/cgen/unit/tool/paths_main.c
 BIN=$(mktemp); trap 'rm -f "$BIN"' EXIT
 gcc -std=c2x -D_POSIX_C_SOURCE=200809L -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -I tools/cgen/gen-k/tool -Wall -Wextra \

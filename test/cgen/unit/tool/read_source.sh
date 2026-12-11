@@ -4,7 +4,7 @@
 # generated C file by loop.py.
 set -u
 
-SRC="tools/cgen/src/tool/read_source.c tools/cgen/src/tool/memory.c"
+SRC="tools/cgen/gen-k/tool/read_source.c tools/cgen/src/tool/memory.c"
 TESTMAIN=test/cgen/unit/tool/read_source_main.c
 BIN=$(mktemp)
 trap 'rm -f "$BIN"' EXIT

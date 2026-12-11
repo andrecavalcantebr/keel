@@ -4,12 +4,12 @@
 # generated C file by loop.py.
 set -u
 
-SRC=tools/cgen/src/tool/roots.c
+SRC=tools/cgen/gen-k/tool/roots.c
 TESTMAIN=test/cgen/unit/tool/roots_main.c
 BIN=$(mktemp)
 trap 'rm -f "$BIN"' EXIT
 
-gcc -std=c11 -Wall -Wextra -fsanitize=address,undefined -g -O0 \
+gcc -std=c11 -D_POSIX_C_SOURCE=200809L -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -I tools/cgen/gen-k/tool -Wall -Wextra -fsanitize=address,undefined -g -O0 \
     "$SRC" "$TESTMAIN" -o "$BIN" || {
     echo "FAIL: compile error"
     exit 1

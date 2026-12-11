@@ -1,8 +1,9 @@
-#include <stdbool.h>
-#include <string.h>
-#include "args.h"
+module match_option;
+import_c <stdbool.h>;
+import_c <string.h>;
+import_c "tool/args.h";
 
-bool cgen_match_long_option(const char *arg, const char *name, bool *has_value, const char **value) {
+pub bool named(const char *arg, const char *name, bool *has_value, const char **value) {
     // Check if arg starts with "--"
     if (strncmp(arg, "--", 2) != 0) {
         return false;

@@ -8,16 +8,16 @@
 #include <string.h>
 #include <stdbool.h>
 
-bool cgen_path_normalize(const char *path, char *out, size_t cap);
-bool cgen_module_name_of(const char *source, const char *root, char *out, size_t cap);
-bool cgen_module_path(const char *module_name, size_t name_len,
+bool paths_normalize(const char *path, char *out, size_t cap);
+bool paths_module_name_of(const char *source, const char *root, char *out, size_t cap);
+bool paths_module_path(const char *module_name, size_t name_len,
                       const char *root, char *out, size_t cap);
 
 static int failures = 0;
 
 static void norm(const char *in, const char *want) {
     char got[256];
-    if (!cgen_path_normalize(in, got, sizeof got)) {
+    if (!paths_normalize(in, got, sizeof got)) {
         fprintf(stderr, "FAIL: normalize(\"%s\") — returned false\n", in);
         failures++;
         return;
@@ -30,7 +30,7 @@ static void norm(const char *in, const char *want) {
 
 static void name_of(const char *src, const char *root, const char *want) {
     char got[256];
-    bool ok = cgen_module_name_of(src, root, got, sizeof got);
+    bool ok = paths_module_name_of(src, root, got, sizeof got);
     if (want == NULL) {
         if (ok) {
             fprintf(stderr, "FAIL: name_of(\"%s\",\"%s\") = \"%s\", want refusal\n",
@@ -53,7 +53,7 @@ static void name_of(const char *src, const char *root, const char *want) {
 
 static void mod_path(const char *name, const char *root, const char *want) {
     char got[256];
-    if (!cgen_module_path(name, strlen(name), root, got, sizeof got)) {
+    if (!paths_module_path(name, strlen(name), root, got, sizeof got)) {
         fprintf(stderr, "FAIL: module_path(\"%s\",\"%s\") — returned false\n", name, root);
         failures++;
         return;
@@ -104,8 +104,8 @@ int main(void) {
     /* round trip: the name of a path under a root builds that path back */
     {
         char name[256], back[256];
-        if (cgen_module_name_of("base/keel/slice.k", "base", name, sizeof name) &&
-            cgen_module_path(name, strlen(name), "base", back, sizeof back)) {
+        if (paths_module_name_of("base/keel/slice.k", "base", name, sizeof name) &&
+            paths_module_path(name, strlen(name), "base", back, sizeof back)) {
             if (strcmp(back, "base/keel/slice.k") != 0) {
                 fprintf(stderr, "FAIL: round trip = \"%s\"\n", back);
                 failures++;
@@ -119,11 +119,11 @@ int main(void) {
     /* the output buffer is respected */
     {
         char tiny[4];
-        if (cgen_path_normalize("aaaa/bbbb.k", tiny, sizeof tiny)) {
+        if (paths_normalize("aaaa/bbbb.k", tiny, sizeof tiny)) {
             fprintf(stderr, "FAIL: normalize must refuse a buffer too small\n");
             failures++;
         }
-        if (cgen_module_path("aaaa.bbbb", 9, "root", tiny, sizeof tiny)) {
+        if (paths_module_path("aaaa.bbbb", 9, "root", tiny, sizeof tiny)) {
             fprintf(stderr, "FAIL: module_path must refuse a buffer too small\n");
             failures++;
         }

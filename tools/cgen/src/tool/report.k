@@ -1,19 +1,20 @@
-/* tool/report.c — prints the engine's diagnostics on stderr, in the format of
+module report;
+/* tool/report.k — prints the engine's diagnostics on stderr, in the format of
  * the tool spec §7 (diag-design §6):
  *   <file>:<line>:<column>: <severity>: <message> [<name>]
  * Line and column start at 1; the column counts bytes from the start of the
  * physical line (cgen design §4). */
-#include <stdio.h>
-#include "engine/diag.h"
-#include "engine/lexer/lexer.h"
-#include "tool/tool.h"
+import_c <stdio.h>;
+import_c "engine/diag.h";
+import_c "engine/lexer/lexer.h";
+import_c "tool/tool_types.h";
 
-static const char *const severity_name[K_SEVERITY_COUNT] = {
+priv const char *const severity_name[K_SEVERITY_COUNT] = {
     [K_INFO] = "info", [K_WARNING] = "warning", [K_ERROR] = "error",
 };
 
 /* an argument, by its logical spelling: splices are not printed */
-static void put_arg(keel_slice_char a) {
+priv void put_arg(keel_slice_char a) {
     size_t pos = 0, w;
     int c;
     while ((c = lexer_peek_at(a, pos, &w)) >= 0) {
@@ -22,7 +23,7 @@ static void put_arg(keel_slice_char a) {
     }
 }
 
-static void put_message(const char *fmt, const KDiagArgs *args) {
+priv void put_message(const char *fmt, const KDiagArgs *args) {
     int next = 0;
     for (const char *p = fmt; *p; ++p) {
         if (p[0] == '%' && p[1] == 's') {
@@ -36,7 +37,7 @@ static void put_message(const char *fmt, const KDiagArgs *args) {
 
 /* the physical line and column of `at` in `source`: CRLF and a lone CR are
    one line break, as in the token dump */
-static void position(keel_slice_char source, const char *at, size_t *line, size_t *col) {
+priv void position(keel_slice_char source, const char *at, size_t *line, size_t *col) {
     size_t off = (size_t)(at - source.ptr);
     *line = 1;
     *col = 1;
@@ -53,7 +54,7 @@ static void position(keel_slice_char source, const char *at, size_t *line, size_
 
 /* The engine keeps the diagnostics in source order, which is the order of
    §4 for one module. */
-void cgen_report(const char *path, keel_slice_char source, const KDiagnosticSink *sink) {
+pub void show(const char *path, keel_slice_char source, const KDiagnosticSink *sink) {
     for (size_t i = 0; i < sink->len; ++i) {
         const KDiagnostic *d = &sink->items[i];
         size_t line, col;

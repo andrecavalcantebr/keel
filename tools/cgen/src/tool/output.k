@@ -1,25 +1,25 @@
-/* tool/output.c — where a phase that stops before the C compiler writes
+module output;
+/* tool/output.k — where a phase that stops before the C compiler writes
  * (cgen-tool-spec §4.2): `stdout`, or the file of `-o` as gcc reads it with
  * `-E`; `-o -` is `stdout`. The file follows the writing rules of §6: an
  * identical file is not touched (unless `-f`: then it is written, and its timestamp moves), and the bytes go to a temporary in the same
  * directory that is then renamed over it. */
-#define _POSIX_C_SOURCE 200809L
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <errno.h>
-#include <sys/stat.h>
-#include <stdbool.h>
-#include <stddef.h>
-#include "tool/tool.h"
+import_c <stdio.h>;
+import_c <stdlib.h>;
+import_c <string.h>;
+import_c <unistd.h>;
+import_c <fcntl.h>;
+import_c <errno.h>;
+import_c <sys/stat.h>;
+import_c <stdbool.h>;
+import_c <stddef.h>;
+import_c "tool/tool_types.h";
 
-static bool force_write;   /* -f: write even when the content is the same (cgen-tool-spec §4.1) */
+priv bool force_write;   /* -f: write even when the content is the same (cgen-tool-spec §4.1) */
 
-void cgen_output_force(bool on) { force_write = on; }
+pub void force(bool on) { force_write = on; }
 
-static bool same_content(const char *path, const char *data, size_t n) {
+priv bool same_content(const char *path, const char *data, size_t n) {
     FILE *f = fopen(path, "rb");
     if (!f) return false;
     bool same = true;
@@ -34,7 +34,7 @@ static bool same_content(const char *path, const char *data, size_t n) {
 }
 
 /* Returns 0, or 2 after reporting write-failure. */
-int cgen_write_output(const char *path, const char *data, size_t n) {
+pub int write(const char *path, const char *data, size_t n) {
     if (path == NULL || strcmp(path, "-") == 0) {
         if (n && fwrite(data, 1, n, stdout) != n) goto stdout_failed;
         if (fflush(stdout) != 0) goto stdout_failed;

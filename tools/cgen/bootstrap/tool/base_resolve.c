@@ -1,14 +1,16 @@
-#define _POSIX_C_SOURCE 200809L
-#include <limits.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <sys/stat.h>
-#include "tool/memory.h"
-#include "tool/tool.h"
+/* base_resolve.c — generated from base_resolve.k by cgen, C11 profile. */
+#include "base_resolve.h"
+#line 1 "base_resolve.k"
 
-char *cgen_resolve_base_dir(keel_arena *arena, const char *explicit_base_dir) {
+
+
+
+
+
+
+
+
+char *base_resolve_dir(keel_arena *arena, const char *explicit_base_dir) {
     char *candidate = NULL;
     char *result = NULL;
 

@@ -10,9 +10,9 @@
 set -u
 
 SRC=tools/cgen/src/tool/main.c
-ROOTS=tools/cgen/src/tool/roots.c
-MATCH_OPT=tools/cgen/src/tool/match_option.c
-BASE_RESOLVE=tools/cgen/src/tool/base_resolve.c
+ROOTS=tools/cgen/gen-k/tool/roots.c
+MATCH_OPT=tools/cgen/gen-k/tool/match_option.c
+BASE_RESOLVE=tools/cgen/gen-k/tool/base_resolve.c
 CGEN=$(mktemp)
 FAKECC=$(mktemp)
 FAKECC_LOG="$FAKECC.log"

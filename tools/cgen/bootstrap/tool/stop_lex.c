@@ -1,27 +1,36 @@
-/* tool/stop_lex.c — `--stop-after=lex` (cgen design §2.6, §5.1): lexes only
- * the given .k, prints one token per line on stdout, and the lexical
- * diagnostics on stderr; with an `error`, the exit code is 1 (cgen design §4). */
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdbool.h>
-#include <string.h>
-#include "tool/memory.h"
-#include "engine/lexer/lexer.h"
-#include "tool/tool.h"
+/* stop_lex.c — generated from stop_lex.k by cgen, C11 profile. */
+#include "stop_lex.h"
+#include "output.h"
+#include "read_source.h"
+#include "report.h"
+#line 1 "stop_lex.k"
 
 
 
-/* `out` is the file of `-o`, or NULL for stdout (cgen-tool-spec §4.2). The
-   file is written only without an `error`, as §6 asks; stdout always gets the
-   tokens, so a lexical error can be read next to the stream. */
-int cgen_stop_after_lex(keel_arena *arena, const char *path, const char *out) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+int stop_lex_run(keel_arena *arena, const char *path, const char *out) {
     keel_buffer_char source;
-    if (!cgen_read_source(arena,path, &source)) return 2;
+    if (!read_source_read(arena,path, &source)) return 2;
 
     keel_slice_char input = { source.len, source.ptr };
     keel_slice_char none = { 0, NULL };
 
-    /* the first pass only sizes: the dump, and how many diagnostics */
+
     KDiagnosticSink counter;
     diag_init(&counter, NULL, 0);
     size_t need = parser_keel_dump_tokens(input, none, &counter);
@@ -34,10 +43,10 @@ int cgen_stop_after_lex(keel_arena *arena, const char *path, const char *out) {
     }
     KDiagnosticSink sink;
     diag_init(&sink, items, ndiag);
-    keel_slice_char output = { need, dump };
-    parser_keel_dump_tokens(input, output, &sink);
+    keel_slice_char dumped = { need, dump };
+    parser_keel_dump_tokens(input, dumped, &sink);
 
-    /* the engine does not know the file name: each line gets it here */
+
     size_t lines = 0, plen = strlen(path);
     for (size_t i = 0; i < need; ++i) if (dump[i] == '\n') lines++;
     size_t total = need + lines * (plen + 1);
@@ -55,9 +64,9 @@ int cgen_stop_after_lex(keel_arena *arena, const char *path, const char *out) {
 
     int status = diag_count(&sink, K_ERROR) > 0 ? 1 : 0;
     if (out == NULL || status == 0) {
-        int w = cgen_write_output(out, text, at);
+        int w = output_write(out, text, at);
         if (w) status = w;
     }
-    cgen_report(path, input, &sink);
+    report_show(path, input, &sink);
     return status;
 }

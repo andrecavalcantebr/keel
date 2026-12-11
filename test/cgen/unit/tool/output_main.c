@@ -36,7 +36,7 @@ int main(void) {
 
     /* 1. a leftover regular file under the temporary name: removed, and the write goes through */
     put(tmp, "leftover of a crashed cgen");
-    CHECK(cgen_write_output(out, "hello", 5) == 0, "a leftover temporary must not fail the write");
+    CHECK(output_write(out, "hello", 5) == 0, "a leftover temporary must not fail the write");
     CHECK(strcmp(slurp(out), "hello") == 0, "the file must hold the new content");
     CHECK(access(tmp, F_OK) != 0, "the leftover must be gone");
 
@@ -45,7 +45,7 @@ int main(void) {
     remove(out);
     CHECK(symlink(victim, tmp) == 0, "plant the symlink");
     fprintf(stderr, "(expected: one write-failure line)\n");
-    CHECK(cgen_write_output(out, "pwned", 5) != 0, "a symlink under the temporary name must fail the write");
+    CHECK(output_write(out, "pwned", 5) != 0, "a symlink under the temporary name must fail the write");
     CHECK(strcmp(slurp(victim), "keep") == 0, "the symlink's target must be untouched");
     CHECK(access(out, F_OK) != 0, "no output may appear");
 

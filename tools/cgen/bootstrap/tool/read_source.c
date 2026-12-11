@@ -1,15 +1,17 @@
-#define _POSIX_C_SOURCE 200809L
+/* read_source.c — generated from read_source.k by cgen, C11 profile. */
+#include "read_source.h"
+#line 1 "read_source.k"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <errno.h>
-#include <unistd.h>
-#include <sys/stat.h>
-#include <stdbool.h>
-#include "tool/memory.h"
-#include "tool/tool.h"
 
-bool cgen_read_source(keel_arena *arena, const char *path, keel_buffer_char *out) {
+
+
+
+
+
+
+
+
+bool read_source_read(keel_arena *arena, const char *path, keel_buffer_char *out) {
     FILE *file = fopen(path, "rb");
     if (!file) {
         fprintf(stderr, "cgen: error: cannot open file '%s' [source-not-found]\n", path);

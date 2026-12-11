@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: base.sh
+# DESC: Oracle of the base, written by cgen (cgen design §2.8, §8.7; backend §4.3.2)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Oracle of the base, written by cgen (cgen design §2.8, §8.7; backend §4.3.2):
 # golden/<p>/keel/* is what the base's sources produce, byte for byte, in each
 # profile. The non-generic modules are compiled as any module (`cgen

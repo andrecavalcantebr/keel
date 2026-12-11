@@ -1,3 +1,11 @@
+<!--
+   FILE: E8-readme-ola.md
+   DESC: marcar o exemplo 1 (`ola`) do README (mecânico)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E8 — marcar o exemplo 1 (`ola`) do README (mecânico)
 
 ## Objetivo

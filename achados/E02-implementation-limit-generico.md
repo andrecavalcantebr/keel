@@ -1,3 +1,11 @@
+<!--
+   FILE: E02-implementation-limit-generico.md
+   DESC: o `implementation-limit` fala sempre a mesma frase
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E02 — o `implementation-limit` fala sempre a mesma frase
 
 **Fechado em 2026-11-23 (0.4.0).** A mensagem do catálogo é `implementation limit: %s`, e cada ponto passa a própria frase (o que passou, o valor, o caminho). Teste: `test/cgen/cli/limit_messages.sh`. O texto abaixo é o estudo, como estava.

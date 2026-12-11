@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: get_set_element_copy.sh
+# DESC: `element-copy-in-get-set` (spec §5.3) is about the value a `get` returns or a
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # `element-copy-in-get-set` (spec §5.3) is about the value a `get` returns or a
 # `set` stores, when that value is an instance of a modifier. The check read the
 # FIRST type argument of the receiver as that element, which is right for

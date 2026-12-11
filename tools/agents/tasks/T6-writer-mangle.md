@@ -1,3 +1,11 @@
+<!--
+   FILE: T6-writer-mangle.md
+   DESC: `engine/emit/writer.c` e `engine/emit/mangle.c` (M3)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T6 — `engine/emit/writer.c` e `engine/emit/mangle.c` (M3)
 
 ## Objetivo

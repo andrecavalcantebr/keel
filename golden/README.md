@@ -1,3 +1,11 @@
+<!--
+   FILE: README.md
+   DESC: casos normativos
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # golden — casos normativos
 
 Cada caso separa **dois papéis** que não podem se misturar:

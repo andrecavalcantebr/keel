@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: instance.sh
+# DESC: Oracle of --instance (cgen design §2.8, §8.7, §8.8): the invocation errors, by
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Oracle of --instance (cgen design §2.8, §8.7, §8.8): the invocation errors, by
 # exit code and diagnostic id, and the files a valid use writes. Expected values
 # written by hand from the design. Run from the repository root.

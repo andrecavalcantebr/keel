@@ -1,3 +1,10 @@
+/*
+   FILE: islands_internal.h
+   DESC: Internal types of the island pass
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 #ifndef KEEL_ENGINE_PARSER_ISLANDS_INTERNAL_H
 
 #define KEEL_ENGINE_PARSER_ISLANDS_INTERNAL_H

@@ -18,6 +18,13 @@
 
 
 
+
+
+
+
+
+
+
 static bool parser_declarator_is_qual_c(KToken t) {
     return token_is_c_word_named(t, "const") ||
            token_is_c_word_named(t, "volatile") ||

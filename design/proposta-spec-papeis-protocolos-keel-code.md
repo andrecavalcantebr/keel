@@ -1,3 +1,11 @@
+<!--
+   FILE: proposta-spec-papeis-protocolos-keel-code.md
+   DESC: Proposta de revisão da spec: papéis, protocolos e especialização de funções
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Proposta de revisão da spec: papéis, protocolos e especialização de funções
 
 **Data:** 2026-10-01. **Status:** proposta histórica superada pela revisão incorporada à spec.

@@ -1,3 +1,10 @@
+/*
+   FILE: dump.k
+   DESC: Parser: the parse dump, a projection of the file-level AST
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module parser.dump;
 /* The parse dump is a projection of the retained file-level AST. */
 

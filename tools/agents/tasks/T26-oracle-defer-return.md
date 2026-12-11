@@ -1,3 +1,11 @@
+<!--
+   FILE: T26-oracle-defer-return.md
+   DESC: autor de oráculo: `return` com índice sob `defer`, e `break` de `foreach` sob `defer`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T26 — autor de oráculo: `return` com índice sob `defer`, e `break` de `foreach` sob `defer`
 
 Você é o **autor do oráculo** (skill `haiku-task`, seção "Oracle-author cards"). Escreva à mão o caso **`golden/cases/055-defer-return-index`** (módulo `app.dr2`, `app/dr2.k`, `proof.c`, `expected/c23/`, `expected/c11/`). **Não rode `tools/cgen/cgen` sobre o caso nem leia `tools/cgen/src/`**.

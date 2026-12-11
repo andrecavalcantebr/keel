@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 2 "match_option.k"
+#line 9 "match_option.k"
 #include <stdbool.h>
 #include <string.h>
 #include "tool/args.h"

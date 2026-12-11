@@ -1,3 +1,10 @@
+/*
+   FILE: parser_opaque_until_main.c
+   DESC: Minimal oracle for the m2-parser-opaque-until task
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Minimal oracle for the m2-parser-opaque-until task. Expected values
  * hand-derived by tracing depth through the input. Not model-generated.
  *

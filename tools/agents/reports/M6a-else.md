@@ -1,3 +1,11 @@
+<!--
+   FILE: M6a-else.md
+   DESC: relatório: a cláusula `else` de resultado
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # M6a — relatório: a cláusula `else` de resultado
 
 Cartão: `tools/agents/tasks/M6a-else.md` (contexto comum: `M6-contexto.md`).

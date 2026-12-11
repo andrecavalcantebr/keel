@@ -1,3 +1,10 @@
+/*
+   FILE: emit_writer_main.c
+   DESC: Oracle of engine/emit/writer.c (KWriter, backend §6)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle of engine/emit/writer.c (KWriter, backend §6). Every expected text
  * is derived by hand from the contract in writer.h. Not model-generated. */
 #include <stdio.h>

@@ -1,3 +1,11 @@
+<!--
+   FILE: protocolo-impacto.md
+   DESC: protocolo nominal — estudo de impacto na documentação e no código
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # protocolo nominal — estudo de impacto na documentação e no código
 
 **Status: histórico (2026-10-02).** O protocolo nomeado entrou na spec, com

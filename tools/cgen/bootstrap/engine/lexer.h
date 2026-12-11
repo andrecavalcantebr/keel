@@ -4,9 +4,9 @@
 
 #include "lexer.type.h"
 
-#line 18 "lexer.k"
+#line 25 "lexer.k"
 void lexer_init(KLexer *lexer, keel_slice_char source, KDiagnosticSink *diagnostics);
-#line 90 "lexer.k"
+#line 97 "lexer.k"
 KToken lexer_next(KLexer *lexer, TKPpKind *pp_kind);
 
 #endif /* LEXER_H */

@@ -1,3 +1,10 @@
+/*
+   FILE: scan.k
+   DESC: Lexer scanners for each token class
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module lexer.scan;
 import_c "engine/lexer/lexer_types.h";
 import_c <string.h>;

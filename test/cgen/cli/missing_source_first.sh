@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: missing_source_first.sh
+# DESC: Revision 03, Q10: the source is checked before the base is resolved
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # Revision 03, Q10: the source is checked before the base is resolved. A binary with no base beside it
 # (the development binary tools/cgen/cgen) answered `base-not-found` even for `cgen nope.k`, hiding the
 # useful error. Expected by hand: the missing source is what is reported.

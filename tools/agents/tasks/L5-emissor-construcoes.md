@@ -1,3 +1,11 @@
+<!--
+   FILE: L5-emissor-construcoes.md
+   DESC: as construções simples do emissor em keel (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L5 — as construções simples do emissor em keel (nível 1)
 
 Segue **exatamente** o cartão `tools/agents/tasks/L4-emissor-nucleo.md` (regra de nomes,

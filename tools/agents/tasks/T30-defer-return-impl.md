@@ -1,3 +1,11 @@
+<!--
+   FILE: T30-defer-return-impl.md
+   DESC: return com índice sob defer, e break de foreach sob defer
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T30-defer-return-impl — return com índice sob defer, e break de foreach sob defer
 
 ## Objetivo

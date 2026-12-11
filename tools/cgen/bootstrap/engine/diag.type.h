@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 5 "diag.k"
+#line 12 "diag.k"
 #include "engine/diag_types.h"
 #include <string.h>
 #include "engine/diag_messages.def"

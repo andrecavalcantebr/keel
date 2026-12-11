@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: storage_buffers.sh
+# DESC: Unit test of the engine storage buffers
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 set -eu
 BIN=$(mktemp)
 trap 'rm -f "$BIN"' EXIT

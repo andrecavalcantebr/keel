@@ -1,3 +1,11 @@
+<!--
+   FILE: T51-consumes-arg-and-deref-store.md
+   DESC: o argumento da chamada que consome não é uso posterior; `*p = v;` não é atribuição a `p`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T51 — o argumento da chamada que consome não é uso posterior; `*p = v;` não é atribuição a `p`
 
 ## Objetivo

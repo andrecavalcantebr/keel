@@ -1,3 +1,10 @@
+/*
+   FILE: emit_types.h
+   DESC: Internal to engine/emit/: the state of one
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/emit_types.h — internal to engine/emit/: the state of one
  * emit_files_file call, the edits of a line, the helpers that emit/core.k and the
  * construction files (arrays.k, traversals.k, constexpr_block.k, indexing.k) share.

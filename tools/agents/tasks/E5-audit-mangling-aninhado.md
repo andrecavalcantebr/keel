@@ -1,3 +1,11 @@
+<!--
+   FILE: E5-audit-mangling-aninhado.md
+   DESC: auditoria: nomes manglados de instâncias aninhadas (só leitura)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E5 — auditoria: nomes manglados de instâncias aninhadas (só leitura)
 
 ## Objetivo

@@ -1,3 +1,11 @@
+<!--
+   FILE: T50-oracle-071.md
+   DESC: relatório do oráculo do caso 071
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T50 — relatório do oráculo do caso 071
 
 Autor do oráculo, sem implementação. Não rodei `tools/cgen/cgen` nem li

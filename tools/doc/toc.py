@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: toc.py
+# DESC: And ### headings, placed right before the first numbered chapter
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 """Writes (or rewrites) the index of a normative document: a list of its
 ## and ### headings, placed right before the first numbered chapter
 ("## 1."), between the markers below. Run from the repository root:

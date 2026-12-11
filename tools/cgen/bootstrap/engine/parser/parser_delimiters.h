@@ -4,7 +4,7 @@
 
 #include "parser/parser_delimiters.type.h"
 
-#line 54 "parser/delimiters.k"
+#line 61 "parser/delimiters.k"
 bool parser_delimiters_check(const KAst *a, KDiagnosticSink *sink);
 
 #endif /* PARSER_PARSER_DELIMITERS_H */

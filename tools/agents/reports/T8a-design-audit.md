@@ -1,3 +1,11 @@
+<!--
+   FILE: T8a-design-audit.md
+   DESC: auditoria dos designs, metade A
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T8a — auditoria dos designs, metade A
 
 Só leitura. Nenhum arquivo do repositório foi editado; este é o único arquivo criado.

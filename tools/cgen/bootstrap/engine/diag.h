@@ -4,22 +4,22 @@
 
 #include "diag.type.h"
 
-#line 10 "diag.k"
+#line 17 "diag.k"
 extern const KDiagEntry diag_table[K_DIAG_COUNT];
-#line 30 "diag.k"
+#line 37 "diag.k"
 const char *diag_message(KDiagId id);
-#line 34 "diag.k"
+#line 41 "diag.k"
 void diag_init(KDiagnosticSink *s, KDiagnostic *storage, size_t cap);
-#line 45 "diag.k"
+#line 52 "diag.k"
 bool diag_by_name(const char *name, KDiagId *id);
-#line 53 "diag.k"
+#line 60 "diag.k"
 void diag_mute(KDiagId id);
 void diag_werror(bool on);
-#line 56 "diag.k"
+#line 63 "diag.k"
 void diag_emit(KDiagnosticSink *s, KDiagId id, keel_slice_char at, KDiagArgs args);
-#line 67 "diag.k"
+#line 74 "diag.k"
 size_t diag_count(const KDiagnosticSink *s, KSeverity sev);
-#line 72 "diag.k"
+#line 79 "diag.k"
 keel_slice_char diag_text(const char *s);
 
 #endif /* DIAG_H */

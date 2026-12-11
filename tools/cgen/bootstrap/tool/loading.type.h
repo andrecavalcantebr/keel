@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 7 "loading.k"
+#line 14 "loading.k"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,7 +18,7 @@
 #include "engine/names.h"
 #include "engine/parser/parser.h"
 #include "keel/keel_buffer_char.type.h"
-#line 22 "loading.k"
+#line 29 "loading.k"
 typedef enum { CGEN_PENDING, CGEN_DONE, CGEN_FAILED } loading_CgenModState;
 typedef struct loading_CgenModuleEntry {
     struct loading_CgenModuleEntry *next;

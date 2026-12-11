@@ -4,15 +4,15 @@
 
 #include "keel.type.h"
 
-#line 50 "emit/core.k"
+#line 57 "emit/core.k"
 #include <string.h>
-#line 53 "emit/core.k"
+#line 60 "emit/core.k"
 #include "engine/emit/emit_types.h"
-#line 55 "emit/core.k"
+#line 62 "emit/core.k"
 #define EMIT_ARROW "\xE2\x86\x92"
 #define NO_TOKEN ((size_t)-1)
 #define TEXT_CAP 128            /* the whole text a verb is written as: the binder's product */
-#line 106 "emit/core.k"
+#line 113 "emit/core.k"
 typedef struct emit_core_Call {
     const char *verb;
     size_t open;
@@ -20,7 +20,7 @@ typedef struct emit_core_Call {
     size_t index;
     size_t close;
 } emit_core_Call;
-#line 148 "emit/core.k"
+#line 155 "emit/core.k"
 typedef struct emit_core_Plan {
     bool whole;
     char text[TEXT_CAP];

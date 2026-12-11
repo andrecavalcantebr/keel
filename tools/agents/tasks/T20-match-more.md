@@ -1,3 +1,11 @@
+<!--
+   FILE: T20-match-more.md
+   DESC: `match`: comentário na linha do braço, rótulos empilhados na linha, `match` numa linha
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T20 — `match`: comentário na linha do braço, rótulos empilhados na linha, `match` numa linha, operando de campo de outro módulo
 
 ## Objetivo

@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: parser_imports.sh
+# DESC: Minimal oracle for the parser_header_resolve_imports recognizer task
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Minimal oracle for the parser_header_resolve_imports recognizer task. Not model-generated.
 set -u
 SRC=tools/cgen/gen-k/engine/parser/parser_header.c

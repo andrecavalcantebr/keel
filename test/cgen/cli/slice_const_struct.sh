@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: slice_const_struct.sh
+# DESC: `slice const T` with a struct `T` in a generic module (keel_coll finding A1): the
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # `slice const T` with a struct `T` in a generic module (keel_coll finding A1): the instance spells the
 # qualified type as C does (`const t_use_record *`), not as the identifier `const_t_use_record`, which
 # no C declaration defines. Expected by hand: the instance header holds `const t_use_record *p` in `from`,

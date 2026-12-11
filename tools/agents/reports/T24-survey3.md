@@ -1,3 +1,11 @@
+<!--
+   FILE: T24-survey3.md
+   DESC: terceiro levantamento: relatório (auditoria)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T24 — terceiro levantamento: relatório (auditoria)
 
 Auditoria: o emissor não foi tocado, nem o parser, os normativos, o golden ou

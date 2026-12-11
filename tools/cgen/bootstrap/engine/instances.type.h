@@ -4,10 +4,10 @@
 
 #include "keel.type.h"
 
-#line 2 "instances.k"
+#line 9 "instances.k"
 #include "engine/ast_types.h"
 #include "engine/parser/parser.h"
-#line 15 "instances.k"
+#line 22 "instances.k"
 typedef struct instances_Name {char *ptr;size_t len,cap;bool ok;} instances_Name;
 
 #endif /* INSTANCES_TYPE_H */

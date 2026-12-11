@@ -4,7 +4,7 @@
 
 #include "stop_lex.type.h"
 
-#line 20 "stop_lex.k"
+#line 27 "stop_lex.k"
 int stop_lex_run(keel_arena *arena, const char *path, const char *out);
 
 #endif /* STOP_LEX_H */

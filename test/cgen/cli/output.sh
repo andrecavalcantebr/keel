@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: output.sh
+# DESC: `-o` with a stopping phase, with gcc's meaning (cgen-tool-spec §4.1, §4.2)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # `-o` with a stopping phase, with gcc's meaning (cgen-tool-spec §4.1, §4.2):
 # the file of the last phase; `-o -` is stdout; refused with gen, which writes
 # several files; and, as §6 asks, not created when the phase fails.

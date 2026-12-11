@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: output.sh
+# DESC: Hand-written oracle for tool/output.c (revision 03, Q11): a leftover `.keel.<pid>.tmp` of
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # Hand-written oracle for tool/output.c (revision 03, Q11): a leftover `.keel.<pid>.tmp` of a crash
 # no longer fails the next write; a planted symlink still does, and is never followed.
 set -u

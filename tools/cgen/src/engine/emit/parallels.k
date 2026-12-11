@@ -1,3 +1,10 @@
+/*
+   FILE: parallels.k
+   DESC: The `parallel` block and the exits of its worker
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/parallels.k — the `parallel` block and the exits of its worker (emit_types.h;
  * codegen design E5: one file per construction; spec §4.8, backend §5.9). The header line
  *

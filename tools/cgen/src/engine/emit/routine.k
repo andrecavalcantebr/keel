@@ -1,3 +1,10 @@
+/*
+   FILE: routine.k
+   DESC: The explicit zero of a modifier's field in a brace
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/routine.k — the explicit zero of a modifier's field in a brace
  * initializer (emit_internal.h; codegen design E5: one file per construction;
  * backend §5.10, rule 2).

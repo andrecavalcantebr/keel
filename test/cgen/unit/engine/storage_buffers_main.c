@@ -1,3 +1,10 @@
+/*
+   FILE: storage_buffers_main.c
+   DESC: Driver of the storage buffers unit test
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 #include <assert.h>
 #include <stdio.h>
 #include "engine/ast.h"

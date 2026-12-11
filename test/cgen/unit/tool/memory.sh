@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: memory.sh
+# DESC: Unit test of the tool memory counters
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 set -eu
 BIN=$(mktemp); ERR=$(mktemp)
 trap 'rm -f "$BIN" "$ERR"' EXIT

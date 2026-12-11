@@ -1,3 +1,11 @@
+<!--
+   FILE: L1-lexer-em-keel.md
+   DESC: o lexer em keel (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L1 — o lexer em keel (nível 1)
 
 Fase 1 do plano `design/cgen-em-keel.md`. O piloto (`diag.k`) já está feito e é o

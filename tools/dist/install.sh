@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: install.sh
+# DESC: Installs the cgen as a symlink in a directory of the PATH
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Instala o cgen: um symlink de bin/cgen em um diretório do PATH. Nada é copiado
 # nem escrito fora do prefixo; a base é achada a partir do executável real
 # (<executável>/../lib/base), então mover esta árvore não quebra nada.

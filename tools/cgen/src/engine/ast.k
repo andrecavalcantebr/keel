@@ -1,3 +1,10 @@
+/*
+   FILE: ast.k
+   DESC: The retained file-level AST and its storage
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module ast;
 import_c "engine/ast_types.h";
 import_c "engine/parser/parser.h";

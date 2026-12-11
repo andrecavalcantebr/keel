@@ -1,3 +1,11 @@
+<!--
+   FILE: limites-auditoria.md
+   DESC: limites-auditoria: limites de implementação do cgen
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # limites-auditoria: limites de implementação do cgen
 
 Auditoria só de leitura, feita em 2026-11-23 sobre o commit `85a387d` (branch `0.4.0`). Nenhum código, documento normativo, golden ou teste foi alterado. Os programas de medição ficaram em `/tmp/limites/`, fora do repositório.

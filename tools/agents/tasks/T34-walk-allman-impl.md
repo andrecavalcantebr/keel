@@ -1,3 +1,11 @@
+<!--
+   FILE: T34-walk-allman-impl.md
+   DESC: walk com a { do corpo em linha própria
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T34-walk-allman-impl — walk com a { do corpo em linha própria
 
 ## Objetivo

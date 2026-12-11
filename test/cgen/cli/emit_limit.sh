@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: emit_limit.sh
+# DESC: An internal capacity of the emitter (the line buffer, LINE_CAP) is reported as
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # An internal capacity of the emitter (the line buffer, LINE_CAP) is reported as
 # such: [implementation-limit] names the limit and its value (cgen-tool-spec
 # §7.1), not "does not cover this module's constructions yet", which is for a

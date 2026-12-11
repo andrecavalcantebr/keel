@@ -1,3 +1,11 @@
+<!--
+   FILE: T1-line-audit.md
+   DESC: auditoria do `#line` no golden: onde os contadores divergem
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T1 — auditoria do `#line` no golden: onde os contadores divergem
 
 ## Objetivo

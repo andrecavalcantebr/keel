@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: tool_load.sh
+# DESC: Hand-written oracle for tool/tool.c
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Hand-written oracle for tool/tool.c. Not model-generated. Run from the
 # repository root: it loads the repository's own base/ tree.
 set -u

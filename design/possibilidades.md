@@ -1,3 +1,11 @@
+<!--
+   FILE: possibilidades.md
+   DESC: Possibilidades
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — Possibilidades
 
 **Leitura em 2026-12-03:** este caderno mistura propostas antigas, decisões

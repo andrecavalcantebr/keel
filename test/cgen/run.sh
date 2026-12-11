@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: run.sh
+# DESC: The cgen test suite (cgen design §10)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # The cgen test suite (cgen design §10). Run from anywhere:
 #
 #   sh test/cgen/run.sh            # or: make -C tools/cgen check

@@ -1,3 +1,8 @@
+# FILE: Makefile
+# DESC: Build of the transform, the meta-generator of the bootstrap base
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 # Simple Makefile
 
 PRJ:=$(shell basename "$(CURDIR)").out

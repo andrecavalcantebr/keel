@@ -1,3 +1,11 @@
+<!--
+   FILE: T23-generic-forms.md
+   DESC: módulo genérico: relatório (parcial, parou no 053)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T23 — módulo genérico: relatório (parcial, parou no 053)
 
 ## Resultado

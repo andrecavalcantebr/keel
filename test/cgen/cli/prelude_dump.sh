@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: prelude_dump.sh
+# DESC: The prelude's primitive types keep their spelling in C
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # The prelude's primitive types keep their spelling in C (backend §4.2, rule 1:
 # `typedef int8_t i8;`), so the symbol column of the parse dump has no module
 # prefix for `module keel`, while any other module's declarations do.

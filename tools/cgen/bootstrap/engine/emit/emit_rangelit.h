@@ -4,7 +4,7 @@
 
 #include "emit/emit_rangelit.type.h"
 
-#line 86 "emit/rangelit.k"
+#line 93 "emit/rangelit.k"
 void emit_rangelit_edits_rangelit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
 
 #endif /* EMIT_EMIT_RANGELIT_H */

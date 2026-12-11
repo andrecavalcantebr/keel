@@ -1,3 +1,11 @@
+<!--
+   FILE: L5-emissor-construcoes.md
+   DESC: L5: as construções simples do emissor em keel (nível 1): relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L5: as construções simples do emissor em keel (nível 1): relatório
 
 **Estado: passou a aceitação.** `sh tools/agents/verify.sh compare /tmp/keel-snap-L5` termina com `ALL OK`, e

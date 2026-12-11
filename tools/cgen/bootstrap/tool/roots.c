@@ -6,6 +6,13 @@
 
 
 
+
+
+
+
+
+
+
 bool roots_source_under_root(const char *source, const char *root) {
     if (strcmp(root, ".") == 0) {
         return source[0] != '/';

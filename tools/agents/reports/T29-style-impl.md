@@ -1,3 +1,11 @@
+<!--
+   FILE: T29-style-impl.md
+   DESC: relatório da tarefa T29-style-impl
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T29-style-impl — relatório
 
 Caso: `golden/cases/054-style-forms`. Três formas de estilo: `constexpr` que cita `constexpr`, `foreach` com a `{` do corpo em linha própria, `walk` com o cursor qualificado pelo nome do módulo.

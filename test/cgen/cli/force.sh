@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: force.sh
+# DESC: F writes every generated file even when its content is the same, so the timestamp moves
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # -f writes every generated file even when its content is the same, so the timestamp moves
 # (cgen-tool-spec §4.1, §6 rule 2); without it an identical file is not touched.
 cd "$(dirname "$0")/../../.." || exit 2

@@ -1,3 +1,8 @@
+# FILE: islands.py
+# DESC: Island stage 4a through the CLI (parser design 3.2)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Island stage 4a through the CLI (parser design §3.2): what the three golden
 .parse oracles do not reach — an instance chosen by a selection `type`
 parameter, a pointer receiver that takes no `&`, an unresolved call that prints

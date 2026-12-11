@@ -1,3 +1,10 @@
+/*
+   FILE: matches.k
+   DESC: The `match` of a tagged label
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/matches.k — the `match` of a tagged label (emit_types.h; codegen design E5:
  * one file per construction; spec §4.9, backend §5.6). Lowered here: the operand is a
  * variable of type `tagged <Set> <T>`, read through the label field (`x->tag`, or `x.tag`

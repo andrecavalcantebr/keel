@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: emit_refusal_site.sh
+# DESC: A construction the emitter does not cover is refused with its site
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A construction the emitter does not cover is refused with its site: `file:line:col: error: ... (at `tok`)
 # [implementation-limit]` (cgen-tool-spec §7.1: the position of the construction, when it is known).
 # Case: `foreach` over a call that returns a modifier by value. The expected line is written by hand

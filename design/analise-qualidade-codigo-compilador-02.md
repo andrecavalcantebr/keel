@@ -1,3 +1,11 @@
+<!--
+   FILE: analise-qualidade-codigo-compilador-02.md
+   DESC: Análise de Qualidade de Código do Compilador — 2ª rodada
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Análise de Qualidade de Código do Compilador — 2ª rodada
 
 **Arquivo histórico (2026-11-12).** A matriz, as prioridades e os resultados

@@ -1,3 +1,11 @@
+<!--
+   FILE: T14-parallel.md
+   DESC: WP4: `parallel` com cabeçalho em duas linhas, `{` em linha própria e workers por
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T14 — WP4: `parallel` com cabeçalho em duas linhas, `{` em linha própria e workers por `constexpr`
 
 ## O que mudou

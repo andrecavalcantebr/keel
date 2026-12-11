@@ -1,3 +1,11 @@
+<!--
+   FILE: T10-keel-prefix-audit.md
+   DESC: inventário do prefixo `keel_` / `KEEL_`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T10 — inventário do prefixo `keel_` / `KEEL_`
 
 ## Objetivo

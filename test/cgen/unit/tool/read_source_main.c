@@ -1,3 +1,10 @@
+/*
+   FILE: read_source_main.c
+   DESC: Unit test of tool/, first written as the oracle of the harness task m1-read-source.md
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Unit test of tool/, first written as the oracle of the harness task m1-read-source.md. Not
  * model-generated. */
 

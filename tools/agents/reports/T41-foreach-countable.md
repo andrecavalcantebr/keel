@@ -1,3 +1,11 @@
+<!--
+   FILE: T41-foreach-countable.md
+   DESC: `foreach` de um binder sobre `Countable`: relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T41 — `foreach` de um binder sobre `Countable`: relatório
 
 ## O que mudou

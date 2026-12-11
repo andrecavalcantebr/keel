@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: perf.sh
+# DESC: Performance baseline of the cgen (plan cgen-em-keel §4 Phase 0 item 5, §6.4, D6)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # Performance baseline of the cgen (plan cgen-em-keel §4 Phase 0 item 5, §6.4, D6).
 #
 #   perf.sh --write    measure and write test/cgen/perf-baseline.txt (versioned)

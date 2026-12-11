@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 16 "emit/roles.k"
+#line 23 "emit/roles.k"
 #include <string.h>
 #include "engine/emit/emit_types.h"
 

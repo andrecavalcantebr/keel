@@ -1,3 +1,10 @@
+/*
+   FILE: nodes.k
+   DESC: The dispatcher of the edits of a node
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/nodes.k — the dispatcher of the edits of a node (emit.h; codegen design E5;
  * backend §4.1, §4.3, §5, §6). node_edits asks each file of the emitter for the edits a
  * node makes in a source span, in the order the output needs: the declaration (decls.k)

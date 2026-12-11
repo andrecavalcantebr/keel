@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 2 "parser/declarator.k"
+#line 9 "parser/declarator.k"
 #include "engine/parser/parser_types.h"
 #include "engine/names.h"
 

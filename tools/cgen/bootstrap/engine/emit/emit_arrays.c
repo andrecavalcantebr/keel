@@ -35,6 +35,13 @@
 
 
 
+
+
+
+
+
+
+
 static bool emit_arrays_tok_is(const KAst *ast, size_t i, const char *s) {
     return emit_shared_text_is(emit_shared_tok(ast, i), s);
 }

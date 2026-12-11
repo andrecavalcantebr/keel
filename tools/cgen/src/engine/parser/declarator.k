@@ -1,3 +1,10 @@
+/*
+   FILE: declarator.k
+   DESC: Parser: C declarators
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module parser.declarator;
 import_c "engine/parser/parser_types.h";
 import_c "engine/names.h";

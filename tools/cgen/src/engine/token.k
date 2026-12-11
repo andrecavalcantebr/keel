@@ -1,3 +1,10 @@
+/*
+   FILE: token.k
+   DESC: Token predicates and keel words
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module token;
 import_c "engine/lexer/lexer_types.h";
 import_c <string.h>;

@@ -1,3 +1,10 @@
+/*
+   FILE: match_option_main.c
+   DESC: Unit test of tool/, first written as the oracle of the harness task
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Unit test of tool/, first written as the oracle of the harness task m0-match-long-option.md. Not
  * model-generated. */
 

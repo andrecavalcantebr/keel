@@ -4,9 +4,9 @@
 
 #include "emit/emit_supported.type.h"
 
-#line 91 "emit/supported.k"
+#line 98 "emit/supported.k"
 bool emit_supported_supported_declaration(const Emit *e, const KAstNode *n, const KAstNode *prev);
-#line 119 "emit/supported.k"
+#line 126 "emit/supported.k"
 bool emit_supported_supported(Emit *e);
 
 #endif /* EMIT_EMIT_SUPPORTED_H */

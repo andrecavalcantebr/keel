@@ -1,3 +1,8 @@
+# FILE: imports.py
+# DESC: Hand-derived integration cases for imports
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Hand-derived integration cases; no expected output is regenerated from cgen."""
 from pathlib import Path
 import os

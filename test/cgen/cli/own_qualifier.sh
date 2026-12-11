@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: own_qualifier.sh
+# DESC: The module's own name qualifies its own symbols
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # The module's own name qualifies its own symbols (spec §2.5; keel_libs finding A9, cgen 0.4.2). Inside module
 # `own`, `own.mat(C, R)` is the modifier `mat`, as `mat(C, R)` is: in a generic module (a type argument of
 # `outcome`, a local) and in a plain one (`app.Rec`). It used to go on as C text and stop in the C compiler

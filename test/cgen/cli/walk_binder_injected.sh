@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: walk_binder_injected.sh
+# DESC: The cursor binder of `walk (const T *p, C c : x)` when the element binder starts with a
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # The cursor binder of `walk (const T *p, C c : x)` when the element binder starts with a qualifier
 # (keel_libs findings A4 and A5, cgen 0.4.2). `const u32 *p, cursor c` was read as one declaration with two
 # declarators, so `cursor` (or the alias `mm` of `mm.cursor`) counted as a declared name: the emitter left

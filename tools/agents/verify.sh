@@ -1,4 +1,9 @@
 #!/usr/bin/env sh
+# FILE: verify.sh
+# DESC: The acceptance that every agent task runs before it reports (tools/agents/README.md)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # The acceptance that every agent task runs before it reports (tools/agents/README.md).
 # Run from anywhere; it works from the repository root.
 #

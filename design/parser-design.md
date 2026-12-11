@@ -1,3 +1,11 @@
+<!--
+   FILE: parser-design.md
+   DESC: desenho do reconhecimento e da tabela de símbolos
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # parser — desenho do reconhecimento e da tabela de símbolos
 
 **Estado em 2026-12-03:** o parser já produz as declarações, ilhas, diagnósticos

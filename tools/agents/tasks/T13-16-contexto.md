@@ -1,3 +1,11 @@
+<!--
+   FILE: T13-16-contexto.md
+   DESC: T13–T16 — contexto comum: o lowering de corpo no emissor
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T13–T16 — contexto comum: o lowering de corpo no emissor
 
 Leia isto antes do seu cartão (T13 `array`, T14 `constexpr` de bloco, T15

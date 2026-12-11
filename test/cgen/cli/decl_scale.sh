@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: decl_scale.sh
+# DESC: Many declarations in one module (achados 2026-11-25, A4): emit_shared_declared_at scanned
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Many declarations in one module (achados 2026-11-25, A4): emit_shared_declared_at scanned every node for
 # each identifier of each emitted line, and the line loops (emit_line, emit_c) tested every node
 # against every line, so 4 000 one-line functions cost 9.9 s in the debug build. Expected by hand:

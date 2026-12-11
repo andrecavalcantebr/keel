@@ -4,13 +4,13 @@
 
 #include "keel.type.h"
 
-#line 8 "emit/nodes.k"
-#include <string.h>
 #line 15 "emit/nodes.k"
+#include <string.h>
+#line 22 "emit/nodes.k"
 #include "engine/emit/emit_types.h"
 #include "engine/names.h"
 #include "engine/symtab.h"
-#line 29 "emit/nodes.k"
+#line 36 "emit/nodes.k"
 #define N_ANALYZERS 16
 
 #endif /* EMIT_EMIT_NODES_TYPE_H */

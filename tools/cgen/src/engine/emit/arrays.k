@@ -1,3 +1,10 @@
+/*
+   FILE: arrays.k
+   DESC: The `array` construction of a function body
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/arrays.k — the `array` construction of a function body (emit_internal.h;
  * codegen design E5: one file per construction). Lowers backend §5.1, rules 2 and 3:
  * the word `array` goes, its dimensions separated by commas become bracket pairs in

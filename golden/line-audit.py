@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: line-audit.py
+# DESC: Line-mapping audit of the golden expected files (backend 6)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 """Line-mapping audit of the golden expected files (backend §6).
 
 Follows the #line directives of every expected .c/.h under cases/, works out

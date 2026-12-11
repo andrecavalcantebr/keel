@@ -1,3 +1,10 @@
+/*
+   FILE: emit.h
+   DESC: The API of the module emitter
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/emit.h — the API of the module emitter (M3, codegen-design §2; backend §4.1,
  * §4.3, §5.8, §6), the one header the tool includes. Its types are in emit_api_types.h; its
  * functions are the generated headers of the two modules of the API: emit.files (the file of

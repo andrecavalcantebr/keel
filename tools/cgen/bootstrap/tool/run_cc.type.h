@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 6 "run_cc.k"
+#line 13 "run_cc.k"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

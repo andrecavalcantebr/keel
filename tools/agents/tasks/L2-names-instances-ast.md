@@ -1,3 +1,11 @@
+<!--
+   FILE: L2-names-instances-ast.md
+   DESC: `names`, `instances` e `ast` em keel (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L2 — `names`, `instances` e `ast` em keel (nível 1)
 
 Continuação da Fase 1 do plano `design/cgen-em-keel.md`. Leia **antes**:

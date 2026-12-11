@@ -1,3 +1,10 @@
+/*
+   FILE: lines.k
+   DESC: The lines of a module file
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/lines.k — the lines of a module file (emit_types.h; backend §6,
  * rule 3; §5.5, rule 4): the edits of a source line are applied to its text, and
  * each line is written with its own .k number. No I/O, no allocation. */

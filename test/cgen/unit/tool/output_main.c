@@ -1,3 +1,10 @@
+/*
+   FILE: output_main.c
+   DESC: Unit test of tool/output.c (revision 03, Q11), written by hand before the fix
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* Unit test of tool/output.c (revision 03, Q11), written by hand before the fix. A crash between
  * open and rename leaves `.keel.<pid>.tmp` behind; a later cgen with the same pid (pid reuse,
  * small container namespaces) must not fail on it with a bare write-failure. The temporary name

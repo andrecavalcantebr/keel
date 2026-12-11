@@ -1,3 +1,11 @@
+<!--
+   FILE: cleanup-analyzers-2026-12-03.md
+   DESC: Medição dos analisadores do emissor (2026-12-03)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Medição dos analisadores do emissor (2026-12-03)
 
 Medição antes de mudar o dispatcher de `engine/emit/emit.c`. Usei o binário de

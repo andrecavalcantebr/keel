@@ -1,3 +1,10 @@
+/*
+   FILE: read_source.k
+   DESC: Reads a source file into memory
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module read_source;
 
 import_c <stdio.h>;

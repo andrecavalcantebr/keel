@@ -1,3 +1,11 @@
+<!--
+   FILE: T11-declaracoes.md
+   DESC: WP1: formas de declaração de nível de arquivo (relatório)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T11 — WP1: formas de declaração de nível de arquivo (relatório)
 
 **Situação: o cartão não está concluído.** A implementação passa nos casos

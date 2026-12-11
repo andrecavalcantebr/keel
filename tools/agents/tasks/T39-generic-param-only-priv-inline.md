@@ -1,3 +1,11 @@
+<!--
+   FILE: T39-generic-param-only-priv-inline.md
+   DESC: instância de módulo genérico: declaração que cita só parâmetro, e `priv inline`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T39 — instância de módulo genérico: declaração que cita só parâmetro, e `priv inline`
 
 ## Objetivo

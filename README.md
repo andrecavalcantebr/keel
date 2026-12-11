@@ -1,3 +1,11 @@
+<!--
+   FILE: README.md
+   DESC: keel (README)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel
 
 **Um pré-processador de C com sintaxe própria.** keel reconhece suas construções

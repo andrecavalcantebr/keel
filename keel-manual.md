@@ -1,3 +1,11 @@
+<!--
+   FILE: keel-manual.md
+   DESC: manual (not so quick start)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — manual (not so quick start)
 
 > **Versão descrita: keel 0.5.0** (`cgen 0.5.0`, tag `v0.5.0`). Se a sua versão

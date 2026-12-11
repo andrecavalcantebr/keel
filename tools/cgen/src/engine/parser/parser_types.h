@@ -1,3 +1,10 @@
+/*
+   FILE: parser_types.h
+   DESC: The parser's first recognizers, built directly on top of
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/parser/parser.h — the parser's first recognizers, built directly on top of
  * the lexer (parser-design §3.2, etapa 1: header). No KParserCtx yet — this
  * header grows one production at a time, the same way lexer.h grew through

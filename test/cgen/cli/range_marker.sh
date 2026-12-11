@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: range_marker.sh
+# DESC: The marker of an interval's upper bound (spec §4.5, 0.4.0): `a..<b` is `a..b`, `a..=b`
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # The marker of an interval's upper bound (spec §4.5, 0.4.0): `a..<b` is `a..b`, `a..=b` includes `b`, `..<=` is invalid-range-marker,
 # and the spaces around the marker do not matter. The debug abort of `keel_inclusive` is in golden 087.
 cd "$(dirname "$0")/../.." && cd .. || exit 2

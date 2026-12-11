@@ -1,3 +1,10 @@
+/*
+   FILE: names.k
+   DESC: Names and symbol lookup of the engine
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module names;
 import_c "engine/loader.h";
 import_c "engine/ast_types.h";

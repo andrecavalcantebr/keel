@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: gen-diags.py
+# DESC: Generates the diagnostic catalog and messages from keel-spec 6.2
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 """Generates src/engine/diag_catalog.def from the catalog of keel-spec.md §6.2
 (diag-design [G1]): the catalog and the implementation cannot drift apart
 without breaking the build. The messages come from tools/cgen/diag-messages.md,

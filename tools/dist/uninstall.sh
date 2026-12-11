@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: uninstall.sh
+# DESC: Removes the symlink that install.sh created
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Remove o symlink que o install.sh criou, e só ele: se $bin/cgen não apontar
 # para esta árvore, não é tocado.
 #

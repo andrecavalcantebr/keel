@@ -4,18 +4,18 @@
 
 #include "keel.type.h"
 
-#line 24 "emit/subscript.k"
+#line 31 "emit/subscript.k"
 #include <string.h>
-#line 27 "emit/subscript.k"
+#line 34 "emit/subscript.k"
 #include "engine/emit/emit_types.h"
-#line 29 "emit/subscript.k"
+#line 36 "emit/subscript.k"
 #define NO_TOKEN ((size_t)-1)
 #define NO_WORDS ((size_t)-1)
 #define MAX_WORDS 3             /* the detail's words after the arrow: symbol, length, &1 */
 #define EMIT_ARROW "\xE2\x86\x92"    /* the UTF-8 of the arrow the parser prints */
-#line 35 "emit/subscript.k"
+#line 42 "emit/subscript.k"
 typedef struct emit_subscript_Word { const char *p; size_t n; } emit_subscript_Word;
-#line 38 "emit/subscript.k"
+#line 45 "emit/subscript.k"
 typedef struct emit_subscript_Sugar {
     size_t open, close;
     size_t dots;

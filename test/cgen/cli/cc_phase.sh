@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: cc_phase.sh
+# DESC: Oracle of the default phase (cgen-tool-spec §4, §7): generate, then hand the unit to the C
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Oracle of the default phase (cgen-tool-spec §4, §7): generate, then hand the unit to the C
 # compiler. A fake compiler records its argument list and exits 7, so the order of the
 # arguments and the exit code can be asserted; a real build of golden 033 runs the result.

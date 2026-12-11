@@ -1,3 +1,11 @@
+<!--
+   FILE: E04-achados-da-keel-libs-0-4-2.md
+   DESC: achados da keel_libs fechados na 0.4.2
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E04 — achados da keel_libs fechados na 0.4.2
 
 **Fechado em 2026-11-27 (0.4.2).** Origem: `../keel_libs/Achados/keel_achados.md`, com os repros em `rt041/`. Todos reproduziram no cgen 0.4.1. Cada um tem teste em `test/cgen/` (cli, diag ou golden).

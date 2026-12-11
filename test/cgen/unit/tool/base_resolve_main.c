@@ -1,3 +1,10 @@
+/*
+   FILE: base_resolve_main.c
+   DESC: Unit test of tool/, first written as the oracle of the harness task m0-base-resolve.md
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Unit test of tool/, first written as the oracle of the harness task m0-base-resolve.md. Not
  * model-generated. argv[1], if present, is passed through as the explicit
  * --base-dir; if absent, resolution must fall back to the real executable's

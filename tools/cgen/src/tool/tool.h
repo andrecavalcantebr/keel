@@ -1,3 +1,10 @@
+/*
+   FILE: tool.h
+   DESC: Facade of the tool: types plus the generated headers
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: GPL v3
+ */
 /* tool/tool.h — fachada da ferramenta. Os tipos estão em tool_types.h; as funções são
    os módulos keel de src/tool, e seus cabeçalhos gerados vêm de gen-k/tool (-I gen-k/tool).
    Um `.k` não inclui esta fachada (ciclo de inclusão): importa tool/tool_types.h. */

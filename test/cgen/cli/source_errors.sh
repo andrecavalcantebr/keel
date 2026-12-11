@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: source_errors.sh
+# DESC: Invocation errors of the tool that have a name (cgen-tool-spec §7.1): all exit 2
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Invocation errors of the tool that have a name (cgen-tool-spec §7.1): all exit 2.
 cd "$(dirname "$0")/../../.." || exit 2
 BIN=${CGEN_BIN:-$PWD/tools/cgen/cgen}

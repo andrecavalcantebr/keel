@@ -1,3 +1,10 @@
+/*
+   FILE: indexing.k
+   DESC: The verified index of a function body
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/indexing.k — the verified index of a function body (emit_internal.h;
  * codegen design E5: one file per construction; backend §5.3, rules 4 and 6).
  * An index over an `array` (`v[i]`, `m[i,j]`, `m[1][j]`) passes each index

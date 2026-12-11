@@ -1,3 +1,10 @@
+/*
+   FILE: parser_tags_decl_main.c
+   DESC: Oracle for parser_decls_tags_decl (keel-spec §2.2, §4.9)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle for parser_decls_tags_decl (keel-spec §2.2, §4.9). Expected values are
  * hand-derived from the grammar, not from running a solving
  * implementation (.claude/skills/haiku-task, "The oracle comes first

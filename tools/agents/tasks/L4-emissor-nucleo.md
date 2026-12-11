@@ -1,3 +1,11 @@
+<!--
+   FILE: L4-emissor-nucleo.md
+   DESC: o núcleo de texto do emissor em keel (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L4 — o núcleo de texto do emissor em keel (nível 1)
 
 Continuação do porte (plano `design/cgen-em-keel.md`, Fase 4 pelo núcleo). **Leia antes**:

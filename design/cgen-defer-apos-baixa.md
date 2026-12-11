@@ -1,3 +1,11 @@
+<!--
+   FILE: cgen-defer-apos-baixa.md
+   DESC: `defer` após a baixa das construções
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # `defer` após a baixa das construções
 
 **Estado em 2026-12-03, branch `0.6.0`.** Documento de implementação da fase de

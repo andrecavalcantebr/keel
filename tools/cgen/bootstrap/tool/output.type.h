@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 7 "output.k"
+#line 14 "output.k"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

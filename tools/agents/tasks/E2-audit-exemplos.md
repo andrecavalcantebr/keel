@@ -1,3 +1,11 @@
+<!--
+   FILE: E2-audit-exemplos.md
+   DESC: auditoria: exemplos desatualizados nos normativos (só leitura)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E2 — auditoria: exemplos desatualizados nos normativos (só leitura)
 
 ## Objetivo

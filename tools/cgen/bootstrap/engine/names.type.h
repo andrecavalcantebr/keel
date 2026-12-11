@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 2 "names.k"
+#line 9 "names.k"
 #include "engine/loader.h"
 #include "engine/ast_types.h"
 #include <stdint.h>

@@ -1,4 +1,9 @@
 #!/usr/bin/env sh
+# FILE: gen-ccjson.sh
+# DESC: Emits golden/compile_commands.json so clangd (Zed, VSCode, vim) can resolve
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 # Emits golden/compile_commands.json so clangd (Zed, VSCode, vim) can resolve
 # `#include "keel.type.h"` and each case's generated headers.
 #

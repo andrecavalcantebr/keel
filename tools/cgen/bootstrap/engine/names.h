@@ -4,22 +4,22 @@
 
 #include "names.type.h"
 
-#line 13 "names.k"
+#line 20 "names.k"
 size_t names_normalize(keel_slice_char source, keel_slice_char out);
-#line 27 "names.k"
+#line 34 "names.k"
 const char *names_primitive(keel_slice_char name);
-#line 40 "names.k"
-bool names_c_arith_word(KToken t);
 #line 47 "names.k"
+bool names_c_arith_word(KToken t);
+#line 54 "names.k"
 const char *names_c_words_primitive(const KToken *w,size_t n);
-#line 107 "names.k"
+#line 114 "names.k"
 const KModule *names_module_qualifier(const KSymbolTable *table, keel_slice_char name,
                                     bool require_publication);
-#line 114 "names.k"
+#line 121 "names.k"
 const KSymbol *names_resolve_plain(const KSymbolTable *table, keel_slice_char name);
-#line 130 "names.k"
+#line 137 "names.k"
 const KSymbol *names_resolve(const KSymbolTable *table, keel_slice_char name);
-#line 163 "names.k"
+#line 170 "names.k"
 size_t names_mangle(const KSymbol *s,keel_slice_char out);
 
 #endif /* NAMES_H */

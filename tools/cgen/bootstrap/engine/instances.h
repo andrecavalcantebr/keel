@@ -4,9 +4,9 @@
 
 #include "instances.type.h"
 
-#line 93 "instances.k"
+#line 100 "instances.k"
 size_t instances_spec_symbol(keel_slice_char src,const KSymbolTable *symbols,char *out,size_t cap);
-#line 97 "instances.k"
+#line 104 "instances.k"
 bool instances_collect(KAst *a,KDiagnosticSink *sink);
 
 #endif /* INSTANCES_H */

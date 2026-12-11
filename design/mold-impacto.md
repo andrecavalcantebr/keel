@@ -1,3 +1,11 @@
+<!--
+   FILE: mold-impacto.md
+   DESC: moldes (`keel_code`) — estudo de impacto na documentação e no código
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # moldes (`keel_code`) — estudo de impacto na documentação e no código
 
 **Status: engavetado em 2026-11-07 (§0), estudo histórico daí pra baixo.**

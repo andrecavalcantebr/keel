@@ -1,3 +1,10 @@
+/*
+   FILE: roots_main.c
+   DESC: Unit test of tool/, first written as the oracle of the harness task m0-roots-check.md
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Unit test of tool/, first written as the oracle of the harness task m0-roots-check.md. Not
  * model-generated. */
 

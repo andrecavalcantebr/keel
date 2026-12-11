@@ -1,3 +1,8 @@
+# FILE: Makefile
+# DESC: Repository root makefile: dist, check and the two oracles
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 # keel — a raiz do repositório.
 #
 #   make dist    monta dist/: a árvore relocável (cgen-tool-spec §8), com o cgen em -O2

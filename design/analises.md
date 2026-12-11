@@ -1,3 +1,11 @@
+<!--
+   FILE: analises.md
+   DESC: Análises (analises)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — Análises
 
 **Arquivo histórico.** Reúne análises datadas de posicionamento e linguagem;

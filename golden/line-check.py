@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: line-check.py
+# DESC: Simulates the C line counter over the #line directives of the golden files
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Auditoria do #line nos arquivos esperados do golden (backend §6).
 
 Simula o contador de linhas do compilador C (C11 §6.10.4) em cada .c/.h

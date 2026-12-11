@@ -68,6 +68,13 @@
 
 
 
+
+
+
+
+
+
+
 static bool emit_parallels_word(const KAst *ast, size_t i, const char *s) {
     return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }

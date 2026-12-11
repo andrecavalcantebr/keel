@@ -1,3 +1,11 @@
+<!--
+   FILE: E01-nome-gerado-tres-limites.md
+   DESC: o nome gerado tem três limites e três diagnósticos
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E01 — o nome gerado tem três limites e três diagnósticos
 
 Estudo aberto em 2026-11-23 (RESOLVIDO na 0.4.0 pela opção A: teto 215, temporário curto, `NAME_CAP` 1024), cgen 0.4.0-dev. Origem: auditoria de limites

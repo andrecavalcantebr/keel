@@ -4,13 +4,13 @@
 
 #include "keel.type.h"
 
-#line 40 "emit/parallels.k"
+#line 47 "emit/parallels.k"
 #include <string.h>
 #include "engine/emit/emit_types.h"
-#line 43 "emit/parallels.k"
+#line 50 "emit/parallels.k"
 #define NO_TOKEN ((size_t)-1)
 #define MAX_CAPS 16
-#line 46 "emit/parallels.k"
+#line 53 "emit/parallels.k"
 typedef struct emit_parallels_Par {
     size_t kw, name, policy;
     size_t open;
@@ -28,7 +28,7 @@ typedef struct emit_parallels_Par {
     bool one_line;
     size_t target;
 } emit_parallels_Par;
-#line 287 "emit/parallels.k"
+#line 294 "emit/parallels.k"
 #define LIT(w, q, s) emit_parallels_put(w, q, s, sizeof s - 1)
 
 #endif /* EMIT_EMIT_PARALLELS_TYPE_H */

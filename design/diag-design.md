@@ -1,3 +1,11 @@
+<!--
+   FILE: diag-design.md
+   DESC: desenho do diagnóstico
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # diag — desenho do diagnóstico
 
 **Estado em 2026-12-03:** a implementação existe em

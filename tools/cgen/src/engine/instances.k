@@ -1,3 +1,10 @@
+/*
+   FILE: instances.k
+   DESC: Instances of the keel modifiers: names and mangling
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module instances;
 import_c "engine/ast_types.h";
 import_c "engine/parser/parser.h";

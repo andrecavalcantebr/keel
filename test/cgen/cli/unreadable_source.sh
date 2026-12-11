@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: unreadable_source.sh
+# DESC: Revision 03, Q3: a source that cannot be read was reported twice: `cannot open file`
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # Revision 03, Q3: a source that cannot be read was reported twice: `cannot open file` [source-not-found], and then
 # `cannot load module `` [module-load-failed], with an empty name and an invented 1:1. Expected by hand: the one line
 # of the layer that knows (the read), rc 2 as for any missing source, and nothing else on stderr.

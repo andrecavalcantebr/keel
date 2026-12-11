@@ -1,3 +1,8 @@
+# FILE: loader_regressions.py
+# DESC: Regression cases of the tool loader (file loading and limits)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Load-state and closure regressions against a temporary module graph."""
 from pathlib import Path
 import os

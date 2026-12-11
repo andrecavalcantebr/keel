@@ -1,3 +1,11 @@
+<!--
+   FILE: T31-length-fields-impl.md
+   DESC: keel.length de campo, dimensão por constexpr, keel.dim sem binder, range-index de campo
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T31-length-fields-impl — keel.length de campo, dimensão por constexpr, keel.dim sem binder, range-index de campo
 
 ## Objetivo

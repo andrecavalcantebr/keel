@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 2 "parser/scan.k"
+#line 9 "parser/scan.k"
 #include "engine/parser/parser_types.h"
 
 #endif /* PARSER_PARSER_SCAN_TYPE_H */

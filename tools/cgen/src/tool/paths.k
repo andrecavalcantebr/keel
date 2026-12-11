@@ -1,3 +1,10 @@
+/*
+   FILE: paths.k
+   DESC: Path to module name and back (cgen tool 2.7, 3.3)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module paths;
 /* tool/paths.k — caminho ↔ módulo (cgen-tool §2.7, §3.3). Só texto:
    nenhuma destas funções abre arquivo nem consulta o sistema. É por isso

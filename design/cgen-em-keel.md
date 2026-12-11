@@ -1,3 +1,11 @@
+<!--
+   FILE: cgen-em-keel.md
+   DESC: cgen em keel — plano de desenvolvimento
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # cgen em keel — plano de desenvolvimento
 
 **Estado em 2026-12-11:** a Fase 1 (porte de nível 1, transliteração) está feita na branch

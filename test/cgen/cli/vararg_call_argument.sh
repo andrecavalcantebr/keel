@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: vararg_call_argument.sh
+# DESC: A C-style variadic routine (`params ::= ... [ ',' '...' ]`, spec grammar) took
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A C-style variadic routine (`params ::= ... [ ',' '...' ]`, spec grammar) took
 # the trailing `...` as a real parameter (achados, keel_libs/str, 2026-11-30:
 # `fmt_vararg`): `isl_params_of` counted it in the arity, so a call argument

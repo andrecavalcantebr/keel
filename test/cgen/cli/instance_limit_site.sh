@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: instance_limit_site.sh
+# DESC: An instance the emitter does not cover now says where the program asked for it
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # An instance the emitter does not cover now says where the program asked for it (keel_libs finding A8, cgen
 # 0.4.2): the message was `cgen: error: rows_shape_f64: the emitter does not cover this instance yet`, with no
 # position. A multiline generic constant still exercises the refusal now that an

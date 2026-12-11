@@ -1,3 +1,11 @@
+<!--
+   FILE: T7-cgen-help.md
+   DESC: `--cgen-help` no driver (M0)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T7 — `--cgen-help` no driver (M0)
 
 ## Objetivo

@@ -1,3 +1,11 @@
+<!--
+   FILE: T7-emit.md
+   DESC: `engine/emit/emit.c` (M3): o emissor de módulo
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T7 — `engine/emit/emit.c` (M3): o emissor de módulo
 
 ## Objetivo

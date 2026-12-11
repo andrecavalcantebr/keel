@@ -1,3 +1,10 @@
+/*
+   FILE: paths_main.c
+   DESC: Oracle for tool/paths.c (cgen-tool §2.7, §3.3 items 4 and 6)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle for tool/paths.c (cgen-tool §2.7, §3.3 items 4 and 6). Expected
  * values hand-derived from those rules. Not model-generated.
  *

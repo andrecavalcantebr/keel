@@ -1,3 +1,10 @@
+/*
+   FILE: rangelit.k
+   DESC: The range literal outside a traversal
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/rangelit.k — the range literal outside a traversal (emit_internal.h;
  * codegen design E5: one file per construction; backend §5.7, rule 9).
  * `a..b` is `range.of(a, b)`: `range r = 2..5;` is `keel_range r = keel_range_of(2, 5);`.

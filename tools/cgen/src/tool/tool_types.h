@@ -1,3 +1,10 @@
+/*
+   FILE: tool_types.h
+   DESC: Types and limits of the tool (units, instance use)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 #ifndef CGEN_TOOL_TYPES_H
 #define CGEN_TOOL_TYPES_H
 #include "engine/ast.h"

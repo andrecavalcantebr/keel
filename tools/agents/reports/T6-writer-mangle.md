@@ -1,3 +1,11 @@
+<!--
+   FILE: T6-writer-mangle.md
+   DESC: writer.c e mangle.c: relatório (escrito pelo orquestrador)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T6 — writer.c e mangle.c: relatório (escrito pelo orquestrador)
 
 O agente Haiku escreveu `tools/cgen/src/engine/emit/writer.c` (70 linhas) e

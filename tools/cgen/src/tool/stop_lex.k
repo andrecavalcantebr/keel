@@ -1,3 +1,10 @@
+/*
+   FILE: stop_lex.k
+   DESC: --stop-after=lex: prints one token per line
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module stop_lex;
 /* tool/stop_lex.k — `--stop-after=lex` (cgen design §2.6, §5.1): lexes only
  * the given .k, prints one token per line on stdout, and the lexical

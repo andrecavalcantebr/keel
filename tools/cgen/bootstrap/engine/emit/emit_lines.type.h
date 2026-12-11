@@ -4,9 +4,9 @@
 
 #include "keel.type.h"
 
-#line 5 "emit/lines.k"
+#line 12 "emit/lines.k"
 #include <string.h>
-#line 10 "emit/lines.k"
+#line 17 "emit/lines.k"
 #include "engine/emit/emit_types.h"
 
 #endif /* EMIT_EMIT_LINES_TYPE_H */

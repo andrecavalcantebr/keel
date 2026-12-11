@@ -1,3 +1,10 @@
+/*
+   FILE: roles.k
+   DESC: What a function signature says to keel and not to C
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/roles.k — what a function signature says to keel and not to C
  * (emit_internal.h; codegen design E5: one file per construction). Lowers:
  *   - the roles `child`, `parent`, `invalidates` (spec §4.3): the word goes;

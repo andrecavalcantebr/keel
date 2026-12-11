@@ -1,3 +1,10 @@
+/*
+   FILE: elses.k
+   DESC: The `else` of a result
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/elses.k — the `else` of a result (emit_internal.h; codegen design E5:
  * one file per construction; spec §4.10, backend §5.12). The statement goes out as
  * written, and the test follows it on the same line:

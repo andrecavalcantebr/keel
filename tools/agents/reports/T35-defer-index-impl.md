@@ -1,3 +1,11 @@
+<!--
+   FILE: T35-defer-index-impl.md
+   DESC: índice dentro do corpo de um defer passa por keel_index (relatório)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T35 — índice dentro do corpo de um defer passa por keel_index (relatório)
 
 Status: **parado no ponto de divergência do oráculo** (cartão: "se o esperado

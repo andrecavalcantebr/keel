@@ -1,3 +1,10 @@
+/*
+   FILE: constexpr_block.k
+   DESC: The block-scope `constexpr` of a function body
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/constexpr_block.k — the block-scope `constexpr` of a function body
  * (emit_internal.h; codegen design E5, backend §9.2, rules 4 to 6). Under C23 the
  * declaration goes out verbatim and nothing here runs. Under C11 each

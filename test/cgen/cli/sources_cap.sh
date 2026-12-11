@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: sources_cap.sh
+# DESC: Revision 03, Q7: the depfile lists every source the module reaches (cgen-tool-spec §4.5)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # Revision 03, Q7: the depfile lists every source the module reaches (cgen-tool-spec §4.5), and
 # CGEN_SOURCES_CAP (1024) bounds it. Past the bound the list was cut in silence and the build would
 # miss a dependency. Expected by hand: 900 imported modules are accepted; 1100 are refused with an

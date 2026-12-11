@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: diag_policy.sh
+# DESC: `-Wno-<name>` and `-Werror` over the diagnostics of the language
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # `-Wno-<name>` and `-Werror` over the diagnostics of the language (keel_libs finding A2, cgen 0.4.2;
 # manual §7.7, tool spec §7). Expected by hand, for a program that draws the warning `return-may-escape`
 # and the info `injected-names`:

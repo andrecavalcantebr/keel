@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: parser_extern_c.sh
+# DESC: Oracle for the m2-parser-extern-c task
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Oracle for the m2-parser-extern-c task. Not model-generated.
 set -u
 SRC=tools/cgen/gen-k/engine/parser/parser_decls.c

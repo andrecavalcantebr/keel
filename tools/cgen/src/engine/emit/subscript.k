@@ -1,3 +1,10 @@
+/*
+   FILE: subscript.k
+   DESC: The index sugar over a container
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/subscript.k — the index sugar over a container (emit_internal.h;
  * codegen design E5: one file per construction; backend §5.3, rules 1 and 7).
  * `x[i]` over a modifier instance is `*ptr(x, i)`, and `x[a..b]` with its open

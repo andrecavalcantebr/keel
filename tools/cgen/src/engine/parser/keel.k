@@ -1,3 +1,10 @@
+/*
+   FILE: keel.k
+   DESC: The engine's entry point
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/parser/keel.k — the engine's entry point. For now, the token dump of `--stop-after=lex`
  * (cgen design §5.1). */
 module parser.keel;

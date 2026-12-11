@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: unused_type_param.sh
+# DESC: A `type T` parameter the body never names (keel_libs finding A6, cgen 0.4.2): the two
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A `type T` parameter the body never names (keel_libs finding A6, cgen 0.4.2): the two hidden parameters
 # (`keel__T_size`, `keel__T_align`) were unused, and `-Wall -Wextra -Werror` stopped a valid program.
 # Expected by hand: the C compiles with -Wall -Wextra -Werror, the call returns its argument; a body that

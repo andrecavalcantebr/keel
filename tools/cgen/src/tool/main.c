@@ -1,3 +1,10 @@
+/*
+   FILE: main.c
+   DESC: Entry point of the cgen: option parsing and phase dispatch
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: GPL v3
+ */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <stdlib.h>

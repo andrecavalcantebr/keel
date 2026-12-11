@@ -1,3 +1,10 @@
+/*
+   FILE: loader.h
+   DESC: The one edge that goes up, from the engine to the
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: GPL v3
+ */
 /* engine/loader.h — the one edge that goes up, from the engine to the
  * tool (cgen-tool §3.1 [D8]). The parser needs a module's exported
  * symbols to recognize anything that uses them; finding and reading the

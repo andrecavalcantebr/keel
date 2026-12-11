@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: alias_target.sh
+# DESC: A `typedef` of an instance as the target of a verb that takes its type from the target
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A `typedef` of an instance as the target of a verb that takes its type from the target (keel_libs finding N2,
 # cgen 0.4.2). `typedef buffer u8 text;` then `text t = buffer.of(src, 4);` was refused with from-without-target.
 # Expected by hand: the alias is the instance it names, in the three places a target is read (initializer,

@@ -1,3 +1,10 @@
+/*
+   FILE: base_resolve.k
+   DESC: Resolution of the base directory
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module base_resolve;
 import_c <limits.h>;
 import_c <stdio.h>;

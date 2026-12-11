@@ -4,9 +4,9 @@
 
 #include "keel.type.h"
 
-#line 27 "emit/instances.k"
+#line 34 "emit/instances.k"
 #include <string.h>
-#line 36 "emit/instances.k"
+#line 43 "emit/instances.k"
 #include "engine/emit/emit_types.h"
 #define EM_DASH "\xE2\x80\x94"  /* U+2014: the dash of every header comment */
 

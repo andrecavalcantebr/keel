@@ -1,3 +1,10 @@
+/*
+   FILE: generic.k
+   DESC: The partition of a generic module
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/generic.k — the partition of a generic module (emit_internal.h;
  * backend §4.4.1, §5.19; spec §4.3): what the module's own headers write is its
  * share, and an instance writes what names its binders or its modifier. No I/O,

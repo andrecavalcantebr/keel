@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: run.sh
+# DESC: The oracles of the project
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # The oracles of the project. With no argument, all of them, in the order the commit rule asks for:
 #   test/run.sh            everything: run it before a push
 #   test/run.sh AREA...    only the areas named, while working (one or more of):

@@ -1,3 +1,10 @@
+/*
+   FILE: memory.h
+   DESC: Arena and memory accounting of the tool
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: GPL v3
+ */
 #ifndef CGEN_MEMORY_H
 #define CGEN_MEMORY_H
 #include <stdio.h>

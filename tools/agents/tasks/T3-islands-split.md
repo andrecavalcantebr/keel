@@ -1,3 +1,11 @@
+<!--
+   FILE: T3-islands-split.md
+   DESC: partir o `parser_islands.c` pelas seções que ele já tem
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T3 — partir o `parser_islands.c` pelas seções que ele já tem
 
 ## Objetivo

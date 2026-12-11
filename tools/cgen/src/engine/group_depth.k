@@ -1,3 +1,10 @@
+/*
+   FILE: group_depth.k
+   DESC: The depth of one delimiter kind as a scanner
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module group_depth;
 import_c "engine/lexer/lexer_types.h";
 import token;

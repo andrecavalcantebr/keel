@@ -4,19 +4,19 @@
 
 #include "keel.type.h"
 
-#line 3 "parser/islands.k"
+#line 10 "parser/islands.k"
 #include "engine/parser/islands_internal.h"
-#line 7 "parser/islands.k"
-#define K_IMPORT_CLOSURE_MAX 64
-#line 12 "parser/islands.k"
-typedef struct parser_islands_Callee { size_t verb, open; const KModule *module; } parser_islands_Callee;
 #line 14 "parser/islands.k"
+#define K_IMPORT_CLOSURE_MAX 64
+#line 19 "parser/islands.k"
+typedef struct parser_islands_Callee { size_t verb, open; const KModule *module; } parser_islands_Callee;
+#line 21 "parser/islands.k"
 #define K_BRACE_STACK_MAX 256
 
 /* ---- extent (stage 4h) ------------------------------------------------ */
 
 #define K_EXTENT_MAX 16
-#line 20 "parser/islands.k"
+#line 27 "parser/islands.k"
 typedef struct parser_islands_Extent {
     const KAst *home;
     size_t at;
@@ -30,20 +30,20 @@ typedef struct parser_islands_Extent {
     size_t fields;
     keel_slice_char field[32];
 } parser_islands_Extent;
-#line 36 "parser/islands.k"
+#line 43 "parser/islands.k"
 typedef struct parser_islands_Roles {
     KRole p[K_PARAMS_MAX];
     KRole inv[K_PARAMS_MAX];
     size_t n;
     KRole result;
 } parser_islands_Roles;
-#line 45 "parser/islands.k"
+#line 52 "parser/islands.k"
 typedef unsigned parser_islands_RoleMask;
-#line 47 "parser/islands.k"
+#line 54 "parser/islands.k"
 enum { ROLE_BIT_PARENT = 1u << 0, ROLE_BIT_CHILD = 1u << 1, ROLE_BIT_INVALIDATES = 1u << 2, ROLE_BIT_CONSUMES = 1u << 3 };
-#line 49 "parser/islands.k"
+#line 56 "parser/islands.k"
 #define ROLE_UNION_NAMES_MAX 8
-#line 53 "parser/islands.k"
+#line 60 "parser/islands.k"
 typedef struct parser_islands_Own { int local; KRole role, inv; keel_slice_char name; } parser_islands_Own;
 
 #endif /* PARSER_PARSER_ISLANDS_TYPE_H */

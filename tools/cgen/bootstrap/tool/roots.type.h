@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 2 "roots.k"
+#line 9 "roots.k"
 #include <stdbool.h>
 #include <string.h>
 #include "tool/args.h"

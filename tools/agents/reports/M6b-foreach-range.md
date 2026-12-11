@@ -1,3 +1,11 @@
+<!--
+   FILE: M6b-foreach-range.md
+   DESC: `foreach` sobre `range` numa variável: relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # M6b — `foreach` sobre `range` numa variável: relatório
 
 ## Estado

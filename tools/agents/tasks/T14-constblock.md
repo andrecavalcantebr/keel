@@ -1,3 +1,11 @@
+<!--
+   FILE: T14-constblock.md
+   DESC: `constexpr` de bloco sob C11
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T14 — `constexpr` de bloco sob C11
 
 Leia primeiro `T13-16-contexto.md`.

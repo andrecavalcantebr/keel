@@ -1,3 +1,11 @@
+<!--
+   FILE: T2-parser-consolidate.md
+   DESC: relatório: consolidação dos `parser_*.c` em oito arquivos
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T2 — relatório: consolidação dos `parser_*.c` em oito arquivos
 
 Refatoração sem mudança de comportamento. O snapshot de partida é

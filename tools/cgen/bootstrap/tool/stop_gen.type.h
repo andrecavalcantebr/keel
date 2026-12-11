@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 13 "stop_gen.k"
+#line 20 "stop_gen.k"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +17,7 @@
 #include "engine/emit/emit_mangle.h"
 #include "engine/islands.h"
 #include "engine/names.h"
-#line 141 "stop_gen.k"
+#line 148 "stop_gen.k"
 #define WRITTEN_CAP 1024
 typedef struct stop_gen_Written {
     const KModule *seen[WRITTEN_CAP];

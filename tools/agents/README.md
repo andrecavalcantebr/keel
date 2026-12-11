@@ -1,3 +1,11 @@
+<!--
+   FILE: README.md
+   DESC: tarefas delegadas a subagentes, verificadas
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # agents — tarefas delegadas a subagentes, verificadas
 
 A partir de 2026-10-22, o fluxo do cgen é este: **o Opus orquestra** (planeja,

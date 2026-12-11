@@ -1,3 +1,11 @@
+<!--
+   FILE: L9-emissor-entrada.md
+   DESC: a entrada do emissor em keel: `emit`, `files` e `instance` (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L9 — a entrada do emissor em keel: `emit`, `files` e `instance` (nível 1)
 
 Segue **exatamente** o `L4-emissor-nucleo.md` (nomes, cabeçalhos, passos, aceitação, relatório),

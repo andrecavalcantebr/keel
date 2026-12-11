@@ -16,6 +16,13 @@
 
 
 
+
+
+
+
+
+
+
 bool parser_decls_decl_keel(KLexer *lx, KToken first, KSymbolTable *symtab,
                        KKeelDecl *out, KToken *next_out, TKPpKind *next_pp_kind_out) {
     if (!parser_declarator_known_type(lx, first, symtab, &out->spec, next_out, next_pp_kind_out))

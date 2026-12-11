@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: parser_decl_keel.sh
+# DESC: Oracle for the m2-parser-decl-keel task
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Oracle for the m2-parser-decl-keel task. Not model-generated.
 #
 # Depends on parser_declarator_scan (parser_declarator.c) and parser_scan_opaque_until

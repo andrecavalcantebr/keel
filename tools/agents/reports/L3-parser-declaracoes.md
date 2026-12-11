@@ -1,3 +1,11 @@
+<!--
+   FILE: L3-parser-declaracoes.md
+   DESC: L3: as declarações do parser em keel (nível 1): relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L3: as declarações do parser em keel (nível 1): relatório
 
 **Estado: passou a aceitação `verify.sh compare`, com duas ressalvas do cartão** (ver "Dúvidas

@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: function_scale.sh
+# DESC: One long function (achados 2026-11-25, A4b): every emitted line ran all ~20 analyzers of a
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # One long function (achados 2026-11-25, A4b): every emitted line ran all ~20 analyzers of a
 # function body, each scanning every token of it, so a 1 600-line array initializer cost 1.7 s in
 # the debug build (quadratic). Expected by hand: the function with 1 600 (and 6 400) elements

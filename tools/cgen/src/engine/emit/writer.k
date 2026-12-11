@@ -1,3 +1,10 @@
+/*
+   FILE: writer.k
+   DESC: KWriter (writer.h; backend §6, codegen-design §8 E4)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/writer.k — KWriter (writer.h; backend §6, codegen-design §8 E4).
  * The only code that writes `#line`. No I/O: the output goes to the slice
  * the caller hands in, and what does not fit is counted and dropped. */

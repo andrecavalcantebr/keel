@@ -4,19 +4,19 @@
 
 #include "emit/emit_extents.type.h"
 
-#line 34 "emit/extents.k"
+#line 41 "emit/extents.k"
 bool emit_extents_extent_column_uses(const KAst *ast, const KAstNode *n, KToken ty);
-#line 57 "emit/extents.k"
+#line 64 "emit/extents.k"
 void emit_extents_edits_extent(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
-#line 155 "emit/extents.k"
+#line 162 "emit/extents.k"
 void emit_extents_extent_protos(Emit *e, const KAstNode *n);
-#line 176 "emit/extents.k"
+#line 183 "emit/extents.k"
 void emit_extents_extent_bodies(Emit *e, const KAstNode *n);
-#line 263 "emit/extents.k"
+#line 270 "emit/extents.k"
 bool emit_extents_handles_column(const KAst *ast, const KIsland *is);
-#line 273 "emit/extents.k"
+#line 280 "emit/extents.k"
 bool emit_extents_column_set(const KAst *ast, const KIsland *is, char *out, size_t cap, size_t *len, size_t *close_tok);
-#line 304 "emit/extents.k"
+#line 311 "emit/extents.k"
 void emit_extents_edits_column(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
 
 #endif /* EMIT_EMIT_EXTENTS_H */

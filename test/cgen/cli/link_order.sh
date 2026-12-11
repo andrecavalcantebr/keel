@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: link_order.sh
+# DESC: A library is linked after the units that use it (cgen-tool-spec §4.3): the generated `.c`
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A library is linked after the units that use it (cgen-tool-spec §4.3): the generated `.c` come to the
 # C compiler before the `.a`, `.so`, `-l`, `-L` and `-Wl,` the user wrote, wherever he wrote them. The
 # linker resolves an archive only against what came before it, so the old order was `undefined reference`.

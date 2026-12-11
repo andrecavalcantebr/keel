@@ -1,3 +1,10 @@
+/*
+   FILE: parser_imports_main.c
+   DESC: Oracle for parser_header_resolve_imports (parser-design §3, passage 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle for parser_header_resolve_imports (parser-design §3, passage 1). Expected
  * values are hand-derived from keel-spec §4.1 and the loader contract of
  * cgen-tool §3.1, not from running a solving implementation.

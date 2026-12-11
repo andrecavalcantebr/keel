@@ -1,3 +1,11 @@
+<!--
+   FILE: analise-qualidade-codigo-compilador-03.md
+   DESC: Revisão de código — keel / cgen (3ª rodada)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Revisão de código — keel / cgen (3ª rodada)
 
 > **Data:** 25 de novembro de 2026

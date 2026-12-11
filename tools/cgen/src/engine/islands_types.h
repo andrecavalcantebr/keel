@@ -1,3 +1,10 @@
+/*
+   FILE: islands_types.h
+   DESC: Types of the island pass
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 #ifndef CGEN_ENGINE_ISLANDS_TYPES_H
 #define CGEN_ENGINE_ISLANDS_TYPES_H
 #include "engine/ast.h"

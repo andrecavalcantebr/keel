@@ -16,6 +16,13 @@
 
 
 
+
+
+
+
+
+
+
 bool paths_normalize(const char *path, char *out, size_t cap) {
     if (path == NULL || out == NULL || cap == 0) return false;
     bool absolute = path[0] == '/';

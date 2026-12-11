@@ -1,3 +1,11 @@
+<!--
+   FILE: T8-design-audit.md
+   DESC: auditoria dos designs frente aos normativos
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T8 — auditoria dos designs frente aos normativos
 
 ## Objetivo

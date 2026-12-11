@@ -14,6 +14,13 @@
 
 
 
+
+
+
+
+
+
+
 static bool instance_use_put(char *buf, size_t *w, const char *s, size_t n) {
     if (*w + n >= CGEN_USE_CAP) return false;
     memcpy(buf + *w, s, n);

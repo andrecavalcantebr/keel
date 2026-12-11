@@ -4,7 +4,7 @@
 
 #include "report.type.h"
 
-#line 57 "report.k"
+#line 64 "report.k"
 void report_show(const char *path, keel_slice_char source, const KDiagnosticSink *sink);
 
 #endif /* REPORT_H */

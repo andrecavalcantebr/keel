@@ -1,3 +1,11 @@
+<!--
+   FILE: T23-generic-forms.md
+   DESC: módulo genérico: modificador em várias linhas, comentário na declaração, função `priv` e
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T23 — módulo genérico: modificador em várias linhas, comentário na declaração, função `priv` e instância do módulo
 
 ## Objetivo

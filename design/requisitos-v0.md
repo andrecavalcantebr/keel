@@ -1,3 +1,11 @@
+<!--
+   FILE: requisitos-v0.md
+   DESC: Requisitos de arquitetura da implementação v0
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Requisitos de arquitetura da implementação v0
 
 **Arquivo histórico.** Esta lista foi escrita antes da implementação completa

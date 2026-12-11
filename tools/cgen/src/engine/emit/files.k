@@ -1,3 +1,10 @@
+/*
+   FILE: files.k
+   DESC: The files of a module: the .h, the .type.h, the .c and
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/files.k — the files of a module: the .h, the .type.h, the .c and
  * the entry unit, each written from the nodes of the module (emit_types.h; backend §4.1,
  * §4.3.2, §5.8; cgen design §8.3). file is the call the tool makes (emit.h). No I/O,

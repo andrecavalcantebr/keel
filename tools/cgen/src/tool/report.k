@@ -1,3 +1,10 @@
+/*
+   FILE: report.k
+   DESC: Prints the engine diagnostics on stderr
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module report;
 /* tool/report.k — prints the engine's diagnostics on stderr, in the format of
  * the tool spec §7 (diag-design §6):

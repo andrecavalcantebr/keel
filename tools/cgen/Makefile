@@ -1,3 +1,8 @@
+# FILE: Makefile
+# DESC: Build of the cgen: one executable, two source directories (cgen design 3.1, D8)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 # cgen — um executável, dois diretórios de fonte (desenho do cgen §3.1, D8)
 #
 #   src/tool/     depende da invocação e do sistema de arquivos

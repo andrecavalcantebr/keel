@@ -1,3 +1,11 @@
+<!--
+   FILE: M6-contexto.md
+   DESC: contexto comum dos cartões M6a, M6b e M6c
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # M6 — contexto comum dos cartões M6a, M6b e M6c
 
 O emissor do cgen (`tools/cgen/src/engine/emit/`) baixa cada construção da linguagem num

@@ -1,3 +1,11 @@
+<!--
+   FILE: T8b-design-audit.md
+   DESC: auditoria dos designs (metade B) frente aos normativos
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T8b — auditoria dos designs (metade B) frente aos normativos
 
 Agente: Haiku 5.5, só leitura. Nenhum arquivo do repositório foi editado,

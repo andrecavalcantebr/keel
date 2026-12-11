@@ -1,3 +1,10 @@
+/*
+   FILE: peek.k
+   DESC: Lexer lookahead helpers (line splices, widths)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module lexer.peek;
 import_c "engine/lexer/lexer_types.h";
 

@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: emit_mangle.sh
+# DESC: Oracle of engine/emit/mangle.k (M3, tools/agents/tasks/T6-writer-mangle.md)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Oracle of engine/emit/mangle.k (M3, tools/agents/tasks/T6-writer-mangle.md):
 # expected values derived by hand from engine/emit/mangle.h. Not model-generated.
 set -u

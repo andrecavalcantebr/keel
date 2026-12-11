@@ -1,3 +1,10 @@
+/*
+   FILE: memory_main.c
+   DESC: Driver of the tool memory unit test
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 #include <assert.h>
 #include <stdint.h>
 #include "tool/memory.h"

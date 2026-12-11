@@ -1,3 +1,11 @@
+<!--
+   FILE: T19-array-leftovers.md
+   DESC: arrays: `v[a..]`, `v[..]`, campo com vários declaradores, `keel.capacity`/`keel.length`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T19 — arrays: `v[a..]`, `v[..]`, campo com vários declaradores, `keel.capacity`/`keel.length` sem binder, elemento de tipo do módulo
 
 ## Objetivo

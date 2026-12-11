@@ -1,3 +1,11 @@
+<!--
+   FILE: T22-adapt-foreach.md
+   DESC: relatório: adaptação `*x` e `foreach` sobre `range *` e sobre chamada
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T22 — relatório: adaptação `*x` e `foreach` sobre `range *` e sobre chamada
 
 ## Status

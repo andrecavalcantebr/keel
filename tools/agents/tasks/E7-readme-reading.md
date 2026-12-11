@@ -1,3 +1,11 @@
+<!--
+   FILE: E7-readme-reading.md
+   DESC: marcar os blocos `reading` do README (mecânico)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E7 — marcar os blocos `reading` do README (mecânico)
 
 ## Objetivo

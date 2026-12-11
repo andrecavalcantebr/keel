@@ -1,3 +1,11 @@
+<!--
+   FILE: T13-match.md
+   DESC: WP3: `match` com operando de campo, braço na linha do rótulo e `break` ao lado de laço
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T13 — WP3: `match` com operando de campo, braço na linha do rótulo e `break` ao lado de laço
 
 ## Objetivo

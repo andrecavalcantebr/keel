@@ -1,3 +1,11 @@
+<!--
+   FILE: L8-emissor-foreach-uses.md
+   DESC: `foreach` e `uses` do emissor em keel (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L8 — `foreach` e `uses` do emissor em keel (nível 1)
 
 Segue **exatamente** o `L4-emissor-nucleo.md` (nomes, cabeçalhos, passos, aceitação, relatório),

@@ -1,3 +1,10 @@
+/*
+   FILE: supported.k
+   DESC: The test of the slice: whether the emitter covers every
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/supported.k — the test of the slice: whether the emitter covers every
  * island and every node of a module (emit_internal.h; backend §4.1, §5). A module it
  * does not cover is K_EMIT_UNSUPPORTED, never a mistranslation. No I/O, no allocation. */

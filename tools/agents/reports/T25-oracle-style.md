@@ -1,3 +1,11 @@
+<!--
+   FILE: T25-oracle-style.md
+   DESC: relatório do autor de oráculo: `054-style-forms`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T25 — relatório do autor de oráculo: `054-style-forms`
 
 ## O que foi escrito (arquivo por arquivo)

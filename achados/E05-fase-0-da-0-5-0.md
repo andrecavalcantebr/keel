@@ -1,3 +1,11 @@
+<!--
+   FILE: E05-fase-0-da-0-5-0.md
+   DESC: achados da Fase 0 da 0.5.0
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E05 — achados da Fase 0 da 0.5.0
 
 **Em 2026-11-27 (branch 0.5.0).** Origens: `../keel_libs/Achados/` (achados 1 a 3 da 0.4.2) e `../xprk/keel-achados.md` (item 3).

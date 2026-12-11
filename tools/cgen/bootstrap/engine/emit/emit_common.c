@@ -17,6 +17,13 @@
 
 
 
+
+
+
+
+
+
+
 bool emit_common_detail_of(const KAst *ast, const KIsland *is, Detail *d) {
     const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;

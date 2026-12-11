@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: line_backslash.sh
+# DESC: Revision 03, Q6: `#line` doubles a backslash in the path
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # Revision 03, Q6: `#line` doubles a backslash in the path. A module named with a universal character name
 # (`aéb`) is at the path `aéb.k`; inside the string literal of `#line`, `é` would read as `é`
 # and the debugger would look for a file that does not exist. Expected by hand: `#line N "a\\u00e9b.k"`.

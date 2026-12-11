@@ -15,6 +15,13 @@
 
 
 
+
+
+
+
+
+
+
 static size_t emit_shared_off_of(const KAst *ast, const char *p) { return (size_t)(p - ast->source.ptr); }
 
 KToken emit_shared_tok(const KAst *ast, size_t i) {

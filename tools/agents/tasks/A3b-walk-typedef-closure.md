@@ -1,3 +1,11 @@
+<!--
+   FILE: A3b-walk-typedef-closure.md
+   DESC: causa 2 do achado 3 (walk sobre typedef importado): auditoria
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # A3b — causa 2 do achado 3 (walk sobre typedef importado): auditoria
 
 ## Objetivo

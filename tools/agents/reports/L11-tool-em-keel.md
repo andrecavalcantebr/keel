@@ -1,3 +1,11 @@
+<!--
+   FILE: L11-tool-em-keel.md
+   DESC: L11: o `tool/` em keel (nível 1): relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L11: o `tool/` em keel (nível 1): relatório
 
 **Estado: concluído.** Os 13 módulos de `tools/cgen/src/tool/` viraram `.k`. Ficam em C só

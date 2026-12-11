@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: source_outside_roots.sh
+# DESC: A .k under no -I root is reported as such ([source-outside-roots]), never as
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A .k under no -I root is reported as such ([source-outside-roots]), never as
 # module-path-mismatch against an empty expected name (the empty name is the
 # search's own "I don't know" sentinel, not the program's declared name).

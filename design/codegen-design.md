@@ -1,3 +1,11 @@
+<!--
+   FILE: codegen-design.md
+   DESC: desenho da emissão
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # codegen — desenho da emissão
 
 **Estado em 2026-12-03:** o emissor está implementado em

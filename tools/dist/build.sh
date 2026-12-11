@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: build.sh
+# DESC: Rebuilds the cgen from lib/src of the distribution
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Reconstrói o cgen a partir de lib/src (o fonte do cgen, com a base de apoio
 # dele já gerada, e o C que o cgen gerou dos módulos escritos em keel, em gen-k/). Escreve ./cgen.
 #

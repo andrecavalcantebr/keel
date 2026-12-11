@@ -1,3 +1,11 @@
+<!--
+   FILE: T12-arrays.md
+   DESC: relatório: arrays em campos de struct, verbos `keel.*`, declaradores múltiplos
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T12 — relatório: arrays em campos de struct, verbos `keel.*`, declaradores múltiplos
 
 Cartão: `tools/agents/tasks/T12-arrays.md`. Caso: `golden/cases/039-array-forms` (saiu de `wip`).

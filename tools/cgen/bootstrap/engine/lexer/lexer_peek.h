@@ -4,9 +4,9 @@
 
 #include "lexer/lexer_peek.type.h"
 
-#line 4 "lexer/peek.k"
+#line 11 "lexer/peek.k"
 size_t lexer_peek_splice_width(keel_slice_char source, size_t pos);
-#line 21 "lexer/peek.k"
+#line 28 "lexer/peek.k"
 int lexer_peek_at(keel_slice_char source, size_t pos, size_t *width_out);
 
 #endif /* LEXER_LEXER_PEEK_H */

@@ -22,6 +22,13 @@
 
 
 
+
+
+
+
+
+
+
 static void emit_roles_put(char *buf, size_t *w, const char *s, size_t n) { memcpy(buf + *w, s, n); *w += n; }
 
 static keel_slice_char emit_roles_k_diag_text_len(const char *s, size_t n) { return (keel_slice_char){ n, (char *)s }; }

@@ -1,3 +1,11 @@
+<!--
+   FILE: L8-emissor-foreach-uses.md
+   DESC: L8: `foreach` e `uses` do emissor em keel (nível 1): relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L8: `foreach` e `uses` do emissor em keel (nível 1): relatório
 
 **Estado: passou a aceitação.** `sh tools/agents/verify.sh compare /tmp/keel-snap-L8` termina com `ALL OK`,

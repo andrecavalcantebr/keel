@@ -1,3 +1,11 @@
+<!--
+   FILE: T8-consolidado.md
+   DESC: auditoria dos designs: consolidado para decisão
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T8 — auditoria dos designs: consolidado para decisão
 
 Fontes: `T8a-design-audit.md` (codegen, parser, lexer) e `T8b-design-audit.md`

@@ -4,12 +4,12 @@
 
 #include "paths.type.h"
 
-#line 16 "paths.k"
+#line 23 "paths.k"
 bool paths_normalize(const char *path, char *out, size_t cap);
-#line 68 "paths.k"
+#line 75 "paths.k"
 bool paths_module_name_of(const char *source, const char *root,
                          char *out, size_t cap);
-#line 100 "paths.k"
+#line 107 "paths.k"
 bool paths_module_path(const char *module_name, size_t name_len,
                       const char *root, char *out, size_t cap);
 

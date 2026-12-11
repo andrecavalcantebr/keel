@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: parser_known_type.sh
+# DESC: Minimal oracle for the m2-parser-known-type task
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Minimal oracle for the m2-parser-known-type task. Not model-generated.
 set -u
 SRC=tools/cgen/gen-k/engine/parser/parser_declarator.c

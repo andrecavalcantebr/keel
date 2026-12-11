@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 2 "parser/header.k"
+#line 9 "parser/header.k"
 #include "engine/ast_types.h"
 #include "engine/loader.h"
 #include "engine/parser/parser_types.h"

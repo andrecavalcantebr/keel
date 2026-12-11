@@ -1,3 +1,10 @@
+/*
+   FILE: instances.k
+   DESC: The headers of an instance of a generic module
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/instances.k — the headers of an instance of a generic module
  * (codegen design §7; backend §4.3.2, §4.4.1). The instance is the declarations
  * of the generic module that name a binder or a modifier (emit_generic_generic_out),

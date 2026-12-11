@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: arena_limit.sh
+# DESC: Force exhaustion inside recursive loading, independently of the host heap
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 set -eu
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

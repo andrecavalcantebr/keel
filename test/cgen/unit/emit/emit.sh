@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: emit.sh
+# DESC: Oracle of engine/emit/nodes.k (M3, tools/agents/tasks/T7-emit.md): expected
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Oracle of engine/emit/nodes.k (M3, tools/agents/tasks/T7-emit.md): expected
 # values written by hand from cgen design §8.3 and golden/<p>/keel.*. Not
 # model-generated. Run from the repository root (test/cgen/run.sh does).

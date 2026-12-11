@@ -1,3 +1,11 @@
+<!--
+   FILE: T32-oracle-walk-allman.md
+   DESC: relatório do autor de oráculo: `walk` com a `{` do corpo em linha própria
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T32 — relatório do autor de oráculo: `walk` com a `{` do corpo em linha própria
 
 ## O que foi escrito (tudo novo, nada existente alterado)

@@ -10,6 +10,13 @@
 
 
 
+
+
+
+
+
+
+
 const KDiagEntry diag_table[K_DIAG_COUNT] = {
 #define K_DIAG_ROW(NAME, ID, SEV) [K_DIAG_##NAME] = { ID, SEV },
     K_DIAG_TOOL(K_DIAG_ROW)

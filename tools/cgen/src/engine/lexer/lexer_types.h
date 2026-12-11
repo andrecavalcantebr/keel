@@ -1,3 +1,10 @@
+/*
+   FILE: lexer_types.h
+   DESC: The lexer's types (lexer-design §1, §3, §7)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/lexer/lexer_types.h — the lexer's types (lexer-design §1, §3, §7). The functions are
  * the keel modules lexer, lexer.peek, lexer.scan, token and group_depth; lexer.h is the facade.
  * engine/: no I/O, no allocation. */

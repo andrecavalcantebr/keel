@@ -1,3 +1,11 @@
+<!--
+   FILE: limites-medicao.md
+   DESC: limites-medicao: medição dos limites do cgen sem medição
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # limites-medicao: medição dos limites do cgen sem medição
 
 Medição só de leitura, feita sobre o `tools/cgen/cgen` do repositório (branch `0.4.0`, commit `20278a0`). Nenhum código, normativo, golden ou teste foi alterado, e nada foi commitado. Os programas ficam em `/tmp/limites2/`, um diretório por caso (o `.k` fica em `app/m.k`, com `module app.m;`). Os scripts de geração e o driver estão em `/tmp/limites2/lib.py`, `medir1.py`, `lines.py`, `dirs.py` e nos blocos de probe.

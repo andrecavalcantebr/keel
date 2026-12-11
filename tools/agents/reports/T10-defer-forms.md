@@ -1,3 +1,11 @@
+<!--
+   FILE: T10-defer-forms.md
+   DESC: `defer` na forma que o programador escreveu (relatório)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T10 — `defer` na forma que o programador escreveu (relatório)
 
 ## Estado

@@ -1,3 +1,11 @@
+<!--
+   FILE: T16-extern-c.md
+   DESC: WP1b: `extern_c` plano e `priv extern_c`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T16 — WP1b: `extern_c` plano e `priv extern_c`
 
 ## O que mudou

@@ -1,3 +1,10 @@
+/*
+   FILE: parser_modifier_decl_main.c
+   DESC: Minimal oracle for the m2-parser-modifier-decl task
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Minimal oracle for the m2-parser-modifier-decl task. Not model-generated. */
 #include <stdio.h>
 #include <string.h>

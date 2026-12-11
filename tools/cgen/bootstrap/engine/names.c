@@ -16,6 +16,13 @@
 
 
 
+
+
+
+
+
+
+
 size_t names_normalize(keel_slice_char source, keel_slice_char out) {
     KLexer lx; lexer_init(&lx,source,NULL); TKPpKind pp;
     bool identifier=true; size_t size=0;

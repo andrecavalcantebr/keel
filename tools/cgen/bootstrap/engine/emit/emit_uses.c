@@ -45,6 +45,13 @@
 
 
 
+
+
+
+
+
+
+
 static size_t emit_uses_span_end(const KAst *ast, size_t anchor, const Detail *d) {
     size_t q = 0, i = anchor;
     while (q < d->left_len) {

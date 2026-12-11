@@ -1,3 +1,11 @@
+<!--
+   FILE: T52-oracle-072.md
+   DESC: relatório da tarefa T52-oracle-072
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T52 — relatório
 
 O agente Haiku foi interrompido (pausa da sessão) antes de escrever este

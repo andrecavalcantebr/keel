@@ -1,3 +1,11 @@
+<!--
+   FILE: E3-slice-const-char.md
+   DESC: `keel_slice_char` → `keel_slice_const_char` nos documentos (autorizado pelo André)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E3 — `keel_slice_char` → `keel_slice_const_char` nos documentos (autorizado pelo André)
 
 ## Objetivo

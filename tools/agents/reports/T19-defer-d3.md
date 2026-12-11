@@ -1,3 +1,11 @@
+<!--
+   FILE: T19-defer-d3.md
+   DESC: `defer`, degrau D3: `break`, `continue` e `return` em laço: relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T19 — `defer`, degrau D3: `break`, `continue` e `return` em laço: relatório
 
 ## O que mudou

@@ -1,3 +1,11 @@
+<!--
+   FILE: T16-index.md
+   DESC: relatório: índice verificado sobre `array`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T16 — relatório: índice verificado sobre `array`
 
 ## Resultado

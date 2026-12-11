@@ -4,6 +4,13 @@
 
 
 
+
+
+
+
+
+
+
 size_t lexer_peek_splice_width(keel_slice_char source, size_t pos) {
     if (pos >= source.len) return 0;
     if (source.ptr[pos] != '\\') return 0;

@@ -1,3 +1,10 @@
+/*
+   FILE: symtab.h
+   DESC: The symbol table (parser-design §2.1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: GPL v3
+ */
 /* engine/symtab.h — the symbol table (parser-design §2.1). engine/: no I/O,
  * no allocation — the caller gives the storage, same convention as
  * engine/diag.h's KDiagnosticSink.

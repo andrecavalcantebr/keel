@@ -1,3 +1,10 @@
+/*
+   FILE: delimiters.k
+   DESC: Parser: delimiter balance across conditional groups
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module parser.delimiters;
 /* The structural consumer of lexer-design §7 and keel-spec §2.4: `()`, `[]`
  * and `{}` balance in every alternative of a conditional group, and all the

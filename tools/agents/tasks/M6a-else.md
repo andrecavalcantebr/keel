@@ -1,3 +1,11 @@
+<!--
+   FILE: M6a-else.md
+   DESC: a cláusula `else` de resultado
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # M6a — a cláusula `else` de resultado
 
 Leia antes: `.claude/skills/haiku-task/SKILL.md` (a metade do agente), `AGENTS.md`,

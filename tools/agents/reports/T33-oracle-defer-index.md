@@ -1,3 +1,11 @@
+<!--
+   FILE: T33-oracle-defer-index.md
+   DESC: relatório do autor de oráculo: índice dentro do corpo de um `defer`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T33 — relatório do autor de oráculo: índice dentro do corpo de um `defer`
 
 Caso escrito à mão: `golden/cases/058-defer-index` (módulo `app.di`, `app/di.k`).

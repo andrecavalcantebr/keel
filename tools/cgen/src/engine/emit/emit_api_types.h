@@ -1,3 +1,10 @@
+/*
+   FILE: emit_api_types.h
+   DESC: The types of the emitter API
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/emit_api_types.h — the types of the emitter API (emit.h is the facade; these
  * are here so that emit_types.h and the generated headers can take them without a cycle).
  * The module emitter of M3 (codegen-design §2; backend

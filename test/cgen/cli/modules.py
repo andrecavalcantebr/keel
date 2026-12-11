@@ -1,3 +1,8 @@
+# FILE: modules.py
+# DESC: Hand-derived cases for the file-level checks of keel-spec 4.1
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Hand-derived cases for the file-level checks of keel-spec §4.1 that a
 failure case under diag/ cannot hold: names of files on disk."""
 from pathlib import Path

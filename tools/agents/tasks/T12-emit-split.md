@@ -1,3 +1,11 @@
+<!--
+   FILE: T12-emit-split.md
+   DESC: `engine/emit/emit.c` em módulos (refactor, sem mudança de comportamento)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T12 — `engine/emit/emit.c` em módulos (refactor, sem mudança de comportamento)
 
 ## Objetivo

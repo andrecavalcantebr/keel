@@ -1,3 +1,11 @@
+<!--
+   FILE: E03-recusas-silenciosas-e-escala.md
+   DESC: recusas silenciosas, mensagens enganosas e escala (medição de 2026-11-23)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E03 — recusas silenciosas, mensagens enganosas e escala (medição de 2026-11-23)
 
 **Situação.** Fechados no cgen: o `extent` silencioso (`extent-limit-exceeded`, 0bd6f3c), as mensagens enganosas de `match` (SCRATCH), `protocol` (17 itens), `array` (9 declaradores), `defer [now]` (9) e `parallel` (17 capturas), a emissão de agregados nomeados com declaradores (golden 090) e a cobertura de protótipos sem corpo. A especificação registra os rascunhos na §2.2. A arena padrão subiu para 128 MiB na 0.4.0. O perfil do tempo quadrático continua aberto.

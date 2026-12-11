@@ -1,4 +1,9 @@
 #!/usr/bin/env sh
+# FILE: gen-ccjson.sh
+# DESC: Emits the compilation databases that clangd (Zed, VSCode, vim) reads to
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 # Emits the compilation databases that clangd (Zed, VSCode, vim) reads to
 # resolve the `#include`s and, through them, the types.
 #

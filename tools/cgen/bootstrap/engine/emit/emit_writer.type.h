@@ -4,10 +4,10 @@
 
 #include "keel.type.h"
 
-#line 5 "emit/writer.k"
+#line 12 "emit/writer.k"
 #include <string.h>
 #include "engine/emit/writer.h"
-#line 8 "emit/writer.k"
+#line 15 "emit/writer.k"
 typedef struct emit_writer_KOut { keel_slice_char out; size_t n; } emit_writer_KOut;
 
 #endif /* EMIT_EMIT_WRITER_TYPE_H */

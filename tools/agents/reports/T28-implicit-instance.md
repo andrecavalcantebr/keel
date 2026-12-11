@@ -1,3 +1,11 @@
+<!--
+   FILE: T28-implicit-instance.md
+   DESC: instância implícita de `keel.array` no range-index
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T28 — instância implícita de `keel.array` no range-index
 
 ## O que mudou

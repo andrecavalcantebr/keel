@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: help.sh
+# DESC: `--cgen-help` (cgen-tool-spec §4.1; cgen design §2.2, §2.6): prints the
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # `--cgen-help` (cgen-tool-spec §4.1; cgen design §2.2, §2.6): prints the
 # synopsis and the option table to stdout and exits 0, wherever it appears on
 # the line and whatever else is there, without running the C compiler.

@@ -4,7 +4,7 @@
 
 #include "read_source.type.h"
 
-#line 11 "read_source.k"
+#line 18 "read_source.k"
 bool read_source_read(keel_arena *arena, const char *path, keel_buffer_char *out);
 
 #endif /* READ_SOURCE_H */

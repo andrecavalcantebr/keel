@@ -1,3 +1,11 @@
+<!--
+   FILE: CHANGELOG.md
+   DESC: registro de mudanças
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — registro de mudanças
 
 Este arquivo registra, por versão, o que mudou na linguagem, no backend e na

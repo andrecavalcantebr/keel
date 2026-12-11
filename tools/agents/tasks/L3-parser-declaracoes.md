@@ -1,3 +1,11 @@
+<!--
+   FILE: L3-parser-declaracoes.md
+   DESC: as declarações do parser em keel (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L3 — as declarações do parser em keel (nível 1)
 
 Continuação da Fase 1 de `design/cgen-em-keel.md` (a "Fase 2" do plano nos módulos de

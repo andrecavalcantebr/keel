@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: gen.sh
+# DESC: Oracle of the M3 emission (cgen design §8.3 and §10), expected files written
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Oracle of the M3 emission (cgen design §8.3 and §10), expected files written
 # by hand from the documents, never captured from cgen:
 #   - gen/hello/expected/<p>/  the four files of the module, byte for byte

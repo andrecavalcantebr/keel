@@ -1,3 +1,10 @@
+/*
+   FILE: emit_mangle_main.c
+   DESC: Driver of the unit oracle of the emit.mangle module
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle of engine/emit/mangle.c (file-level names: backend §2.1, §4.1, §4.2,
  * §5.8; cgen design §5.3). Expected values derived by hand from mangle.h.
  * Not model-generated. */

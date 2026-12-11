@@ -1,3 +1,10 @@
+/*
+   FILE: parser_struct_decl_main.c
+   DESC: Minimal oracle for the m2-parser-struct-decl task
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Minimal oracle for the m2-parser-struct-decl task. Expected values are
  * hand-derived from the grammar, not from a solving implementation
  * (.claude/skills/haiku-task, "The oracle comes first and is written by

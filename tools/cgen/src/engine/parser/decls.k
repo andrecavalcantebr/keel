@@ -1,3 +1,10 @@
+/*
+   FILE: decls.k
+   DESC: Parser: file-level declarations
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module parser.decls;
 import_c "engine/parser/parser_types.h";
 import_c <stdint.h>;

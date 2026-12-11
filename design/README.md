@@ -1,3 +1,11 @@
+<!--
+   FILE: README.md
+   DESC: Mapa dos documentos de `design/`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Mapa dos documentos de `design/`
 
 Estado conferido em 2026-12-03, na branch `0.6.0`. Os quatro normativos na raiz

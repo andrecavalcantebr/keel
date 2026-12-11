@@ -1,3 +1,11 @@
+<!--
+   FILE: T4-islands-prefix.md
+   DESC: relatório: prefixo `isl_` nos 103 nomes externos de `parser_islands*.c`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T4 — relatório: prefixo `isl_` nos 103 nomes externos de `parser_islands*.c`
 
 ## Resumo

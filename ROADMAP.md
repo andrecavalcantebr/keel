@@ -1,3 +1,11 @@
+<!--
+   FILE: ROADMAP.md
+   DESC: Roteiro (ROADMAP)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — Roteiro
 
 Documento **não normativo**. Diz em que ordem o trabalho vem e o que decide

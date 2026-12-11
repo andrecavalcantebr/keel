@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: jump_targets.sh
+# DESC: A match arm's break, an unbraced loop's break and a defer in the same arm
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # A match arm's break, an unbraced loop's break and a defer in the same arm
 # have distinct destinations. The expected value and emitted statements are
 # written here as the oracle; no generated C is copied into this test.

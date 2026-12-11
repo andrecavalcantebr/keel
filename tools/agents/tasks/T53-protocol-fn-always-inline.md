@@ -1,3 +1,11 @@
+<!--
+   FILE: T53-protocol-fn-always-inline.md
+   DESC: função sobre protocolo é sempre inline (spec §4.14, regra 8)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T53 — função sobre protocolo é sempre inline (spec §4.14, regra 8)
 
 ## Objetivo

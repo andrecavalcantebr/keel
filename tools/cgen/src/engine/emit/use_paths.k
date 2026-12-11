@@ -1,3 +1,10 @@
+/*
+   FILE: use_paths.k
+   DESC: The header of a symbol another module owns: the
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/use_paths.k — the header of a symbol another module owns: the
  * imported module's, or an instance's (backend §4.3.2, rules 2, 3 and 4). Split
  * from uses.k, whose rename of a use (Detail, detail_of) this does not need: a

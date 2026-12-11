@@ -1,3 +1,10 @@
+/*
+   FILE: loading.k
+   DESC: File ownership and the recursive module load of the tool
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module loading;
 /* File ownership and the recursive load state belong to the tool. The
  * engine only sees the callback and retained module interfaces. */

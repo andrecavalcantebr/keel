@@ -1,3 +1,11 @@
+<!--
+   FILE: T16-index.md
+   DESC: índice verificado sobre `array`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T16 — índice verificado sobre `array`
 
 Leia primeiro `T13-16-contexto.md`. **Depende do T13** (o oráculo declara

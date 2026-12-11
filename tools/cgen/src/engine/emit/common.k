@@ -1,3 +1,10 @@
+/*
+   FILE: common.k
+   DESC: Lookups over the island table that two or more emitters share and
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/common.k — lookups over the island table that two or more emitters share and
  * that belong to none of them (L8): the detail of a foreign use (`<written> → <symbol> [marks]`,
  * uses.k), the dimension 0 of an `array` (uses.k, traversals.k), the symbols of a type

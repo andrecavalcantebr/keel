@@ -1,3 +1,11 @@
+<!--
+   FILE: T24-survey3.md
+   DESC: terceiro levantamento: o que o emissor ainda recusa ou traduz mal
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T24 — terceiro levantamento: o que o emissor ainda recusa ou traduz mal
 
 ## Objetivo

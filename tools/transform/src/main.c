@@ -1,4 +1,11 @@
 /*
+   FILE: main.c
+   DESC: DESC: simple code generation for keel files
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: GPL v3
+ */
+/*
  * DESC: simple code generation for keel files
  * AUTHOR: andre cavalcante
  * DATE: Sep, 2026

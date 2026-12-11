@@ -1,3 +1,11 @@
+<!--
+   FILE: T5-blank-audit.md
+   DESC: auditoria das linhas vazias nos arquivos gerados do golden
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T5 — auditoria das linhas vazias nos arquivos gerados do golden
 
 Cartão: `tools/agents/tasks/T5-blank-audit.md`. Auditoria só de leitura: o golden

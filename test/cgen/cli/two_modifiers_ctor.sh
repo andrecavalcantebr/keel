@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: two_modifiers_ctor.sh
+# DESC: A generic module with two modifiers (keel_libs finding A1, cgen 0.4.2): a function whose
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A generic module with two modifiers (keel_libs finding A1, cgen 0.4.2): a function whose parameters
 # cite only `T` belongs to the modifier its signature names (here the return type), not to every instance.
 # Expected by hand: r3_two_box_i32.h holds make_box and no make_bag, r3_two_bag_i32.h the reverse, and the C

@@ -1,3 +1,11 @@
+<!--
+   FILE: T33-oracle-defer-index.md
+   DESC: autor de oráculo: índice dentro do corpo de um `defer`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T33 — autor de oráculo: índice dentro do corpo de um `defer`
 
 Você é o **autor do oráculo** (skill `haiku-task`, seção "Oracle-author cards"). Escreva à mão o caso **`golden/cases/058-defer-index`** (módulo `app.di`, `app/di.k`, `proof.c`, `expected/c23/`, `expected/c11/`). **Não rode `tools/cgen/cgen` sobre o caso nem leia `tools/cgen/src/`**; não rode `make` nem `verify.sh`.

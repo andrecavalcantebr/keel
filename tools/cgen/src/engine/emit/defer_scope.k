@@ -1,3 +1,10 @@
+/*
+   FILE: defer_scope.k
+   DESC: The scope and jump target of a token inside a
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/defer_scope.k — the scope and jump target of a token inside a
  * function's body (backend §5.5, §4.6 rule 9), the structural analysis `defers.k`
  * builds its plan and its lowering on: the `{` that opens the block holding a

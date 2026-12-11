@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: release.sh
+# DESC: Publishes a release: tag plus GitHub Release
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Publica uma release da distribuição: tag vX.Y.Z + GitHub Release com o
 # tarball e o SHA256. A dist é um instantâneo congelado; o master segue evoluindo.
 #

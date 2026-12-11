@@ -1,3 +1,10 @@
+/*
+   FILE: decls.k
+   DESC: The module-level declarations, each in its file form
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/decls.k — the module-level declarations, each in its file form
  * (emit_types.h; backend §4.1, §4.2, §4.3.2, §5.6, §9.2): the prototype of a
  * public function, the extern of a public variable, the import_c line, the C11

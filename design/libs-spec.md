@@ -1,3 +1,11 @@
+<!--
+   FILE: libs-spec.md
+   DESC: especificação das bibliotecas
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # hull — especificação das bibliotecas
 
 **Estado editorial em 2026-12-03:** o contrato comum das §§1–3 e os critérios

@@ -4,9 +4,9 @@
 
 #include "output.type.h"
 
-#line 20 "output.k"
+#line 27 "output.k"
 void output_force(bool on);
-#line 37 "output.k"
+#line 44 "output.k"
 int output_write(const char *path, const char *data, size_t n);
 
 #endif /* OUTPUT_H */

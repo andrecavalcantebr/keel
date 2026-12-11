@@ -1,3 +1,11 @@
+<!--
+   FILE: L10-ilhas-do-parser.md
+   DESC: as ilhas do parser em keel, num módulo só (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L10 — as ilhas do parser em keel, num módulo só (nível 1)
 
 A última parte densa do motor. **Leia antes**: os relatórios `tools/agents/reports/L1` a `L9`

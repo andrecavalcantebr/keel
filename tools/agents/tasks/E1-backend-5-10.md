@@ -1,3 +1,11 @@
+<!--
+   FILE: E1-backend-5-10.md
+   DESC: corrigir o exemplo do backend §5.10 (autorizado pelo André)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E1 — corrigir o exemplo do backend §5.10 (autorizado pelo André)
 
 ## Objetivo

@@ -1,3 +1,10 @@
+/*
+   FILE: parser.h
+   DESC: The parser's facade: the types (parser_types.h) and the generated
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* engine/parser/parser.h — the parser's facade: the types (parser_types.h) and the generated
  * headers of the parser's keel modules. Code that includes it keeps working; the new .k
  * modules include parser_types.h instead (an import_c of this header would be a cycle). */

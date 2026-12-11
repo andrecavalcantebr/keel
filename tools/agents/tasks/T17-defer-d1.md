@@ -1,3 +1,11 @@
+<!--
+   FILE: T17-defer-d1.md
+   DESC: `defer`, degrau D1: saída pelo fim natural do bloco
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T17 — `defer`, degrau D1: saída pelo fim natural do bloco
 
 Leia primeiro `T13-16-contexto.md` (a mecânica de edições e a API; vale igual).

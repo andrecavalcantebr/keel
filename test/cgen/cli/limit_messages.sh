@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: limit_messages.sh
+# DESC: An implementation limit says WHAT ran out, its value and the way out
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # An implementation limit says WHAT ran out, its value and the way out (cgen-tool-spec §7.1, spec §6.4), and not one
 # sentence for everything (E02, E03): each point below is refused with its own text, and with the id
 # [implementation-limit]. A construction at the limit passes, one past it is refused.

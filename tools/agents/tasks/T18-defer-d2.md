@@ -1,3 +1,11 @@
+<!--
+   FILE: T18-defer-d2.md
+   DESC: `defer`: cleanup em linhas próprias (refaz o D1) e saídas por `return` (D2)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T18 — `defer`: cleanup em linhas próprias (refaz o D1) e saídas por `return` (D2)
 
 Leia primeiro `T13-16-contexto.md` e o relatório `T17-defer-d1.md` (o D1, integrado).

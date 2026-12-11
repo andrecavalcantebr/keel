@@ -1,3 +1,10 @@
+/*
+   FILE: defers.k
+   DESC: `defer` of a function body
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/defers.k — `defer` of a function body (emit_types.h; codegen
  * design E5, backend §5.5, degrees D1 and D2). The registration goes out (an
  * empty line for `defer` and `defer [later]`; a struct copy for `defer [now ...]`),

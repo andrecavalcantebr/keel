@@ -1,3 +1,11 @@
+<!--
+   FILE: T38-oracle-generic-priv-inline.md
+   DESC: oráculo: `priv inline` em módulo genérico
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T38 — oráculo: `priv inline` em módulo genérico
 
 ## Objetivo

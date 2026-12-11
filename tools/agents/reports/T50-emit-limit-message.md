@@ -1,3 +1,11 @@
+<!--
+   FILE: T50-emit-limit-message.md
+   DESC: relatório da tarefa T50-emit-limit-message
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T50 — relatório
 
 **Nota do orquestrador.** O agente Haiku fez a maior parte da implementação

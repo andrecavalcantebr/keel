@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 7 "instance_use.k"
+#line 14 "instance_use.k"
 #include <stdio.h>
 #include <string.h>
 #include "tool/tool_types.h"

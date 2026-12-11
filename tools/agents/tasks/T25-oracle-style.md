@@ -1,3 +1,11 @@
+<!--
+   FILE: T25-oracle-style.md
+   DESC: autor de oráculo: constexpr que cita constexpr, `foreach` com `{` na linha seguinte
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T25 — autor de oráculo: constexpr que cita constexpr, `foreach` com `{` na linha seguinte, `walk` com cursor qualificado
 
 Você é o **autor do oráculo** (skill `haiku-task`, seção "Oracle-author cards"). Escreva à mão o caso **`golden/cases/054-style-forms`** (um módulo `app.sf`, arquivo `app/sf.k`, mais `proof.c`, `expected/c23/` e `expected/c11/`). **Não rode `tools/cgen/cgen` sobre o caso nem leia `tools/cgen/src/`**: a saída esperada vem da spec e dos goldens análogos. Quem implementa será outro agente.

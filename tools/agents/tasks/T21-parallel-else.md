@@ -1,3 +1,11 @@
+<!--
+   FILE: T21-parallel-else.md
+   DESC: `parallel` com política por `constexpr` e em uma linha; `else` com o default na linha
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T21 — `parallel` com política por `constexpr` e em uma linha; `else` com o default na linha seguinte
 
 ## Objetivo

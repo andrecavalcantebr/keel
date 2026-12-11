@@ -1,3 +1,10 @@
+/*
+   FILE: memory.c
+   DESC: The shared copy of the tool memory counters
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: GPL v3
+ */
 #include "tool/memory.h"
 
 /* The one shared copy: memory.h's inline functions are duplicated per

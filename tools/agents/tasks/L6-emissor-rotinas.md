@@ -1,3 +1,11 @@
+<!--
+   FILE: L6-emissor-rotinas.md
+   DESC: papéis, rotinas, defer-escopo, constexpr, caminhos de uso e extent do emissor em keel
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L6 — papéis, rotinas, defer-escopo, constexpr, caminhos de uso e extent do emissor em keel (nível 1)
 
 Segue **exatamente** o cartão `tools/agents/tasks/L4-emissor-nucleo.md` (regra de nomes,

@@ -8,6 +8,13 @@
 
 
 
+
+
+
+
+
+
+
 static void emit_mangle_put_c(emit_mangle_KOut *o, char c) {
     if (o->n < o->out.len) o->out.ptr[o->n] = c;
     o->n++;

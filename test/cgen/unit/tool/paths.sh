@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: paths.sh
+# DESC: Hand-written oracle for tool/paths.c
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Hand-written oracle for tool/paths.c. Not model-generated.
 set -u
 SRC=tools/cgen/gen-k/tool/paths.c

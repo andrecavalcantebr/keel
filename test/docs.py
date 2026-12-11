@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: docs.py
+# DESC: Checks that every marked code block of a document is a literal excerpt of a golden file
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Checks that every marked code block of a document is a literal excerpt of
 a golden file.
 

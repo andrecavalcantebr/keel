@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: dim_digits.sh
+# DESC: A decimal `dim` literal of ten digits (keel_libs finding A7, cgen 0.4.2)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A decimal `dim` literal of ten digits (keel_libs finding A7, cgen 0.4.2): `box(1000000000)` was refused with
 # nonconstant-dim, whose text called the literal unknown. Expected by hand: up to 18 digits are accepted (a long
 # on LP64); 19 digits are refused, and the message names the 18-digit limit.

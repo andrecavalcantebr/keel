@@ -1,3 +1,10 @@
+/*
+   FILE: match_option.k
+   DESC: Matching of long options with unique abbreviations
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module match_option;
 import_c <stdbool.h>;
 import_c <string.h>;

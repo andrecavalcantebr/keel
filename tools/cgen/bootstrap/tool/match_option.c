@@ -6,6 +6,13 @@
 
 
 
+
+
+
+
+
+
+
 bool match_option_named(const char *arg, const char *name, bool *has_value, const char **value) {
 
     if (strncmp(arg, "--", 2) != 0) {

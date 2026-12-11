@@ -1,3 +1,10 @@
+/*
+   FILE: diag.k
+   DESC: The diagnostics sink (diag-design §2-§4)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/diag.k — the diagnostics sink (diag-design §2-§4). The engine
  * accumulates; tool/report.k prints. engine/: no I/O, no allocation — the
  * caller gives the storage. Types and tables are in diag_types.h. */

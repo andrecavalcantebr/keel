@@ -1,3 +1,10 @@
+/*
+   FILE: mangle.k
+   DESC: Emitter: mangling of file-level names
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/mangle.k — file-level names (mangle.h; backend §2.1, §4.1,
  * §4.2, §5.8; cgen design §5.3). Plain concatenation, no table. No I/O. */
 module emit.mangle;

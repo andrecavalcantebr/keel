@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: bootstrap.sh
+# DESC: Oracle of tools/cgen/bootstrap/ (cgen-em-keel §7, D1 (b)): the C the stage 0 generates
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # Oracle of tools/cgen/bootstrap/ (cgen-em-keel §7, D1 (b)): the C the stage 0 generates today
 # from every tools/cgen/src/**/*.k must be what is committed in bootstrap/, byte for byte, so a
 # build with no stage 0 (`git clone && make`) links the same program. A stale bootstrap/ fails,

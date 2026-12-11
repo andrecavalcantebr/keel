@@ -1,3 +1,10 @@
+/*
+   FILE: instance_use.k
+   DESC: The text of --instance: the synthetic module that places an instance
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module instance_use;
 /* tool/instance_use.k — the text of `--instance` (cgen design §2.8, §8.7): from the use as it is
  * written on the command line to the source of the synthetic module that places the instance.

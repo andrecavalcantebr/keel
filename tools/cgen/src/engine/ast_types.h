@@ -1,3 +1,10 @@
+/*
+   FILE: ast_types.h
+   DESC: A source-backed syntax tree for the file-level part of keel
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* A source-backed syntax tree for the file-level part of keel.
  * Token indexes are half-open. Source and token storage outlive the tree. */
 #ifndef CGEN_ENGINE_AST_TYPES_H

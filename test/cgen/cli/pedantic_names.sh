@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: pedantic_names.sh
+# DESC: `--pedantic-names` was withdrawn (keel-c-backend D22)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # `--pedantic-names` was withdrawn (keel-c-backend D22). The cgen still
 # recognizes it and refuses it by name, so that a real need is seen instead of
 # reaching the C compiler as an unknown option.

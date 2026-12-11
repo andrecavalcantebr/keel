@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 2 "lexer/peek.k"
+#line 9 "lexer/peek.k"
 #include "engine/lexer/lexer_types.h"
 
 #endif /* LEXER_LEXER_PEEK_TYPE_H */

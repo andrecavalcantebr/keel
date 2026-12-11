@@ -12,6 +12,13 @@
 
 
 
+
+
+
+
+
+
+
 static const char *const report_severity_name[K_SEVERITY_COUNT] = {
     [K_INFO] = "info", [K_WARNING] = "warning", [K_ERROR] = "error",
 };

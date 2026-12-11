@@ -4,11 +4,11 @@
 
 #include "keel.type.h"
 
-#line 6 "emit/supported.k"
+#line 13 "emit/supported.k"
 #include <string.h>
 #include "engine/names.h"
 #include "engine/symtab.h"
-#line 23 "emit/supported.k"
+#line 30 "emit/supported.k"
 #include "engine/emit/emit_types.h"
 
 #endif /* EMIT_EMIT_SUPPORTED_TYPE_H */

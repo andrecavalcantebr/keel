@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: diagnostics.py
+# DESC: Asks clangd what it thinks of a file, over LSP
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 """Asks Zed's clangd what it thinks of a file, over LSP.
 
 `clangd --check` runs neither the IncludeCleaner nor hints, so it reports

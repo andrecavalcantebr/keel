@@ -1,3 +1,11 @@
+<!--
+   FILE: limites-auditoria.md
+   DESC: levantar os limites de implementação do cgen
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # limites-auditoria — levantar os limites de implementação do cgen
 
 ## Objetivo

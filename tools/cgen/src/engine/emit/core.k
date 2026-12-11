@@ -1,3 +1,10 @@
+/*
+   FILE: core.k
+   DESC: The verbs of the core
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/core.k — the verbs of the core (emit_internal.h; codegen design
  * E5: one file per construction; backend §5.3, rule 7; §5.18, rule 5; spec §4.2).
  *

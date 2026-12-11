@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 2 "group_depth.k"
+#line 9 "group_depth.k"
 #include "engine/lexer/lexer_types.h"
 
 #endif /* GROUP_DEPTH_TYPE_H */

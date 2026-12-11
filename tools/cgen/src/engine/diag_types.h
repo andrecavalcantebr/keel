@@ -1,3 +1,10 @@
+/*
+   FILE: diag_types.h
+   DESC: The types and tables of the diagnostics sink (diag-design §2, §3)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/diag_types.h — the types and tables of the diagnostics sink (diag-design §2, §3). The engine
  * accumulates; tool/report.k prints. engine/: no I/O, no allocation — the
  * caller gives the storage. */

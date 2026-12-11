@@ -4,7 +4,7 @@
 
 #include "match_option.type.h"
 
-#line 6 "match_option.k"
+#line 13 "match_option.k"
 bool match_option_named(const char *arg, const char *name, bool *has_value, const char **value);
 
 #endif /* MATCH_OPTION_H */

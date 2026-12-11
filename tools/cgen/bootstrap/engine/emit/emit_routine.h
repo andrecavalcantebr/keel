@@ -4,7 +4,7 @@
 
 #include "emit/emit_routine.type.h"
 
-#line 194 "emit/routine.k"
+#line 201 "emit/routine.k"
 void emit_routine_edits_routine(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
 
 #endif /* EMIT_EMIT_ROUTINE_H */

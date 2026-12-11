@@ -1,3 +1,10 @@
+/*
+   FILE: scan.k
+   DESC: Parser: token cursor and scanning helpers
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module parser.scan;
 import_c "engine/parser/parser_types.h";
 import lexer;

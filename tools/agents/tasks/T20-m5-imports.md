@@ -1,3 +1,11 @@
+<!--
+   FILE: T20-m5-imports.md
+   DESC: M5.1: o driver escreve os headers dos módulos importados
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T20 — M5.1: o driver escreve os headers dos módulos importados
 
 Leia `design/cgen-tool.md` §5.3 (a tabela de arquivos), `keel-c-backend.md` §4.3.2

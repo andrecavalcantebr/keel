@@ -36,6 +36,13 @@
 
 
 
+
+
+
+
+
+
+
 static void emit_nodes_run_analyzer(unsigned j, Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     switch (j) {
     case 0: emit_roles_edits_roles(e, fn, a, b, ed, cnt); break;

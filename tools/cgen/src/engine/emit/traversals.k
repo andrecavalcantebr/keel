@@ -1,3 +1,10 @@
+/*
+   FILE: traversals.k
+   DESC: The `foreach` construction of a function body
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/traversals.k — the `foreach` construction of a function body;
  * codegen design E5: one file per construction; backend §5.7, §5.3 rule 9.
  * Lowered here: `foreach (T b : A..B)` over a literal range, with one binder;

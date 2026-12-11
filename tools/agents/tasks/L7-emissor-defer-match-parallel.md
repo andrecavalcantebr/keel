@@ -1,3 +1,11 @@
+<!--
+   FILE: L7-emissor-defer-match-parallel.md
+   DESC: `defer`, `match` e `parallel` do emissor em keel (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L7 — `defer`, `match` e `parallel` do emissor em keel (nível 1)
 
 Segue **exatamente** o `L4-emissor-nucleo.md` (nomes, cabeçalhos, passos, aceitação, relatório),

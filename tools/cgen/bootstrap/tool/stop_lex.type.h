@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 8 "stop_lex.k"
+#line 15 "stop_lex.k"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>

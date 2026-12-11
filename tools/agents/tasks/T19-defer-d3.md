@@ -1,3 +1,11 @@
+<!--
+   FILE: T19-defer-d3.md
+   DESC: `defer`, degrau D3: `break`, `continue` e `return` dentro de laço (inline)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T19 — `defer`, degrau D3: `break`, `continue` e `return` dentro de laço (inline)
 
 Leia primeiro `T13-16-contexto.md`, `T17-defer-d1.md` e `T18-defer-d2.md` (relatórios

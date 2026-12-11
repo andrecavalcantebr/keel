@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: parser_tags_decl.sh
+# DESC: Minimal oracle for the m2-parser-tags-decl task
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Minimal oracle for the m2-parser-tags-decl task. Not model-generated.
 set -u
 SRC=tools/cgen/gen-k/engine/parser/parser_decls.c

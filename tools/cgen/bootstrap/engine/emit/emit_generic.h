@@ -4,13 +4,13 @@
 
 #include "emit/emit_generic.type.h"
 
-#line 27 "emit/generic.k"
+#line 34 "emit/generic.k"
 bool emit_generic_module_is_generic(const KAst *ast);
-#line 81 "emit/generic.k"
+#line 88 "emit/generic.k"
 bool emit_generic_over_protocol(const KAst *ast, const KAstNode *n);
-#line 92 "emit/generic.k"
+#line 99 "emit/generic.k"
 bool emit_generic_generic_out(const KAst *ast, const KAstNode *n);
-#line 115 "emit/generic.k"
+#line 122 "emit/generic.k"
 bool emit_generic_other_modifier(const Emit *e, const KAstNode *n);
 
 #endif /* EMIT_EMIT_GENERIC_H */

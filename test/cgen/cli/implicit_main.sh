@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: implicit_main.sh
+# DESC: Oracle of the implicit entry (cgen-tool-spec §4.7): an invocation that links and gives no
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Oracle of the implicit entry (cgen-tool-spec §4.7): an invocation that links and gives no --main
 # takes the compiled module's own public main; -c, -S, -E, -shared and --stop-after do not link, and
 # a module without a main has no entry either. A fake compiler records its arguments.

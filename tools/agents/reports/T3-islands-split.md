@@ -1,3 +1,11 @@
+<!--
+   FILE: T3-islands-split.md
+   DESC: relatório: partição do `parser_islands.c`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T3 — relatório: partição do `parser_islands.c`
 
 Status: **concluída.** O `parser_islands.c` foi partido em seis arquivos e um

@@ -1,3 +1,10 @@
+/*
+   FILE: parser_header_main.c
+   DESC: Minimal oracle for the m2-parser-header task — one happy-path case per
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Minimal oracle for the m2-parser-header task — one happy-path case per
  * function, plus the `next_out` check (the exact contract that broke the
  * first version of this task, 2026-09-26). Not model-generated. */

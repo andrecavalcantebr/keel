@@ -1,3 +1,11 @@
+<!--
+   FILE: T37-oracle-generic-param-only.md
+   DESC: relatório: oráculo do caso 059
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T37 — relatório: oráculo do caso 059 (constante e tipo de módulo genérico que citam só parâmetro)
 
 ## O que foi feito

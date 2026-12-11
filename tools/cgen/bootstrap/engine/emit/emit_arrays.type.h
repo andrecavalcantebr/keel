@@ -4,11 +4,11 @@
 
 #include "keel.type.h"
 
-#line 19 "emit/arrays.k"
+#line 26 "emit/arrays.k"
 #include <string.h>
-#line 21 "emit/arrays.k"
+#line 28 "emit/arrays.k"
 #include "engine/emit/emit_types.h"
-#line 24 "emit/arrays.k"
+#line 31 "emit/arrays.k"
 typedef struct emit_arrays_ArrayDecl {
     size_t arr;
     size_t lbr, rbr;

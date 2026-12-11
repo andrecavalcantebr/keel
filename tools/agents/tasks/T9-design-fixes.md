@@ -1,3 +1,11 @@
+<!--
+   FILE: T9-design-fixes.md
+   DESC: aplicar as correções diretas da auditoria T8
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T9 — aplicar as correções diretas da auditoria T8
 
 ## Objetivo

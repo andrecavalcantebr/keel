@@ -1,3 +1,11 @@
+<!--
+   FILE: cgen-tool.md
+   DESC: desenho da implementação
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # cgen — desenho da implementação
 
 **Estado em 2026-12-03:** o `cgen` em C está completo e publicado na 0.5.0;

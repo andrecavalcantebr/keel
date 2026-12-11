@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: arena_tail.sh
+# DESC: The instance table was reserved per token, 280 bytes each, though a module has few
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # The instance table was reserved per token, 280 bytes each, though a module has few distinct
 # instances (achados 2026-11-25, A5): it was 52% of the arena, so ~250 000 tokens (~1 MB of
 # source) was the ceiling. Expected by hand: with the arena cut to 8 MiB, a module of 1 000

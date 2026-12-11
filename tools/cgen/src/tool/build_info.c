@@ -1,3 +1,10 @@
+/*
+   FILE: build_info.c
+   DESC: Build provenance printed by `--cgen-version` (cgen-tool-spec §4.1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: GPL v3
+ */
 /* Build provenance printed by `--cgen-version` (cgen-tool-spec §4.1).
    The values come from the build (tools/cgen/Makefile, tools/dist/build.sh)
    as -D macros; a build that does not pass them says "unknown". This file is

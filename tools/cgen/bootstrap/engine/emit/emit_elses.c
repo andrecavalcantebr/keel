@@ -42,6 +42,13 @@
 
 
 
+
+
+
+
+
+
+
 static bool emit_elses_read_parts(const KAst *ast, const KIsland *is, emit_elses_ElseParts *x) {
     const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;

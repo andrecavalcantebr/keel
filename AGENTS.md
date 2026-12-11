@@ -1,3 +1,11 @@
+<!--
+   FILE: AGENTS.md
+   DESC: contexto para agentes
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — contexto para agentes
 
 keel é um parser de ilhas: ilhas de keel num mar de C. O `cgen` transpila `.k`

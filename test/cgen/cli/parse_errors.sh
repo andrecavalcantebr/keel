@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: parse_errors.sh
+# DESC: The parse entry point must preserve lexical diagnostics and suppress a dump
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # The parse entry point must preserve lexical diagnostics and suppress a dump.
 set -u
 f=$(mktemp --suffix=.k)

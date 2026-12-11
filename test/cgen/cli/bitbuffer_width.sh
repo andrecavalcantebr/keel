@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: bitbuffer_width.sh
+# DESC: `bitbuffer-width-invalid` is the C compiler's refusal (spec §5.8, rule 1; backend §5.20)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # `bitbuffer-width-invalid` is the C compiler's refusal (spec §5.8, rule 1; backend §5.20): the cgen
 # writes the instance, and the `static_assert` that every instance carries fails the translation unit.
 # Each bad instance below is written by hand with the reason it is bad; the good one compiles.

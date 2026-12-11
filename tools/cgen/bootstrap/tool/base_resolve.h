@@ -4,7 +4,7 @@
 
 #include "base_resolve.type.h"
 
-#line 10 "base_resolve.k"
+#line 17 "base_resolve.k"
 char *base_resolve_dir(keel_arena *arena, const char *explicit_base_dir);
 
 #endif /* BASE_RESOLVE_H */

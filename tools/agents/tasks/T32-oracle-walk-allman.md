@@ -1,3 +1,11 @@
+<!--
+   FILE: T32-oracle-walk-allman.md
+   DESC: autor de oráculo: `walk` com a `{` do corpo em linha própria
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T32 — autor de oráculo: `walk` com a `{` do corpo em linha própria
 
 Você é o **autor do oráculo** (skill `haiku-task`, seção "Oracle-author cards"). Escreva à mão o caso **`golden/cases/057-walk-allman`** (módulo `app.wa`, `app/wa.k`, `proof.c`, `expected/c23/`, `expected/c11/`). **Não rode `tools/cgen/cgen` sobre o caso nem leia `tools/cgen/src/`**; não rode `make` nem `verify.sh`.

@@ -1,3 +1,11 @@
+<!--
+   FILE: T50-emit-limit-message.md
+   DESC: estouro de capacidade do emissor tem mensagem própria
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T50 — estouro de capacidade do emissor tem mensagem própria
 
 ## Objetivo

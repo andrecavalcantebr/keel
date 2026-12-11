@@ -1,3 +1,11 @@
+<!--
+   FILE: keel-llm-context.md
+   DESC: contexto compacto para geração de código
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — contexto compacto para geração de código
 
 **Versão descrita: keel 0.5.0.**

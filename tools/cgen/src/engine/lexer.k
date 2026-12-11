@@ -1,3 +1,10 @@
+/*
+   FILE: lexer.k
+   DESC: The lexer: tokens from source text
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module lexer;
 import_c "engine/lexer/lexer_types.h";
 import diag;

@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 13 "emit/constexpr_block.k"
+#line 20 "emit/constexpr_block.k"
 #include <string.h>
 #include "engine/emit/emit_types.h"
 

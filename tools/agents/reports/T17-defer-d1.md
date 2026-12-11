@@ -1,3 +1,11 @@
+<!--
+   FILE: T17-defer-d1.md
+   DESC: `defer`, degrau D1: relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T17 — `defer`, degrau D1: relatório
 
 ## O que mudou

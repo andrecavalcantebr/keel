@@ -1,3 +1,11 @@
+<!--
+   FILE: T36-refactor-emit.md
+   DESC: refatoração de `emit/emit.c` por partes (sem mudar comportamento)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T36 — refatoração de `emit/emit.c` por partes (sem mudar comportamento)
 
 ## Objetivo

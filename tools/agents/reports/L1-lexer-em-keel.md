@@ -1,3 +1,11 @@
+<!--
+   FILE: L1-lexer-em-keel.md
+   DESC: o lexer em keel: relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L1 — o lexer em keel: relatório
 
 **Estado: NÃO passou a aceitação.** O trabalho está no working tree, sem commit, e para

@@ -1,3 +1,11 @@
+<!--
+   FILE: T19-array-leftovers.md
+   DESC: arrays: relatório (BLOQUEADO por um teste que afirma o contrário)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T19 — arrays: relatório (BLOQUEADO por um teste que afirma o contrário)
 
 ## Resultado

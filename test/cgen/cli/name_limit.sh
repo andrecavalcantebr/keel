@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: name_limit.sh
+# DESC: A generated name is capped at 215 characters (backend §2.4): the instance's symbol is
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A generated name is capped at 215 characters (backend §2.4): the instance's symbol is also its file
 # name, and the file systems take 255 bytes per component, with room left for `.type.h`, the
 # temporary file and the tools' own suffixes (E01). 215 passes and writes the files, 216 is

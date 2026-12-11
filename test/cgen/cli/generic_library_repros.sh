@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: generic_library_repros.sh
+# DESC: Keel_libs regressions: a selected scalar, a typedef argument, and shaped declarations
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # keel_libs regressions: a selected scalar, a typedef argument, and shaped declarations.
 set -eu
 cd "$(dirname "$0")/../../.." || exit 2

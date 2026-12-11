@@ -1,3 +1,11 @@
+<!--
+   FILE: T20-match-more.md
+   DESC: relatório: `match` com comentário, rótulos empilhados, `match` numa linha, campo de outro
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T20 — relatório: `match` com comentário, rótulos empilhados, `match` numa linha, campo de outro módulo
 
 Estado: **parcial.** As quatro formas foram implementadas e o oráculo do 047 passa

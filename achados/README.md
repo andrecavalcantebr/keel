@@ -1,3 +1,11 @@
+<!--
+   FILE: README.md
+   DESC: Achados das bibliotecas
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Achados das bibliotecas
 
 Este documento não é normativo. É o canal dos achados que vêm das bibliotecas

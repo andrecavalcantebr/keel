@@ -1,3 +1,11 @@
+<!--
+   FILE: L4-emissor-nucleo.md
+   DESC: L4: o núcleo de texto do emissor em keel (nível 1): relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L4: o núcleo de texto do emissor em keel (nível 1): relatório
 
 **Estado: passou a aceitação.** `sh tools/agents/verify.sh compare /tmp/keel-snap-L4` termina com `ALL OK`, e

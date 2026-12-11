@@ -1,3 +1,10 @@
+/*
+   FILE: tool_load_main.c
+   DESC: Oracle for tool/tool.c — the invoker half of the loader
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle for tool/tool.c — the invoker half of the loader (cgen-tool
  * §3.1, §3.3). Expected values hand-derived from the repository's own
  * base/ tree and from keel-spec §4.1. Not model-generated.

@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: tags_many.sh
+# DESC: A tags set is not capped at 16 items (xprk finding 1): 25 items, with and without written
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A tags set is not capped at 16 items (xprk finding 1): 25 items, with and without written values, in
 # a module that uses it from another, and past the limit of 128 the refusal is `tags-limit-exceeded`.
 cd "$(dirname "$0")/../.." && cd .. || exit 2

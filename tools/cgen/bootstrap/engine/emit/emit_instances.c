@@ -48,6 +48,13 @@
 
 
 
+
+
+
+
+
+
+
 static bool emit_instances_same_text(KToken a, KToken b) { return a.len == b.len && memcmp(a.ptr, b.ptr, a.len) == 0; }
 
 static bool emit_instances_same_slice(KToken t, keel_slice_char s) { return t.len == s.len && memcmp(t.ptr, s.ptr, s.len) == 0; }

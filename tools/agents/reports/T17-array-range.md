@@ -1,3 +1,11 @@
+<!--
+   FILE: T17-array-range.md
+   DESC: relatório: `v[a..b]` sobre `array`, e declaradores múltiplos de `array` de módulo
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T17 — relatório: `v[a..b]` sobre `array`, e declaradores múltiplos de `array` de módulo
 
 ## O que mudou (arquivo por arquivo)

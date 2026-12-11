@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 2 "token.k"
+#line 9 "token.k"
 #include "engine/lexer/lexer_types.h"
 #include <string.h>
 

@@ -1,3 +1,10 @@
+/*
+   FILE: extents.k
+   DESC: Emitter: the `extent` declaration
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/extents.k — `extent` (emit_internal.h; codegen design E5: one file
  * per construction; backend §5.15, spec §4.11).
  *

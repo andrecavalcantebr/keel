@@ -1,3 +1,11 @@
+<!--
+   FILE: T21b-parallel-oneline.md
+   DESC: `parallel` com cabeçalho, corpo e `}` numa linha
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T21b — `parallel` com cabeçalho, corpo e `}` numa linha
 
 ## Objetivo

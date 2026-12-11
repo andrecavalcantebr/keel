@@ -1,3 +1,11 @@
+<!--
+   FILE: T15-else.md
+   DESC: WP5: cláusula `else` com a instrução na linha seguinte
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T15 — WP5: cláusula `else` com a instrução na linha seguinte
 
 ## Objetivo

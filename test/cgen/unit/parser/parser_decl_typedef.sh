@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: parser_decl_typedef.sh
+# DESC: Minimal oracle for the parser_decls_decl_typedef recognizer
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Minimal oracle for the parser_decls_decl_typedef recognizer. Not model-generated.
 set -u
 SRC=tools/cgen/gen-k/engine/parser/parser_decls.c

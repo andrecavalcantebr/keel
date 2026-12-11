@@ -4,9 +4,9 @@
 
 #include "keel.type.h"
 
-#line 8 "emit/common.k"
+#line 15 "emit/common.k"
 #include <string.h>
-#line 12 "emit/common.k"
+#line 19 "emit/common.k"
 #include "engine/emit/emit_types.h"
 
 #endif /* EMIT_EMIT_COMMON_TYPE_H */

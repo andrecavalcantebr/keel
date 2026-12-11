@@ -15,6 +15,13 @@
 
 
 
+
+
+
+
+
+
+
 static bool stop_parse_absolute(const char *path,char *out,size_t cap) {
     if(path[0]=='/')return paths_normalize(path,out,cap);
     char cwd[4096],joined[8192];

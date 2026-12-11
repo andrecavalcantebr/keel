@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: instance_use_cap.sh
+# DESC: Revision 03, Q1: a `--instance` use that does not fit the synthesized text
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # Revision 03, Q1: a `--instance` use that does not fit the synthesized text (CGEN_USE_CAP, 4096 bytes) left
 # with rc=2 and no line at all. Expected by hand: rc 2 and an implementation-limit that names the limit.
 cd "$(dirname "$0")/../.." && cd .. || exit 2

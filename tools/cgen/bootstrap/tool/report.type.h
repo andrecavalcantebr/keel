@@ -4,7 +4,7 @@
 
 #include "keel.type.h"
 
-#line 7 "report.k"
+#line 14 "report.k"
 #include <stdio.h>
 #include "engine/diag.h"
 #include "engine/lexer/lexer.h"

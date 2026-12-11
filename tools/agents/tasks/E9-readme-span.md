@@ -1,3 +1,11 @@
+<!--
+   FILE: E9-readme-span.md
+   DESC: marcar o exemplo 3 (`span`) do README (mecânico)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E9 — marcar o exemplo 3 (`span`) do README (mecânico)
 
 ## Objetivo

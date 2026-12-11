@@ -1,3 +1,11 @@
+<!--
+   FILE: L11-tool-em-keel.md
+   DESC: o `tool/` em keel (nível 1)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L11 — o `tool/` em keel (nível 1)
 
 O que resta em C no `cgen` além de `main.c`, `build_info.c` e `memory.c`/`memory.h`. **Leia

@@ -1,3 +1,10 @@
+/*
+   FILE: shared.k
+   DESC: The helpers that emit/core.k and the construction files
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/shared.k — the helpers that emit/core.k and the construction files
  * share: token offsets, line arithmetic, the line builder, the edit list
  * (emit_types.h). No I/O, no allocation. */

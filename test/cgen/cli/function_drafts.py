@@ -1,3 +1,8 @@
+# FILE: function_drafts.py
+# DESC: A bodyless draft is visible to analysis but cannot become a C symbol
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 """A bodyless draft is visible to analysis but cannot become a C symbol."""
 from pathlib import Path
 import subprocess

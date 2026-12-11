@@ -1,3 +1,11 @@
+<!--
+   FILE: T39-generic-param-only-priv-inline.md
+   DESC: relatório (texto do agente, gravado pelo orquestrador)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T39 — relatório (texto do agente, gravado pelo orquestrador)
 
 Casos 059 e 060 saem byte a byte nos dois perfis. `gen_golden`: 67 ok, 0 fail, 0 wip. `golden/run.sh`: 114 ok, 3 wip (022–024). `verify.sh`: ALL OK.

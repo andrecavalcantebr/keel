@@ -1,3 +1,11 @@
+<!--
+   FILE: T26-oracle-defer-return.md
+   DESC: relatório do autor de oráculo: `return` com índice sob `defer`, e `break` de `foreach`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T26 — relatório do autor de oráculo: `return` com índice sob `defer`, e `break` de `foreach` sob `defer`
 
 ## O que foi criado

@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: blank-check.py
+# DESC: Audit of the blank lines in the golden expected files (T5)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Auditoria das linhas vazias nos arquivos esperados do golden (T5).
 
 Classifica cada linha vazia dos .c e .h esperados na primeira categoria que

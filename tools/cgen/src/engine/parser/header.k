@@ -1,3 +1,10 @@
+/*
+   FILE: header.k
+   DESC: Parser: the module header, imports and import_c
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module parser.header;
 import_c "engine/ast_types.h";
 import_c "engine/loader.h";

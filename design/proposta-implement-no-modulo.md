@@ -1,3 +1,11 @@
+<!--
+   FILE: proposta-implement-no-modulo.md
+   DESC: Proposta: `implement` no módulo, conformidade nominal
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Proposta: `implement` no módulo, conformidade nominal
 
 **Data:** 2026-10-02. **Status:** superada no mesmo dia. Foi incorporada e

@@ -1,3 +1,11 @@
+<!--
+   FILE: limites-medicao.md
+   DESC: medir os limites do cgen que ficaram sem medição
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # limites-medicao — medir os limites do cgen que ficaram sem medição
 
 ## Objetivo

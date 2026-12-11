@@ -28,6 +28,13 @@
 
 
 
+
+
+
+
+
+
+
 bool emit_decls_is_pub_inline(const KAst *ast, const KAstNode *n) {
     return n->kind == K_AST_FUNCTION && n->is_public && n->first + 1 < n->end &&
            emit_shared_text_is(emit_shared_tok(ast, n->first), "pub") && emit_shared_text_is(emit_shared_tok(ast, n->first + 1), "inline");

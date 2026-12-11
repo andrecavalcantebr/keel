@@ -1,3 +1,11 @@
+<!--
+   FILE: T50-oracle-071.md
+   DESC: oráculo do caso 071: função sobre protocolo, tipo concreto de outro módulo
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T50 — oráculo do caso 071: função sobre protocolo, tipo concreto de outro módulo
 
 ## Objetivo

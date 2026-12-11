@@ -1,3 +1,10 @@
+/*
+   FILE: parser_dump_main.c
+   DESC: Unit test of engine/: AST and dump from a self-contained synthetic
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Unit test of engine/: AST and dump from a self-contained synthetic
  * module (no import actually resolved; "wrap" is declared and used in
  * the same file, sidestepping the missing KLoader). Expected output

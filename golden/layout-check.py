@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: layout-check.py
+# DESC: Checks the blank-line layout of every golden header (codegen E6)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Layout of the blank lines of every golden header (codegen-design §4.2, E6).
 
     python3 golden/layout-check.py          report the headers off the layout

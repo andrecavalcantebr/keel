@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: parser_dump.sh
+# DESC: Test of engine/ast.k (its generated C, gen-k/engine/ast.c) and parser_dump.c against a
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Test of engine/ast.k (its generated C, gen-k/engine/ast.c) and parser_dump.c against a self-contained
 # synthetic module. Not model-generated (this is Claude-written code, not
 # a harness task — see its own file header).

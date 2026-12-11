@@ -1,3 +1,11 @@
+<!--
+   FILE: E4-nomes-routine-buffer.md
+   DESC: regra 1 da §5.10, exemplo do README e nome do buffer de slice (autorizado pelo André)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E4 — regra 1 da §5.10, exemplo do README e nome do buffer de slice (autorizado pelo André)
 
 ## Objetivo

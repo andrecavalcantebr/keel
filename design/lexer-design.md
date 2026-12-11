@@ -1,3 +1,11 @@
+<!--
+   FILE: lexer-design.md
+   DESC: desenho do lexer
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — desenho do lexer
 
 **Estado em 2026-12-03:** desenho da implementação inicial. O lexer atual está

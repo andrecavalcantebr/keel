@@ -1,3 +1,10 @@
+/*
+   FILE: parser_scan_qualified_name_main.c
+   DESC: Unit test of engine/, first written as the oracle of the harness task
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Unit test of engine/, first written as the oracle of the harness task
  * m2-parser-scan-qualified-name.md. Not model-generated. */
 

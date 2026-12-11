@@ -1,3 +1,11 @@
+<!--
+   FILE: T15-foreach.md
+   DESC: `foreach` sobre intervalo literal
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T15 — `foreach` sobre intervalo literal
 
 Leia primeiro `T13-16-contexto.md`.

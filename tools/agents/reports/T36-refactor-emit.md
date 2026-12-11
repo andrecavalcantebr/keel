@@ -1,3 +1,11 @@
+<!--
+   FILE: T36-refactor-emit.md
+   DESC: refatoração de `emit/emit.c` por partes (relatório)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T36 — refatoração de `emit/emit.c` por partes (relatório)
 
 Refatoração sem mudança de comportamento. Os cinco blocos foram feitos na ordem do cartão, e depois de cada um rodaram `make -C tools/cgen -j8`, `gen_golden.sh` e `base.sh`. Nada foi commitado nem adicionado ao índice.

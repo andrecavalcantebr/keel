@@ -1,3 +1,10 @@
+/*
+   FILE: parser_decl_keel_main.c
+   DESC: Minimal oracle for the m2-parser-decl-keel task
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Minimal oracle for the m2-parser-decl-keel task. Expected values
  * hand-derived by tracing the composition of parser_declarator_known_type +
  * parser_declarator_scan + parser_scan_opaque_until. Not model-generated.

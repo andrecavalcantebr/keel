@@ -1,3 +1,10 @@
+/*
+   FILE: run_cc.k
+   DESC: The C compiler phase: invokes cc and writes the depfile
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module run_cc;
 /* tool/run_cc.k — the C compiler phase (cgen-tool-spec §4, §7): the driver hands the
  * generated unit to the compiler with the options it was given, verbatim and in order,

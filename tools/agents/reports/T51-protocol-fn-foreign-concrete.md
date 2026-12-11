@@ -1,3 +1,11 @@
+<!--
+   FILE: T51-protocol-fn-foreign-concrete.md
+   DESC: relatório: função sobre protocolo com tipo concreto de outro módulo
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T51 — relatório: função sobre protocolo com tipo concreto de outro módulo
 
 ## Estado

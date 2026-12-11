@@ -1,3 +1,10 @@
+/*
+   FILE: islands.k
+   DESC: Parser: the keel islands inside C, collection and checks (one module)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module parser.islands;
 
 import_c "engine/parser/islands_internal.h";

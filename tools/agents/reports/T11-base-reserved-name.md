@@ -1,3 +1,11 @@
+<!--
+   FILE: T11-base-reserved-name.md
+   DESC: relatório: a base é isenta de `reserved-name`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T11 — relatório: a base é isenta de `reserved-name`
 
 ## O diff

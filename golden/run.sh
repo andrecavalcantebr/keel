@@ -1,4 +1,9 @@
 #!/usr/bin/env sh
+# FILE: run.sh
+# DESC: Compiles what the cgen must produce, in both profiles, and
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 # golden/run.sh — compiles what the cgen must produce, in both profiles, and
 # runs each case's proof.
 #

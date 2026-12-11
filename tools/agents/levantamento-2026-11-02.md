@@ -1,3 +1,11 @@
+<!--
+   FILE: levantamento-2026-11-02.md
+   DESC: Levantamento das formas que o emissor ainda recusa (2026-11-02)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Levantamento das formas que o emissor ainda recusa (2026-11-02)
 
 Método: um `.k` mínimo por forma em [`tools/agents/survey/app/`](survey/app/), rodado por

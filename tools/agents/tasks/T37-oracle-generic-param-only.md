@@ -1,3 +1,11 @@
+<!--
+   FILE: T37-oracle-generic-param-only.md
+   DESC: oráculo: constante e tipo de módulo genérico que citam só parâmetro
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T37 — oráculo: constante e tipo de módulo genérico que citam só parâmetro
 
 ## Objetivo

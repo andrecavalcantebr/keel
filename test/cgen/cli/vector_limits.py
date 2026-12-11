@@ -1,3 +1,8 @@
+# FILE: vector_limits.py
+# DESC: CLI capacity boundaries, argv terminator and paired options
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """CLI capacity boundaries, including argv terminator and paired options."""
 from pathlib import Path
 import os

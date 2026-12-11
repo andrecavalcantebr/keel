@@ -1,3 +1,11 @@
+<!--
+   FILE: T27-oracle-length-fields.md
+   DESC: autor de oráculo: `keel.length`/`keel.dim` sobre campo e sobre dimensão por `constexpr`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T27 — autor de oráculo: `keel.length`/`keel.dim` sobre campo e sobre dimensão por `constexpr`; range-index de campo
 
 Você é o **autor do oráculo** (skill `haiku-task`, seção "Oracle-author cards"). Escreva à mão o caso **`golden/cases/056-length-fields`** (módulo `app.lf`, `app/lf.k`, `proof.c`, `expected/c23/`, `expected/c11/`). **Não rode `tools/cgen/cgen` sobre o caso nem leia `tools/cgen/src/`**.

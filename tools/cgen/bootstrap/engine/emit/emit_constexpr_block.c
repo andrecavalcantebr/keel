@@ -22,6 +22,13 @@
 
 
 
+
+
+
+
+
+
+
 static void emit_constexpr_block_put_define(Emit *e, const KAstNode *fn, size_t c) {
     const KAst *ast = e->ast;
     CbParts p;

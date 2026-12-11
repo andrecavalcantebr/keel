@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: gen_golden.sh
+# DESC: Oracle of --stop-after=gen over golden/cases (cgen design §10): for each case
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 # Oracle of --stop-after=gen over golden/cases (cgen design §10): for each case
 # listed in gen/golden-cases.txt (a name with a slash is a path from the
 # repository root: the hand-written oracles under gen/) and each profile, every file under

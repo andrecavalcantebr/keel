@@ -36,6 +36,13 @@
 
 
 
+
+
+
+
+
+
+
 bool emit_extents_extent_column_uses(const KAst *ast, const KAstNode *n, KToken ty) {
     Extent x;
     if (!emit_shared_extent_at(ast, n, &x)) return false;

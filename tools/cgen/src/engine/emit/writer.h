@@ -1,3 +1,10 @@
+/*
+   FILE: writer.h
+   DESC: KWriter, the one place that knows the line counters
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/writer.h — KWriter, the one place that knows the line counters
  * (codegen-design §8, decision E4; backend §6). The functions that write it are
  * the keel module emit.writer (writer.k); its generated header is emit_writer.h.

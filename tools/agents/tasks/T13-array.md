@@ -1,3 +1,11 @@
+<!--
+   FILE: T13-array.md
+   DESC: `array`: declaração de vetor local e de parâmetro
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T13 — `array`: declaração de vetor local e de parâmetro
 
 Leia primeiro `T13-16-contexto.md`.

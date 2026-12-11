@@ -1,3 +1,10 @@
+/*
+   FILE: stop_gen.k
+   DESC: --stop-after=gen: emits the generated files under --dest-dir
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module stop_gen;
 /* tool/stop_gen.k — `--stop-after=gen` (cgen design §5.3; cgen-tool-spec
  * §4.2): load the module and the prelude, run the emitter (engine/emit/core.k)

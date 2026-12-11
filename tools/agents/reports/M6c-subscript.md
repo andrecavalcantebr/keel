@@ -1,3 +1,11 @@
+<!--
+   FILE: M6c-subscript.md
+   DESC: relatório: `x[i]` e `x[a..b]` (subscript.c)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # M6c — relatório: `x[i]` e `x[a..b]` (subscript.c)
 
 ## Base de trabalho

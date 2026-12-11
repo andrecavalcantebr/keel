@@ -1,3 +1,11 @@
+<!--
+   FILE: T22-adapt-foreach.md
+   DESC: adaptação `*x` de argumento por ponteiro e `foreach` sobre `range *` e sobre chamada
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T22 — adaptação `*x` de argumento por ponteiro e `foreach` sobre `range *` e sobre chamada
 
 ## Objetivo

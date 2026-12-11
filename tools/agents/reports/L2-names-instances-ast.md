@@ -1,3 +1,11 @@
+<!--
+   FILE: L2-names-instances-ast.md
+   DESC: L2: `names`, `instances` e `ast` em keel (nível 1): relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L2: `names`, `instances` e `ast` em keel (nível 1): relatório
 
 **Estado: passou a aceitação.** `sh tools/agents/verify.sh compare /tmp/keel-snap-L2` termina

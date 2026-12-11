@@ -1,3 +1,10 @@
+/*
+   FILE: uses.k
+   DESC: The uses of another module's names
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/uses.k — the uses of another module's names (backend §4.3.2,
  * rules 4 and 7; linguagem §4.4). The parser resolved every use into an
  * island whose detail is `<written> → <symbol> [marks]`:

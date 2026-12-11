@@ -46,6 +46,13 @@
 
 
 
+
+
+
+
+
+
+
 static loading_CgenModuleEntry *loading_find(loading_CgenTool *t, keel_slice_char name) {
     for (loading_CgenModuleEntry *e = t->mods; e; e = e->next)
         if (k_symtab_same_name(e->module.name, name)) return e;

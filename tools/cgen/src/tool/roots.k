@@ -1,3 +1,10 @@
+/*
+   FILE: roots.k
+   DESC: Source roots: a source under a root, in several roots
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module roots;
 import_c <stdbool.h>;
 import_c <string.h>;

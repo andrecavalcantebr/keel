@@ -21,6 +21,13 @@
 
 
 
+
+
+
+
+
+
+
 void emit_lines_comment_edits(Emit *e, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     const char *s = ast->source.ptr;

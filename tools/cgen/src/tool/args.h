@@ -1,3 +1,10 @@
+/*
+   FILE: args.h
+   DESC: Command-line predicates that need nothing of the tool
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 #ifndef CGEN_ARGS_H
 #define CGEN_ARGS_H
 /* The predicates of the command line that need nothing of the tool: match_option.k and roots.k are

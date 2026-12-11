@@ -1,3 +1,10 @@
+/*
+   FILE: parser_extern_c_main.c
+   DESC: Oracle for the m2-parser-extern-c task
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle for the m2-parser-extern-c task. Checks next_out on every case —
  * the exact contract that broke m2-parser-header's first version. Not
  * model-generated. */

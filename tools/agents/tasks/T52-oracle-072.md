@@ -1,3 +1,11 @@
+<!--
+   FILE: T52-oracle-072.md
+   DESC: oráculo do caso 072: função sobre protocolo sem `inline`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T52 — oráculo do caso 072: função sobre protocolo sem `inline`
 
 ## Objetivo

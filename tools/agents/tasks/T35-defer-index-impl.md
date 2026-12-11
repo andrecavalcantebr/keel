@@ -1,3 +1,11 @@
+<!--
+   FILE: T35-defer-index-impl.md
+   DESC: índice dentro do corpo de um defer passa por keel_index
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T35-defer-index-impl — índice dentro do corpo de um defer passa por keel_index
 
 ## Objetivo

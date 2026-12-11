@@ -1,3 +1,11 @@
+<!--
+   FILE: T2-parser-consolidate.md
+   DESC: consolidar os `parser_*.c` pequenos em cinco arquivos
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T2 — consolidar os `parser_*.c` pequenos em cinco arquivos
 
 ## Objetivo

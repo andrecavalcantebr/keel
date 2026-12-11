@@ -1,3 +1,10 @@
+/*
+   FILE: parser_decl_array_main.c
+   DESC: Oracle for parser_decls_decl_array (keel-spec §2.2, §4.2)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle for parser_decls_decl_array (keel-spec §2.2, §4.2). Expected values
  * are hand-derived from the grammar, not from running a solving
  * implementation. Not model-generated.

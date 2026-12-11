@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: multiline_prototype.sh
+# DESC: A `pub inline` prototype with one parameter per line, whose total text passes 1024 bytes
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A `pub inline` prototype with one parameter per line, whose total text passes 1024 bytes
 # while every physical line stays short (achados 2026-11-25, A6): `emit_decls_emit_proto` copied
 # the whole declaration, up to the `)`, into one buffer bounded by LINE_CAP — the limit the

@@ -1,3 +1,11 @@
+<!--
+   FILE: T18-extern-forms.md
+   DESC: relatório: `pub extern_c`, `extern_c` de uma linha e comentário no `INIT` de `constexpr`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T18 — relatório: `pub extern_c`, `extern_c` de uma linha e comentário no `INIT` de `constexpr`
 
 ## Resultado

@@ -1,3 +1,11 @@
+<!--
+   FILE: README.md
+   DESC: distribuição (README)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — distribuição
 
 Esta pasta é a instalação inteira: uma árvore relocável. Descompacte em qualquer

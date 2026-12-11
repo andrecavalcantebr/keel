@@ -1,3 +1,10 @@
+/*
+   FILE: output.k
+   DESC: Where a phase that stops before the C compiler writes
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module output;
 /* tool/output.k — where a phase that stops before the C compiler writes
  * (cgen-tool-spec §4.2): `stdout`, or the file of `-o` as gcc reads it with

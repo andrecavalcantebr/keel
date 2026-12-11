@@ -1,3 +1,10 @@
+/*
+   FILE: storage_types.h
+   DESC: Storage types of the engine (the bootstrap base buffers and slices)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: GPL v3
+ */
 #ifndef CGEN_STORAGE_TYPES_H
 #define CGEN_STORAGE_TYPES_H
 #include "engine/lexer/lexer.h"

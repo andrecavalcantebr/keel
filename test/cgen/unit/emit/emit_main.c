@@ -1,3 +1,10 @@
+/*
+   FILE: emit_main.c
+   DESC: Oracle of engine/emit/emit.c (M3, tools/agents/tasks/T7-emit.md)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle of engine/emit/emit.c (M3, tools/agents/tasks/T7-emit.md). Every
  * expected file is hand-written (test/cgen/gen/hello/expected/ from
  * cgen design §8.3; golden/<p>/keel.* from the backend), never captured from

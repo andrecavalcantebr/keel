@@ -1,3 +1,10 @@
+/*
+   FILE: cli_limits.h
+   DESC: Build-time limits of the command line
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: GPL v3
+ */
 #ifndef CGEN_CLI_LIMITS_H
 #define CGEN_CLI_LIMITS_H
 /* Build-time limits. Search storage also reserves the implicit base root. */

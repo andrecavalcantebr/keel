@@ -1,3 +1,11 @@
+<!--
+   FILE: T30-defer-return-impl.md
+   DESC: relatório da tarefa T30-defer-return-impl
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T30-defer-return-impl — relatório
 
 ## O que mudou

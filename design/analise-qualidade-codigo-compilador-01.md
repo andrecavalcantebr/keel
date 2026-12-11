@@ -1,3 +1,11 @@
+<!--
+   FILE: analise-qualidade-codigo-compilador-01.md
+   DESC: Auditoria e Análise da Qualidade de Código do Compilador (`cgen`)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # Auditoria e Análise da Qualidade de Código do Compilador (`cgen`)
 
 **Arquivo histórico (2026-11-11).** Os achados e números abaixo descrevem a

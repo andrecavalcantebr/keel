@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: header_list_capacity.sh
+# DESC: A module header's dim/tags/type list past 8 binders is an [implementation-limit]
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A module header's dim/tags/type list past 8 binders is an [implementation-limit],
 # not the generic "malformed or truncated declaration [unexpected-token]" that a
 # real syntax error gets.

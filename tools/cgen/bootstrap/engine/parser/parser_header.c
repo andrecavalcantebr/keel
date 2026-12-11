@@ -21,6 +21,13 @@
 
 
 
+
+
+
+
+
+
+
 bool parser_header_module_decl(KLexer *lx, KModuleHeader *out,
                         KToken *next_out, TKPpKind *next_pp_kind_out,
                         bool *capacity_out) {

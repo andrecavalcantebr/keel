@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: sibling_modifier_field.sh
+# DESC: A generic module may declare several modifiers (spec §4.3)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Dec, 2026
+# LICENSE: GPL v3
 # A generic module may declare several modifiers (spec §4.3). A field of one that
 # holds another of the SAME module (`box { index origin; ... }`) was emitted as the
 # enclosing instance itself (`two_box_2 origin;`, an incomplete type), and its

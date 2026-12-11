@@ -1,3 +1,10 @@
+/*
+   FILE: lexer.h
+   DESC: Facade of the lexer: types plus the generated headers
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 #ifndef CGEN_ENGINE_LEXER_H
 #define CGEN_ENGINE_LEXER_H
 #include "engine/lexer/lexer_types.h"

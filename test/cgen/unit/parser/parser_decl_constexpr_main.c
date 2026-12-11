@@ -1,3 +1,10 @@
+/*
+   FILE: parser_decl_constexpr_main.c
+   DESC: Minimal oracle for the m2-parser-decl-constexpr task
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Minimal oracle for the m2-parser-decl-constexpr task. Expected values
  * hand-derived from the (revised) grammar, not from a solving
  * implementation. Not model-generated.

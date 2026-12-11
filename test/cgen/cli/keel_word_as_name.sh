@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: keel_word_as_name.sh
+# DESC: A keel word as a file-scope name, followed by a declaration whose visibility word has the
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A keel word as a file-scope name, followed by a declaration whose visibility word has the same
 # spelling (achados 2026-11-25, A1): `emit_decls_decl_edits` pushed the visibility edit for the keyword
 # position, and the renaming loop pushed a second `EDIT_RENAME` at that same offset (the parser

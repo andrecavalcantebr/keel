@@ -1,3 +1,11 @@
+<!--
+   FILE: T27-oracle-length-fields.md
+   DESC: relatório do autor de oráculo: `keel.length`/`keel.dim` sobre campo e sobre dimensão
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T27 — relatório do autor de oráculo: `keel.length`/`keel.dim` sobre campo e sobre dimensão `constexpr`; range-index de campo
 
 ## O que foi feito

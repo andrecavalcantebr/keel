@@ -1,3 +1,11 @@
+<!--
+   FILE: T1-line-audit.md
+   DESC: auditoria do `#line` no golden
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T1 — auditoria do `#line` no golden
 
 Auditoria somente leitura. Foram criados `golden/line-check.py` e este relatório.

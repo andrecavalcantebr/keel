@@ -1,3 +1,10 @@
+/*
+   FILE: parser_declarator_main.c
+   DESC: Oracle for parser_declarator_scan — the whole of keel-spec §2.2's
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* Oracle for parser_declarator_scan — the whole of keel-spec §2.2's
  * `declarator`. Expected values are hand-derived from the grammar, not
  * from a solving implementation. Not model-generated.

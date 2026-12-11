@@ -1,3 +1,8 @@
+# FILE: diag.py
+# DESC: Failure cases: sources written to be refused (diag-design 7)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Failure cases (diag-design §7, [G3]): sources written to be refused.
 
 A case is a directory under test/cgen/diag/ that is a source root, and a

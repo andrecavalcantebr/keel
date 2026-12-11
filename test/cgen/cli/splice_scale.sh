@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: splice_scale.sh
+# DESC: Many `\`-newline splices between the tokens of one logical line (achados 2026-11-25, A3)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Many `\`-newline splices between the tokens of one logical line (achados 2026-11-25, A3):
 # emit_lines_comment_edits restarted its scan at the start of the gap for every physical line, so
 # 40 000 splices cost 1.7 s (quadratic). Expected by hand: the 40 000-splice file generates in

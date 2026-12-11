@@ -1,3 +1,11 @@
+<!--
+   FILE: M6c-subscript.md
+   DESC: o açúcar de índice sobre contêiner: `x[i]` e `x[a..b]`
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # M6c — o açúcar de índice sobre contêiner: `x[i]` e `x[a..b]`
 
 Leia antes: `.claude/skills/haiku-task/SKILL.md` (a metade do agente), `AGENTS.md`,

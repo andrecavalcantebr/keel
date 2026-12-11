@@ -1,3 +1,11 @@
+<!--
+   FILE: L9-emissor-entrada.md
+   DESC: L9: a entrada do emissor em keel (`emit`, `files` e `instance`, nível 1): relatório
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # L9: a entrada do emissor em keel (`emit`, `files` e `instance`, nível 1): relatório
 
 **Estado: passou a aceitação.** `sh tools/agents/verify.sh compare /tmp/keel-snap-L9` termina com `ALL OK`;

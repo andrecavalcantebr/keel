@@ -4,9 +4,9 @@
 
 #include "group_depth.type.h"
 
-#line 8 "group_depth.k"
+#line 15 "group_depth.k"
 void group_depth_init(KGroupDepth *d, KGroupKind kind);
-#line 31 "group_depth.k"
+#line 38 "group_depth.k"
 void group_depth_feed(KGroupDepth *d, KToken t, TKPpKind pp);
 
 #endif /* GROUP_DEPTH_H */

@@ -1,3 +1,11 @@
+<!--
+   FILE: T4-islands-prefix.md
+   DESC: prefixo `isl_` nos 103 nomes que a T3 tornou externos
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T4 — prefixo `isl_` nos 103 nomes que a T3 tornou externos
 
 ## Objetivo

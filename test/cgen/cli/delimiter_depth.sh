@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: delimiter_depth.sh
+# DESC: Delimiters nested past the checker's stack (256) are reported as the limit they hit
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # Delimiters nested past the checker's stack (256) are reported as the limit they hit
 # ([implementation-limit]), never as a balanced source accused of an unpaired `)`.
 cd "$(dirname "$0")/../.." && cd .. || exit 2

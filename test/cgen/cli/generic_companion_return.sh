@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: generic_companion_return.sh
+# DESC: A generic module that returns, or builds, an instance of ANOTHER generic module over its
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # A generic module that returns, or builds, an instance of ANOTHER generic module over its own binders
 # (keel_coll finding A4): `holder K V` has `pair.pair K V at(holder *h) { return pair.make(h->k, h->v); }`.
 # Expected by hand: the instance `r3_holder_i32_i64` includes the type header of `r3_pair_i32_i64` (not the

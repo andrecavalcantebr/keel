@@ -1,3 +1,11 @@
+<!--
+   FILE: T20-m5-imports.md
+   DESC: relatório: o driver escreve os headers dos módulos importados
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # T20 — relatório: o driver escreve os headers dos módulos importados
 
 Estado: **não está ALL OK**. Os oráculos do caso `imports` passam, mas

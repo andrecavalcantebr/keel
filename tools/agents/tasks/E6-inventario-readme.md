@@ -1,3 +1,11 @@
+<!--
+   FILE: E6-inventario-readme.md
+   DESC: inventário dos blocos do README (só leitura)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # E6 — inventário dos blocos do README (só leitura)
 
 ## Objetivo

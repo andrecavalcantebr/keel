@@ -1,3 +1,11 @@
+<!--
+   FILE: cgen-em-keel-logbook.md
+   DESC: cgen em keel — diário de bordo (logbook)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # cgen em keel — diário de bordo (logbook)
 
 Documento **não normativo**. Registra, fase por fase, como o `cgen` passa de C

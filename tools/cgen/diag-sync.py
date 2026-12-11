@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: diag-sync.py
+# DESC: Brings diag-messages.md up to date with the documents, asking Claude for new rows
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Oct, 2026
+# LICENSE: GPL v3
 """Brings tools/cgen/diag-messages.md up to date with the documents, asking
 Claude (Haiku 5.5) for the English condition and the message of each row that
 is new or whose condition changed. See --help.

@@ -1,4 +1,9 @@
 #!/bin/sh
+# FILE: extent_limit.sh
+# DESC: An `extent` past the cgen's capacity is refused with a diagnostic, never left as text in
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 # An `extent` past the cgen's capacity is refused with a diagnostic, never left as text in the .type.h
 # (E03): 4 groups `[k, n]` pass and the 5th is `extent-limit-exceeded`; 8 `array` columns pass and the
 # 9th is an `implementation-limit`.

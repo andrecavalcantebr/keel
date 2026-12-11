@@ -1,3 +1,10 @@
+/*
+   FILE: emit_internal.h
+   DESC: The facade of engine/emit/ for the C files of the
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Oct, 2026
+   LICENSE: GPL v3
+ */
 /* engine/emit/emit_internal.h — the facade of engine/emit/ for the C files of the
  * directory: the types (emit_types.h) and the generated headers of the modules that
  * are keel (emit.writer, emit.mangle, emit.shared, emit.lines, emit.decls, and the eight

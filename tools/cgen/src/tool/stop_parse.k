@@ -1,3 +1,10 @@
+/*
+   FILE: stop_parse.k
+   DESC: --stop-after=parse: prints the parse dump
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Dec, 2026
+   LICENSE: GPL v3
+ */
 module stop_parse;
 import loading;
 import output;

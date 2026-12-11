@@ -79,6 +79,15 @@ apontar para lá.
   Q2 (o `-f` dizia "ignoring timestamps"; a spec §4.1 diz que ele escreve mesmo idêntico: o
   texto de ajuda era o errado, e `closure_mtime` fica porque é a reserva da regra de
   *staleness* da §5), Q4, Q8, Q12 e H1 (`__pycache__` no `.gitignore`).
+- 2026-12-10 · suíte · item 6 da Fase 0: o tempo da suíte vinha dos testes `unit` e `cli`,
+  que recompilam o `cgen` com sanitizadores e são independentes entre si. Passaram a rodar
+  `TEST_JOBS` de cada vez (padrão: nproc), com a saída na mesma ordem
+  (`test/cgen/run_one.sh`). `test/cgen/run.sh` inteiro: de mais de 10 min (a suíte toda,
+  com o golden) para 2 min 21 s (sem o golden, que leva 36 s). Sem cache por hash: não foi
+  preciso. · *lição:* medir antes de otimizar: o golden, que parecia o lento, é o mais
+  rápido; e a paralelização só foi segura porque cada teste já usava `mktemp`, ou seja,
+  a disciplina de isolamento já estava paga. Para o porte, isso importa: cada módulo
+  portado vai pedir uma rodada da suíte.
 
 ---
 

@@ -35,11 +35,28 @@ run() {
         fail=1
     fi
 }
+# The unit and cli tests are independent of each other (each builds in its own mktemp), and each one
+# recompiles the cgen with the sanitizers: they are what made the suite take minutes. They run TEST_JOBS
+# at a time (default: the number of CPUs) and are printed in the same order as before.
+JOBS=${TEST_JOBS:-$(nproc 2>/dev/null || echo 4)}
+par() {   # par PREFIX test.sh...
+    prefix=$1; shift
+    res=$(mktemp -d); i=0
+    for t in "$@"; do i=$((i+1)); printf '%s\0%s\0%s\0' "$res/$i" "$prefix$(basename "$t" .sh)" "$t"; done |
+        xargs -0 -n 3 -P "$JOBS" sh test/cgen/run_one.sh
+    i=0
+    for t in "$@"; do
+        i=$((i+1)); cat "$res/$i.out"
+        [ "$(cat "$res/$i.rc")" = 0 ] || fail=1
+    done
+    rm -rf "$res"
+}
 # A unit test whose SRC is an empty file is waiting for its implementation
 # — the oracle was written first, which is the point (the task card is
 # handed to the model with the oracle already in place). Report it `wip`
 # instead of failing, the same marker golden/run.sh uses. The moment the
 # file has content the test goes live again, so nothing has to be undone.
+live=""
 for t in test/cgen/unit/*/*.sh; do
     name="unit/$(basename "$(dirname "$t")")/$(basename "$t" .sh)"
     src=$(sed -n 's/^SRC=//p' "$t" | head -1)
@@ -47,9 +64,13 @@ for t in test/cgen/unit/*/*.sh; do
         printf 'wip    %-16s %s\n' "$name" "— $src ainda vazio (tarefa não aceita)"
         continue
     fi
-    run "$name" sh "$t"
+    live="$live $t"
 done
-for t in test/cgen/cli/*.sh;  do run "cli/$(basename "$t" .sh)"  sh "$t"; done
+# the names of the unit tests carry their directory (unit/<dir>/<name>): one par per directory
+for d in $(for t in $live; do basename "$(dirname "$t")"; done | sort -u); do
+    par "unit/$d/" $(for t in $live; do [ "$(basename "$(dirname "$t")")" = "$d" ] && printf '%s ' "$t"; done)
+done
+par "cli/" test/cgen/cli/*.sh
 # gen.sh exits 3 while --stop-after=gen is not implemented: wip, not failure.
 out=$(sh test/cgen/gen.sh 2>&1); rc=$?
 if [ $rc -eq 3 ]; then

@@ -3,8 +3,8 @@
 #   test/run.sh            everything: run it before a push
 #   test/run.sh AREA...    only the areas named, while working (one or more of):
 #
-#     unit      tool/ pieces in isolation              (~2.5 min)
-#     cli       argv, options, --base-dir, errors      (~1 min)
+#     unit      tool/ pieces in isolation              (~30 s; TEST_JOBS=n sets the parallelism)
+#     cli       argv, options, --base-dir, errors      (~15 s)
 #     lex       lex dumps                              (test/cgen/lex_dump.sh)
 #     parse     parse dumps                            (test/cgen/parse_dump.sh)
 #     diag      the diagnostic catalog and its cases   (test/cgen/diag.sh)

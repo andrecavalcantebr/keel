@@ -1,5 +1,5 @@
 /* engine/diag_types.h — the types and tables of the diagnostics sink (diag-design §2, §3). The engine
- * accumulates; tool/report.c prints. engine/: no I/O, no allocation — the
+ * accumulates; tool/report.k prints. engine/: no I/O, no allocation — the
  * caller gives the storage. */
 #ifndef CGEN_ENGINE_DIAG_TYPES_H
 #define CGEN_ENGINE_DIAG_TYPES_H

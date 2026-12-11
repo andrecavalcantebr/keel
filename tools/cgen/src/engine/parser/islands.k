@@ -793,7 +793,7 @@ priv const KModule *module_alias(const KSymbolTable *symbols, keel_slice_char na
     /* spec §4.1 regra 8: resolution also reaches the transitive closure of
        this file's own direct imports — flattened the same way
        isl_check_collisions does for rule 9's name-collision check
-       (parser_islands_checks.c), but matching the name as the intermediate
+       (parser/islands.k), but matching the name as the intermediate
        import's own alias wrote it, as soon as a level turns it up, instead
        of first building the whole closure and matching after. `indirect`
        marks the result for the one call site that diagnoses the use
@@ -1271,7 +1271,7 @@ priv void close_instances(Ctx *c) {
             const KType *ka = isl_kt(c, k->arg[g]);
             keel_slice_char sp = ka->kind == KT_PRIM && ka->spell.len ? isl_kt_spell(ka) : (keel_slice_char){ strlen(sym), (char *)sym };
             /* a qualified named type or instance (`const t_use_record`): its symbol carries the qualifiers as the
-               prefixes `const_`, `volatile_`, `atomic_` (instances.c, type_name), which C does not know */
+               prefixes `const_`, `volatile_`, `atomic_` (instances.k, type_name), which C does not know */
             char qspell[K_SYMBOL_MAX];
             if (ka->kind != KT_PRIM || !ka->spell.len) {
                 size_t qn = 0, skip = 0;
@@ -1595,7 +1595,7 @@ pub bool collect_instance(KAst *a, const KIslandInstance *inst, KDiagnosticSink 
     /* a function over a protocol in a module that is not generic is read too: its body's
        verbs of the protocol are the concrete type's (spec §4.14, rule 5). That module is
        emitted from its own islands and closure, so they are kept and this walk appends to
-       them; the caller restores the lengths (stop_gen.c, emit_protocol_functions) */
+       them; the caller restores the lengths (stop_gen.k, emit_protocol_functions) */
     bool keep = a->symbols && inst->proto_fn.len && !isl_generic(a);
     if (!keep) {
         a->islands.len = 0;
@@ -2160,7 +2160,7 @@ priv int isl_kt_from_home_inner(Ctx *c, const KAst *home, keel_slice_char text, 
 
 /* isl_kt_from_home_inner strips a leading `const`/`volatile`/`_Atomic` to find
    the binder or modifier underneath (same as scan_known_type always does),
-   but — unlike instances.c's type_name, on the direct/literal path — has
+   but — unlike instances.k's type_name, on the direct/literal path — has
    nowhere to put the qualifier back: a generic module's own type parameter
    only becomes a name once the module is instantiated, so a copy of the
    instance's argument is all there is to return. This wrapper puts it back
@@ -2182,7 +2182,7 @@ priv int isl_kt_from_home(Ctx *c, const KAst *home, keel_slice_char text, int in
     }
     /* A qualifier belongs to this wrapper's restoration only when what
        follows is a BARE type-parameter name of `home` — spec §4.4 regra
-       12, the same case the direct/literal path (instances.c) already
+       12, the same case the direct/literal path (instances.k) already
        covers for a module instantiated from outside. `const slot`,
        `home`'s own modifier named by itself (keel.routine, home ==
        the module that declares `slot`), is a const POINTER to the
@@ -2190,7 +2190,7 @@ priv int isl_kt_from_home(Ctx *c, const KAst *home, keel_slice_char text, int in
        second, separately-mangled instance — restoring the qualifier
        there would invent a type the emitter never built (and the
        mangled name would come from a `kt_copy` of `inst`, whose slot the
-       closure/availability checks of parser_islands_closure.c resolve
+       closure/availability checks of parser/islands.k resolve
        and roll back around a scratch instance, so a stale copy could
        also be read back already prefixed; the point is moot once this
        stays off the self-reference entirely). */
@@ -2217,7 +2217,7 @@ priv int isl_kt_from_home(Ctx *c, const KAst *home, keel_slice_char text, int in
     /* Idempotent on purpose: `kt_copy(c, inst)` (the bare-modifier-name
        branch above) can return a slot that a prior, since-discarded
        resolution already qualified — the closure checks of
-       parser_islands_closure.c resolve-and-roll-back `c->type_count`
+       parser/islands.k resolve-and-roll-back `c->type_count`
        around a scratch instance, which un-counts a slot without clearing
        it, so the next fresh resolve of the same `const slot`-shaped text
        can inherit an already-prefixed symbol instead of the plain one.
@@ -2229,7 +2229,7 @@ priv int isl_kt_from_home(Ctx *c, const KAst *home, keel_slice_char text, int in
         }
     }
     /* KT_PRIM alone is spelled from `spell`, not `symbol` (line ~842 of
-       parser_islands.c): `const_i32` is a mangled identifier, not the C text
+       parser/islands.k): `const_i32` is a mangled identifier, not the C text
        `const i32`. Rebuild it into `qspell`, which — unlike a slice into
        source text — this KType owns for as long as it lives. */
     if (k->kind == KT_PRIM) {
@@ -4276,7 +4276,7 @@ priv void parallel_island(Ctx *c, const KAstNode *n, size_t at) {
             /* the binder's written type against the product of `partition` (§4.8,
                item 5): a `byref` product comes by pointer, so the stars go */
             Sig sig = isl_find_verb(home, diag_text("partition"), 3);
-            /* emit.c's parallel lowering always holds the container in a pointer
+            /* emit/core.k's parallel lowering always holds the container in a pointer
                temp (it must survive the `#pragma omp` block), regardless of how
                the container itself was declared: `adapt` above answers a
                different question (the box's own written form). Marking whether
@@ -6925,7 +6925,7 @@ priv size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
                 return close + 1;
             }
             /* the call takes the instance `keel.array <elem>`, as a verb of keel.array does
-               (parser_islands_types.c): its headers belong to the closure, or the .c does not compile */
+               (parser/islands.k): its headers belong to the closure, or the .c does not compile */
             int inst = isl_kt_new(c);
             if (inst >= 0) {
                 isl_kt(c, inst)->kind = KT_MODIFIER;

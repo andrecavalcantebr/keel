@@ -1,7 +1,7 @@
 module paths;
 /* tool/paths.k — caminho ↔ módulo (cgen-tool §2.7, §3.3). Só texto:
    nenhuma destas funções abre arquivo nem consulta o sistema. É por isso
-   que elas ficam separadas do `tool.c`, que faz as duas coisas. */
+   que elas ficam separadas do `loading.k`, que faz as duas coisas. */
 import_c <stdbool.h>;
 import_c <stddef.h>;
 import_c <string.h>;
@@ -96,7 +96,7 @@ pub bool module_name_of(const char *source, const char *root,
 
 /* O caminho candidato de um módulo sob uma raiz: `<raiz>/<a>/<b>.k`,
    com `.` virando `/` (§3.3 item 6). Quem percorre as raízes na ordem,
-   base por último, e decide qual existe, é o `tool.c`. */
+   base por último, e decide qual existe, é o `loading.k`. */
 pub bool module_path(const char *module_name, size_t name_len,
                       const char *root, char *out, size_t cap) {
     if (module_name == NULL || root == NULL || out == NULL) return false;

@@ -1,6 +1,6 @@
 module stop_gen;
 /* tool/stop_gen.k — `--stop-after=gen` (cgen design §5.3; cgen-tool-spec
- * §4.2): load the module and the prelude, run the emitter (engine/emit/emit.c)
+ * §4.2): load the module and the prelude, run the emitter (engine/emit/core.k)
  * once per generated file, and write each under --dest-dir. The files follow
  * the writing rules of §6 (output.write: an identical file is not touched).
  * The slice of the language the emitter covers is its own (emit.h); a module
@@ -456,7 +456,7 @@ pub int run(keel_arena *arena, const char *path, const char *const *roots, int n
     loading.diagnostics(tool, &sink);
     int rc = 1;
     if (result == K_LOAD_NOT_FOUND) { fprintf(stderr, "cgen: error: cannot read source '%s' [source-not-found]\n", path); rc = 2; }
-    if (result == K_LOAD_ERROR && diag_count(&sink, K_ERROR) == 0) rc = 2;   /* the read said why (tool.c, Q3) */
+    if (result == K_LOAD_ERROR && diag_count(&sink, K_ERROR) == 0) rc = 2;   /* the read said why (loading.k, Q3) */
     if (result == K_LOAD_OK && kmod && diag_count(&sink, K_ERROR) == 0) {
         KModule *prelude = NULL;
         KLoadResult pr = loading.load(tool, diag_text("keel"), &prelude);

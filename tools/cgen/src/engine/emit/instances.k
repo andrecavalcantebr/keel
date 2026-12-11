@@ -773,7 +773,7 @@ pub bool only_places(const KAst *ast) {
     return true;
 }
 
-/* each instance the module places is one instance.c writes */
+/* each instance the module places is one emit/instances.k writes */
 pub bool placed_supported(const KAst *ast) {
     for (size_t i = 0; i < ast->closure.len; i++) {
         const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);

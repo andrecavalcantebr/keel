@@ -2,7 +2,7 @@
  * that belong to none of them (L8): the detail of a foreign use (`<written> → <symbol> [marks]`,
  * uses.k), the dimension 0 of an `array` (uses.k, traversals.k), the symbols of a type
  * (uses.k, matches.k, parallels.k) and the own-declaration test (uses.k, use_paths.k). Moved
- * here from uses.c to break the import cycles of the emitter (see tools/agents/reports/L8). */
+ * here from uses.k to break the import cycles of the emitter (see tools/agents/reports/L8). */
 module emit.common;
 
 import_c <string.h>;
@@ -94,7 +94,7 @@ pub bool array_dim0(const KAst *ast, size_t tok, const char **p, size_t *len, bo
 
 /* A type or a constant of the generic that the instance declares (backend §4.3, rule 1):
  * the module's name for it is the generic's, but it lives in the instance's .type.h, and
- * the instance's name is written by decls.c. */
+ * the instance's name is written by decls.k. */
 pub bool own_declaration(const Emit *e, const char *sym, size_t len) {
     if (!e->inst) return false;
     for (size_t k = 0; k < e->ast->nodes.len; k++) {

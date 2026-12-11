@@ -111,7 +111,7 @@ priv bool is_dim(Word w) {
     return w.n == 5 && memcmp(w.p, "dim:1", 5) == 0;
 }
 
-/* the open end of an array's detail: `core`, the length of the core (parser_islands_index.c) */
+/* the open end of an array's detail: `core`, the length of the core (parser/islands.k) */
 priv bool is_core(Word w) {
     return w.n == 4 && memcmp(w.p, "core", 4) == 0;
 }

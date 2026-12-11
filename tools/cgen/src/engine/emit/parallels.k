@@ -22,7 +22,7 @@
  * reads the flag where it stands (rules 8 to 11). The directive is always written: without
  * `-fopenmp` the C compiler ignores it (rule 5.9.1.2).
  *
- * The header may run over several lines (its edit covers them: emit.c leaves them out) and the
+ * The header may run over several lines (its edit covers them: emit/core.k leaves them out) and the
  * `{` may stand on a line of its own; the workers are `0..K` with K a decimal or a constexpr of
  * a decimal (the literal is written, backend §5.9 r4). The policy is ALL, ANY, a decimal or a
  * constexpr of a decimal (its literal is written). A block may also stand on one line with its
@@ -193,7 +193,7 @@ priv bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode *f
     while (s < len && t[s] == ' ') s++;
     p->part = t + s; p->part_len = len - s;
     if (!p->part_len) return false;
-    /* parser_islands_flow.c always ends this island's text with " &1" or
+    /* parser/islands.k always ends this island's text with " &1" or
        " &0": whether `partition`'s own first parameter is a pointer
        (byref) or a value — independent of how the container ended up in
        `keel__c<N>`, which edits_parallel always holds as a pointer. */

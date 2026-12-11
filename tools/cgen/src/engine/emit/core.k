@@ -39,7 +39,7 @@
  * declaration renamed (`array Box bs[3]`: sizeof(bs)/sizeof(app_al_Box)).
  * The argument of `keel.length` over a module array keeps its bytes: its rename
  * is the island the parser left on it. The other forms are written whole, and
- * an edit another construction made inside them is dropped (emit.c, drop_nested).
+ * an edit another construction made inside them is dropped (emit/core.k, drop_nested).
  *
  * Refused (handles_core answers false, and the module is refused with
  * implementation-limit): `keel.capacity` over a parameter without a binder;

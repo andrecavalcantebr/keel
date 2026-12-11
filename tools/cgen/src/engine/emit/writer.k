@@ -11,7 +11,7 @@ priv void put_c(KOut *o, char c) {
     o->n++;
 }
 priv void put_s(KOut *o, const char *s) { while (*s) put_c(o, *s++); }
-/* the decimal of n, by hand: no snprintf in engine/ (parser_dump.c put_uint) */
+/* the decimal of n, by hand: no snprintf in engine/ (parser/dump.k put_uint) */
 priv void put_uint(KOut *o, size_t n) {
     char digits[24]; size_t dn = 0;
     do { digits[dn++] = (char)('0' + n % 10); n /= 10; } while (n);

@@ -1,5 +1,5 @@
 /* engine/emit/emit_types.h — internal to engine/emit/: the state of one
- * emit_files_file call, the edits of a line, the helpers that emit.c and the
+ * emit_files_file call, the edits of a line, the helpers that emit/core.k and the
  * construction files (arrays.k, traversals.k, constexpr_block.k, indexing.k) share.
  * Nothing outside engine/emit/ includes it (emit.h is the API). */
 #ifndef CGEN_ENGINE_EMIT_EMIT_TYPES_H
@@ -61,11 +61,11 @@ typedef struct {
     keel_slice_char module;     /* the declared name, dotted */
     keel_slice_char src_path;   /* the .k path, with extension */
     KEmitOptions opt;
-    const KEmitInstance *inst;  /* the instance being written (instance.c), else NULL */
+    const KEmitInstance *inst;  /* the instance being written (emit/instances.k), else NULL */
     KWriter w;
     size_t done;               /* source offset: the lines before it are written */
     size_t cache_off, cache_line;   /* line_at's last answer */
-    const KAstNode *idle_fn;        /* analyzer_is_idle (emit.c): the function the masks below are for */
+    const KAstNode *idle_fn;        /* analyzer_is_idle (emit/core.k): the function the masks below are for */
     unsigned idle_probed, idle_mask;
     size_t nodes_floor, floor_a;    /* emit_line: the nodes before nodes_floor end at or before floor_a */
     int nodes_sorted;               /* 0 unknown, 1 the nodes start in source order, 2 they do not */
@@ -94,7 +94,7 @@ typedef struct {
  * binder and no modifier; the rest belongs to the instances (backend §4.4.1). */
 /* whether `n` is a function with a parameter typed by a protocol (backend §5.19) */
 
-/* instance.c, for the instance mode of emit.c (e->inst set): the argument a
+/* emit/instances.k, for the instance mode of emit/core.k (e->inst set): the argument a
  * binder token stands for; the rank suffix `_<N>` of a vector accessor */
 bool emit_instances_binder_arg(const Emit *e, KToken t, keel_slice_char *arg);
 /* a type as C writes it, without its top-level `const`/`volatile` */
@@ -112,10 +112,10 @@ keel_slice_char emit_instances_closure_file_symbol(const KAst *user, const KClos
 /* whether `d` is the typedef that names the instance's unit (backend §5.10, rule 1) */
 bool emit_instances_is_unit_typedef(const Emit *e, const KAstNode *d);
 bool emit_instances_verb_on_modifier(const Emit *e, const KAstNode *fn);
-/* emit.c: the .h of the instance e->inst, written by the module emitter over the
+/* emit/core.k: the .h of the instance e->inst, written by the module emitter over the
  * generic's tree and the instance's islands (parser_islands_collect_instance) */
 void emit_files_instance_h(Emit *e);
-/* whether the file being written leaves the declaration `n` out (emit.c) */
+/* whether the file being written leaves the declaration `n` out (emit/core.k) */
 /* whether `n` belongs to another modifier of the generic than the instance's: a
  * modifier of another name, or a function whose signature names one (the instance
  * of that modifier writes it). False for a module without modifiers, or a protocol instance. */
@@ -151,7 +151,7 @@ void emit_shared_note_cap(Emit *e, const char *text);   /* e may be NULL: no ref
 /* Sorts ed[from..cnt) into the prefix ed[0..from), which must already be sorted
  * by `at` (insertion sort: few edits per line). */
 
-/* emit.c: the edits of every node that overlaps a line (the dispatcher of the constructions) */
+/* emit/core.k: the edits of every node that overlaps a line (the dispatcher of the constructions) */
 void emit_nodes_node_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
 /* the analyzers of a function body, in the order nodes.k calls them (its table fn_analyzers):
  * declared here, as the modules of the table are not imported by nodes.k (a table of C names) */
@@ -276,13 +276,13 @@ typedef struct {
  * a block constexpr (or the profile is C23, which takes it verbatim). */
 /* false when `fn` has a block constexpr this profile cannot emit yet */
 
-/* instance.c: a module that places instances with `instance` (linguagem §4.9).
+/* emit/instances.k: a module that places instances with `instance` (linguagem §4.9).
  * places_instances: it has an `instance`; supported_placement: it has nothing
- * else, and each instance it places is one instance.c writes; placement_c:
+ * else, and each instance it places is one emit/instances.k writes; placement_c:
  * the rest of its .c, after the own include. */
 bool emit_instances_places_instances(const KAst *ast);
 bool emit_instances_only_places(const KAst *ast);          /* nothing but module, import and instance */
-bool emit_instances_placed_supported(const KAst *ast);     /* each placed instance is one instance.c writes */
+bool emit_instances_placed_supported(const KAst *ast);     /* each placed instance is one emit/instances.k writes */
 bool emit_instances_supported_placement(const KAst *ast);  /* a module that only places, all of it supported */
 size_t emit_instances_placed_header(const KAst *ast, size_t closure_index, char *path, size_t cap);
 void emit_instances_placement_c(Emit *e);                  /* the whole .c of a module that only places */

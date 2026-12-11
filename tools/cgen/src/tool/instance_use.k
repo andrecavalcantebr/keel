@@ -2,7 +2,7 @@ module instance_use;
 /* tool/instance_use.k — the text of `--instance` (cgen design §2.8, §8.7): from the use as it is
  * written on the command line to the source of the synthetic module that places the instance.
  * It loads the modules the use names, to tell a modifier from a family of verbs from a function
- * over a protocol, and writes nothing: the emission is stop_gen.c's. */
+ * over a protocol, and writes nothing: the emission is stop_gen.k's. */
 import loading;
 import_c <stdio.h>;
 import_c <string.h>;

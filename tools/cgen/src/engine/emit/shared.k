@@ -1,4 +1,4 @@
-/* engine/emit/shared.k — the helpers that emit.c and the construction files
+/* engine/emit/shared.k — the helpers that emit/core.k and the construction files
  * share: token offsets, line arithmetic, the line builder, the edit list
  * (emit_types.h). No I/O, no allocation. */
 module emit.shared;

@@ -1,5 +1,5 @@
 /* engine/diag.k — the diagnostics sink (diag-design §2-§4). The engine
- * accumulates; tool/report.c prints. engine/: no I/O, no allocation — the
+ * accumulates; tool/report.k prints. engine/: no I/O, no allocation — the
  * caller gives the storage. Types and tables are in diag_types.h. */
 module diag;
 import_c "engine/diag_types.h";

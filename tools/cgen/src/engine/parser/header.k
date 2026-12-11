@@ -24,7 +24,7 @@ pub bool module_decl(KLexer *lx, KModuleHeader *out,
     out->dim_count = out->tag_count = out->type_count = 0;
 
     /* parser_scan_ident_list returns false only when the list has more binders
-       than the 8 this header stores — never for a syntax reason (parser_scan.c).
+       than the 8 this header stores — never for a syntax reason (parser/scan.k).
        Checked here (the caller used to ignore it: a list past 8 fell through
        to `malformed or truncated declaration`, naming the wrong problem —
        design/analise-qualidade-codigo-compilador-02.md, B4). */

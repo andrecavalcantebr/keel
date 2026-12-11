@@ -562,6 +562,26 @@ fachada. Só `main.c`, `build_info.c` e `memory.c` ficam em C. 1979 linhas de C 
 apareceram. Um agente interrompido deixa a árvore parcial; guardar o diff e voltar ao `HEAD`.
 `.d` velhos exigem `make clean` ao remover `.c`.
 
+## Fase 1 — fechamento: números (0.6.0, 2026-12-11)
+
+Todo o `cgen` menos `main.c`, `build_info.c` e `memory.c` (2361 → 382 linhas de C na ferramenta e no
+motor) está em `.k`: 58 módulos em `bootstrap/`, cerca de 23,4 mil linhas entre `.k` e cabeçalhos de
+tipos. Suíte inteira e `make asan` verdes.
+
+**Desempenho** (`test/cgen/perf.sh`, mesma máquina da linha de base de 2026-12-10, alarme em 1,5×):
+`gen_golden` 21,07 s (linha de base 21,38 s, 0,99×); `cgen_only` 15,89 s (16,57 s, 0,96×). O porte
+**não custou tempo**: o C gerado do `.k` é o mesmo C de antes, compilado pelo mesmo `cc`.
+
+**Arena.** `arena_max` 3 272 014 → 3 272 014; `arena_total` 299 731 396 → 301 056 070 (+0,44%). A
+mudança de antes do porte (commit `8b3f2069`, só o achado B e correções do cgen, sem nenhum `.k`)
+já dava 301 046 542; o porte soma só 9 528 bytes (0,003%). O motivo é a coleta de ilhas do
+`unknown-argument-type` e as correções do cgen desde o `v0.5.0-38`, não o porte. A linha de base
+foi regravada neste commit.
+
+**Dívida que fica** (nível 2): comentários que citam arquivos `.c` antigos foram trocados pelos
+módulos novos, mas a prosa dos testes ainda cita `tool/*.c`; `src/engine/README.md` descreve a
+árvore antiga em parte; o grafo cíclico de `parser.islands`; `emit.shared` como depósito.
+
 ## Para discutir com o André (reunido na madrugada de 2026-12-11)
 
 Itens que a sessão sem supervisão não decidiu; nada aqui foi tratado como normativo.

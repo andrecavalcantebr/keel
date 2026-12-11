@@ -7,7 +7,7 @@
  *   call  `length/1 → coll_stack_i32_length &1`    a verb; `&k`: argument k by address
  *
  * A use whose name the module declares itself is renamed by the lexical rule of
- * emit.c (emit.shared.declared_at); the rest, the foreign uses, are renamed here: the
+ * emit/core.k (emit.shared.declared_at); the rest, the foreign uses, are renamed here: the
  * written tokens are replaced by the symbol, and `&` goes before each argument
  * a mark names. The .c then includes the .h of each module and instance it
  * uses (rule 4): the imported modules in the order of the imports, then the
@@ -75,7 +75,7 @@ priv size_t header_of_use(const KAst *ast, const KIsland *is, const Detail *d,
     return emit.use_paths.header_of_module(ast, owner, d->sym, d->sym_len, ext, path, cap);
 }
 
-/* whether the module declares the written name itself (the rule of emit.c) */
+/* whether the module declares the written name itself (the rule of emit/core.k) */
 priv bool declared_here(const KAst *ast, const Detail *d) {
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
@@ -348,7 +348,7 @@ pub void edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
             continue;
         }
         if (!handles_use(ast, is)) {
-            /* a call of the module's own verb: the name is renamed by emit.c, the `&` are here */
+            /* a call of the module's own verb: the name is renamed by emit/core.k, the `&` are here */
             Detail o;
             unsigned amp, tyk, dmk, deref;
             size_t f[17], l[17], n_args, end;
@@ -366,7 +366,7 @@ pub void edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
         }
         Detail d;
         emit.common.detail_of(ast, is, &d);
-        if (is->kind == K_ISLAND_TYPE && emit.common.own_declaration(e, d.sym, d.sym_len)) continue;   /* decls.c names it */
+        if (is->kind == K_ISLAND_TYPE && emit.common.own_declaration(e, d.sym, d.sym_len)) continue;   /* decls.k names it */
         size_t end = span_end(ast, is->anchor, &d);
         size_t at = emit.shared.tok_off(ast, is->anchor);
         unsigned amp = 0, tyk = 0, dmk = 0, deref = 0;
@@ -457,7 +457,7 @@ pub void edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
 
 /* For emit.shared.put_range, the copy by tokens: the use anchored at token i. 1 with
  * the symbol to write instead of tokens [i, end) (none for a call of the
- * module's own verb, which emit.c renames) and the first tokens of the
+ * module's own verb, which emit/core.k renames) and the first tokens of the
  * arguments that take `&`; 0 when there is no use there; -1 when the use needs
  * more than a rename (a `type:` or `dim:` argument). */
 pub int range_use(const KAst *ast, size_t i, KRangeUse *r) {
@@ -548,7 +548,7 @@ pub void h_type_includes(Emit *e) {
     char own[NAME_CAP];
     size_t ol = emit.use_paths.own_type_path(e, own, sizeof own);
     if (ol && !emit.use_paths.add_include(&s, own, ol)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
-    size_t first = s.n;   /* the own .type.h is written by emit.c */
+    size_t first = s.n;   /* the own .type.h is written by emit/core.k */
     if (e->inst && e->inst->proto_fn.len && !e->inst->proto_array) {
         /* the concrete type of a function over a protocol, ahead (backend §5.19, rule 4):
            its own header when it is a generic instance, or (the common case: an ordinary
@@ -644,7 +644,7 @@ pub void use_includes(Emit *e) {
         Detail d;
         unsigned amp, tyk, dmk, deref;
         if (is->kind != K_ISLAND_RANGE_INDEX || !emit.common.detail_of(ast, is, &d)) continue;
-        /* an open end writes its `core` word before the marks (parser_islands_index.c) */
+        /* an open end writes its `core` word before the marks (parser/islands.k) */
         if (d.marks_len >= 5 && memcmp(d.marks, " core", 5) == 0 && (d.marks_len == 5 || d.marks[5] == ' ')) {
             d.marks += 5; d.marks_len -= 5;
         }

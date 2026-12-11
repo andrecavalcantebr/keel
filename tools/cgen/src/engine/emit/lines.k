@@ -99,7 +99,7 @@ priv void split_line(Emit *e, size_t ln, const char *p, size_t len) {
     if (tail) emit.shared.put_bytes(e, tail, tail_len);
 }
 
-/* what the last copy_edited consumed (Emit.spanned_end): the file writers (files.c) read it */
+/* what the last copy_edited consumed (Emit.spanned_end): the file writers (files.k) read it */
 pub size_t spanned_end(const Emit *e) { return e->spanned_end; }
 
 pub void copy_edited(Emit *e, size_t ln, size_t a, size_t b, const Edit *ed, size_t cnt) {

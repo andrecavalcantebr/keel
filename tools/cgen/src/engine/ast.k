@@ -103,7 +103,7 @@ priv bool append(KAst *a, KAstNode n) {
    one lexer_next call at a time — can be called from here without
    re-lexing the file from its start. Diagnostics are NOT re-emitted through
    it (NULL sink): the whole file was already lexed once, with the real
-   sink, before ast.parse ever runs (tool/stop_parse.c) — this second,
+   sink, before ast.parse ever runs (tool/stop_parse.k) — this second,
    local lex, over the tail of the same source buffer, would just repeat
    them. Returns keel_buffer_KLexeme_ptr(&a->tokens, i)->token itself, read as the recognizers expect
    ("first" already consumed), with `lx` positioned right after it. */

@@ -42,7 +42,7 @@ pub int run(keel_arena *arena,const char *path,const char *const *roots,int n,co
     loading.diagnostics(tool,&sink);
     int rc=1;
     if(result==K_LOAD_NOT_FOUND){fprintf(stderr,"cgen: error: cannot read source '%s' [source-not-found]\n",path);rc=2;}
-    if(result==K_LOAD_ERROR&&diag_count(&sink,K_ERROR)==0)rc=2;   /* the read said why (tool.c, Q3) */
+    if(result==K_LOAD_ERROR&&diag_count(&sink,K_ERROR)==0)rc=2;   /* the read said why (loading.k, Q3) */
     if(result==K_LOAD_OK&&mod&&diag_count(&sink,K_ERROR)==0) {
         size_t need=parser_dump_tree(mod->ast,path,(keel_slice_char){0});
         char *dump=cgen_alloc(arena,need?need:1,1,1,false,"AST dump");

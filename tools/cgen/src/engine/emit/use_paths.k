@@ -134,7 +134,7 @@ size_t header_of_module(const KAst *ast, const KModule *owner, const char *sym, 
         /* spec §4.1 regra 8: the symbol's module may be only transitively
            imported — walk the closure of this file's own direct imports
            (same flattening module_alias uses for the parser's own
-           resolution, parser_islands.c: grow the worklist as each level
+           resolution, parser/islands.k: grow the worklist as each level
            turns up new modules) and match the mangled prefix the same way
            the direct-imports loop above does. */
         const KModule *seen[64];
@@ -224,7 +224,7 @@ bool add_include(Includes *s, const char *path, size_t len) {
 
 /* .h, section 1: the .type.h of each type of another module a public signature
  * takes by value, in the order of the first use (codegen design E2) */
-/* the generic's own .type.h, which an instance's .h includes ahead (emit.c) */
+/* the generic's own .type.h, which an instance's .h includes ahead (emit/core.k) */
 size_t own_type_path(const Emit *e, char *path, size_t cap) {
     if (!e->inst) return 0;
     size_t pl = emit.mangle.path(e->module, ".type.h", (keel_slice_char){ cap, path });

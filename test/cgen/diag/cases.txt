@@ -65,3 +65,4 @@ duplicate-verb-arity dup.k
 provenance-nested v.k
 roles-two v.k
 provenance-alias v.k
+unknown-argument-type u.k

@@ -1459,6 +1459,20 @@ void isl_walk(Ctx *c, const KAstNode *n) {
                               (keel_slice_char){0});
                         break;
                     }
+            /* a modifier applied to a name no keel declaration registers: a C type from
+               `import_c` or `extern_c`, which keel does not read (spec §4.2) */
+            if (m && m->kind == K_SYM_MODIFIER && m->origin) {
+                size_t arg = i + 1;
+                while (isl_word(a, arg, "const") || isl_word(a, arg, "volatile")) arg++;
+                size_t decl = arg + 1;
+                while (isl_punct(a, decl, "*")) decl++;
+                KToken name = isl_tok(a, arg);
+                if (isl_ident(a, arg) && !k_symbol_resolve(a->symbols, name) && !k_primitive_name(name) &&
+                    !k_token_is_c_word(name) && decl > arg && isl_ident(a, decl) &&
+                    (isl_punct(a, decl + 1, ";") || isl_punct(a, decl + 1, "=") || isl_punct(a, decl + 1, ",") ||
+                     isl_punct(a, decl + 1, ")") || isl_punct(a, decl + 1, "[")))
+                    isl_diag3(c, K_DIAG_UNKNOWN_ARGUMENT_TYPE, name, isl_tok(a, i), name, (keel_slice_char){0});
+            }
         }
 
         /* a modifier of a generic module written without its type arguments: `m *t`, `m t;` (spec §4.3) */

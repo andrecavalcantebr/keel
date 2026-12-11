@@ -13,6 +13,13 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
 **Linguagem** (`keel-spec.md`)
 
+- §4.2: um modificador aplicado a um nome que não é tipo keel conhecido, como um
+  tipo de `import_c` ou `extern_c`, é `unknown-argument-type`. Antes o cgen não
+  reconhecia a declaração, deixava o trecho como C e emitia
+  `keel_buffer CLex *b` com `buffer.length(b)` sem tradução, sem diagnóstico
+  (achado B do porte do cgen). Para usar o tipo como argumento, declare-o em
+  keel com `typedef`.
+
 - §4.4, regra 3: duas declarações do mesmo verbo na mesma aridade, ambas com
   corpo, são `duplicate-verb-arity` — a aridade é o único critério de
   sobrecarga, e a segunda nunca era alcançável; antes o cgen aceitava a fonte

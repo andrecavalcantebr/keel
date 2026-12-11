@@ -97,12 +97,14 @@ apontar para lá.
   `instance` foi tratado no laço do módulo e não na função comum, para não mudar o que
   uma instância aceita. · *lição:* num porte, o oráculo escrito antes continua sendo
   falível; a spec é a instância de recurso, e vale anotar qual regra decidiu.
-- 2026-12-10 · engine/emit · **achado B (aberto)**, saído da sondagem do item 4: o motor
+- 2026-12-10 · engine/emit · **achado B (fechado: `unknown-argument-type`)**, saído da sondagem do item 4: o motor
   guarda seus oito tipos de elemento (`KLexeme`, `KAstNode`, ...) em cabeçalhos C
   (`engine/storage_types.h`), e em keel o `buffer.buffer KAstNode` só forma instância se o
   tipo for conhecido do keel. Um tipo de `import_c` não é: não forma instância e sai
   `keel_buffer KAstNode *b` com a chamada passada verbatim, sem diagnóstico (registro em
-  `achados/README.md`). **Consequência para o porte:** esses oito tipos têm de virar
+  `achados/README.md`). O André decidiu em 2026-12-10: keel não lê o que vem de `import_c`/`extern_c`,
+  então usar um símbolo C onde keel precisa conhecer o tipo é erro, com diagnóstico próprio
+  (spec §4.2); o resto do mar de C continua passando. **Consequência para o porte:** esses oito tipos têm de virar
   `typedef struct` em keel antes de o primeiro contêiner deles ser instanciado; é o
   caminho natural do nível 1 (C legal em keel), mas muda a ordem do plano: o primeiro
   módulo a portar não é `diag` nem o léxico, são os tipos de armazenamento. · *lição:*

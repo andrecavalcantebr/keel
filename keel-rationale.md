@@ -1485,7 +1485,7 @@ escrever `pub` antes de uma função já pública, embora aceito, é incomum.
 módulo cujo papel é publicar outros, "pacote" deixa de precisar de qualquer
 mecanismo que o compilador reconheça: é uma estrutura de pastas com um ou
 mais módulos de fachada, e nada além disso — sem manifesto, sem metadado de
-pacote, sem configuração que a ferramenta precise ler. uma biblioteca de suporte de matrizes
+pacote, sem configuração que a ferramenta precise ler. Uma biblioteca de suporte de matrizes
 já tem essa forma: `matrix.matrix` é a fachada, e `matrix.linalg`,
 `matrix.product`, `matrix.span` e os demais são os módulos internos que ela
 publica. Mover ou renomear um módulo interno do pacote não muda a interface

@@ -89,6 +89,12 @@ for h in $(find c23 c11 cases/*/expected -name '*.h' ! -name '*.type.h' | sort);
   bad=$(grep '^#include "' "$h" | awk '/\.type\.h"/ { if (seen) print; next } { seen = 1 }')
   [ -z "$bad" ] || { printf 'STRUCT %s — .type.h included after a .h:\n%s\n' "$h" "$bad"; structure=$((structure+1)); }
 done
+# A `#line 0` is never a valid mapping (lines count from 1): it means the emitter was handed a
+# node with no source position. It showed up once in an output generated for the hull libraries
+# and was never traced, so no expected/ may carry it (plan cgen-em-keel §4, Phase 0).
+for f in $(find c23 c11 cases/*/expected -name '*.[ch]' | sort); do
+  grep -q '^#line 0\b' "$f" && { printf 'STRUCT %s — `#line 0`: a node without a source position\n' "$f"; structure=$((structure+1)); }
+done
 [ $structure -eq 0 ] && printf 'ok     layer structure              (backend §4.3.2)\n'
 fail=$((fail+structure))
 

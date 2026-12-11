@@ -9,6 +9,8 @@
 #include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include "tool/tool.h"
@@ -49,6 +51,14 @@ int cgen_write_output(const char *path, const char *data, size_t n) {
     /* O_EXCL: never follow a symlink or reuse a file planted under the
        predictable temporary name. */
     int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (fd < 0 && errno == EEXIST) {
+        /* the leftover of a cgen that crashed between open and rename, with the same pid (pid reuse,
+           small container namespaces). Only a regular file of our own is a leftover: a symlink or a
+           file of someone else is what O_EXCL is there to refuse, and stays refused. */
+        struct stat st;
+        if (lstat(tmp, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == geteuid() && unlink(tmp) == 0)
+            fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    }
     FILE *f = fd < 0 ? NULL : fdopen(fd, "wb");
     if (!f) { if (fd >= 0) { close(fd); remove(tmp); } free(tmp); goto failed; }
     bool ok = (n == 0 || fwrite(data, 1, n, f) == n);

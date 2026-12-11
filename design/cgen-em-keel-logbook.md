@@ -58,6 +58,27 @@ apontar para lá.
   `stop_gen.c` caiu de 759 para 622. O erro antes destruía o `loader` em cada `return`;
   agora quem chama destrói uma vez (`defer` no `.k`). · *lição:* o porte para `outcome` e
   `defer` rende onde há `cleanup` espalhado; extrair a função antes mostra onde ele está.
+- 2026-12-10 · tool · revisão 03, Q1/Q3/Q6/Q7/Q10/Q11 (cada um com teste escrito antes e visto
+  falhar): `--instance` grande demais saía com rc 2 e nenhuma linha (agora nomeia
+  `CGEN_USE_CAP`); arquivo ilegível dava duas linhas, a segunda com nome vazio e `1:1`
+  inventado (agora uma, rc 2); `#line` não escapava `\` do caminho; a fonte é checada antes
+  da base; um `.keel.<pid>.tmp` de um crash anterior travava a escrita (agora só um arquivo
+  regular do mesmo dono é removido; symlink continua recusado). Três lições para o porte:
+  (1) dois testes antigos (`base_dir.sh`) codificavam uma ordem que era acidente, não
+  decisão: usavam `hello.k` inexistente só para exercitar a base; ao inverter a ordem foi
+  preciso dar-lhes uma fonte real. Um oráculo que depende de um efeito colateral quebra no
+  porte. (2) **Q7 não se reproduz**: o limite de escrita dos imports (1024) dispara antes, a
+  1023, então a lista de fontes do depfile nunca é cortada. O conserto ficou como defesa, e o
+  teste guarda o que é observável. Não corrigir o que não se consegue ver falhar é uma
+  disciplina que vale o custo de ter um teste que não passa de vermelho a verde.
+  (3) o Q1 audita 43 `return 2`: só 1 era realmente mudo (`--instance`); os outros vêm depois
+  de uma mensagem ou de um erro de alocação que já imprime. Contar linhas de `return` mede
+  o código, não o defeito.
+- 2026-12-10 · docs e scripts · X2 (três scripts com nome previsível em `/tmp`), X3
+  (`install-zed.sh` agora adiciona só o que copiou), X4 (`keel_gdb.py` pula linha malformada),
+  Q2 (o `-f` dizia "ignoring timestamps"; a spec §4.1 diz que ele escreve mesmo idêntico: o
+  texto de ajuda era o errado, e `closure_mtime` fica porque é a reserva da regra de
+  *staleness* da §5), Q4, Q8, Q12 e H1 (`__pycache__` no `.gitignore`).
 
 ---
 

@@ -18,6 +18,12 @@ static bool put(char *buf, size_t *w, const char *s, size_t n) {
 
 static bool ident_char(char c) { return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); }
 
+/* the use, or the text synthesized from it, does not fit: said once, with the limit */
+static int too_long(void) {
+    fprintf(stderr, "cgen: error: the instance use does not fit in %d bytes; adjust CGEN_USE_CAP [implementation-limit]\n", CGEN_USE_CAP);
+    return 2;
+}
+
 /* 0: `out` is filled. 1: the loader's diagnostics were reported. 2: an error was printed (or the
  * use does not fit). The loader is the caller's to destroy, whatever the answer. */
 int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, CgenInstanceUse *out) {
@@ -44,7 +50,7 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
             generic_name = start;
             generic_len = (size_t)(wend - start);
             if (!put(imports, &iw, "import ", 7) || !put(imports, &iw, start, generic_len) ||
-                !put(imports, &iw, " as cgen_m0;\n", 13)) return 2;
+                !put(imports, &iw, " as cgen_m0;\n", 13)) return too_long();
             aliases = 1;
         }
     }
@@ -64,7 +70,7 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
             generic_name = start;
             generic_len = (size_t)(dot - start);
             if (!put(imports, &iw, "import ", 7) || !put(imports, &iw, start, generic_len) ||
-                !put(imports, &iw, " as cgen_mp;\n", 13)) return 2;
+                !put(imports, &iw, " as cgen_mp;\n", 13)) return too_long();
             /* the concrete type: `keel.array T` is an `array` of T */
             while (*concrete == ' ') concrete++;
             const char *ce = concrete;
@@ -76,7 +82,7 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
                 cm && cm->ast && k_emit_generic_without_modifier(cm->ast, &unused)) {
                 proto_array = true;
                 if (!put(imports, &iw, "import ", 7) || !put(imports, &iw, concrete, (size_t)(ce - concrete)) ||
-                    !put(imports, &iw, " as cgen_ma;\n", 13)) return 2;
+                    !put(imports, &iw, " as cgen_ma;\n", 13)) return too_long();
                 concrete = ce;
             }
         }
@@ -110,10 +116,10 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
         }
     }
     for (const char *p = family ? wend : proto_fn.len ? concrete : use; *p; ) {
-        if (!ident_char(*p)) { if (!put(body, &bw, p, 1)) return 2; p++; continue; }
+        if (!ident_char(*p)) { if (!put(body, &bw, p, 1)) return too_long(); p++; continue; }
         const char *q = p, *last_dot = NULL;
         while (*q && (ident_char(*q) || (*q == '.' && ident_char(q[1])))) { if (*q == '.') last_dot = q; q++; }
-        if (!last_dot) { if (!put(body, &bw, p, (size_t)(q - p))) return 2; p = q; continue; }
+        if (!last_dot) { if (!put(body, &bw, p, (size_t)(q - p))) return too_long(); p = q; continue; }
         size_t ml = (size_t)(last_dot - p);
         KModule *m = NULL;
         KLoadResult r = cgen_load(tool, (keel_slice_char){ ml, (char *)p }, &m);
@@ -127,7 +133,7 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
         int al = snprintf(alias, sizeof alias, "cgen_m%zu", aliases++);
         if (!put(imports, &iw, "import ", 7) || !put(imports, &iw, p, ml) || !put(imports, &iw, " as ", 4) ||
             !put(imports, &iw, alias, (size_t)al) || !put(imports, &iw, ";\n", 2) ||
-            !put(body, &bw, alias, (size_t)al) || !put(body, &bw, last_dot, (size_t)(q - last_dot))) return 2;
+            !put(body, &bw, alias, (size_t)al) || !put(body, &bw, last_dot, (size_t)(q - last_dot))) return too_long();
         p = q;
     }
     if (!generic_name) {
@@ -143,7 +149,7 @@ int cgen_instance_use_parse(void *tool, KDiagnosticSink *sink, const char *use, 
                    imports, body, (int)verb.len, verb.ptr)
         : snprintf(text, sizeof out->text, "module cgen_instance;\n%sinstance %s;\n", imports, body);
     (void)generic_len;
-    if (tl < 0 || (size_t)tl >= sizeof out->text) return 2;
+    if (tl < 0 || (size_t)tl >= sizeof out->text) return too_long();
     out->len = (size_t)tl;
     out->family = family;
     out->proto_fn = proto_fn;

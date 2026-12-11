@@ -23,7 +23,11 @@ def load_keelsyms(root):
                 line = line.rstrip("\n")
                 if not line or line.startswith("#"):
                     continue
-                mangled, pretty, _kind = line.split("\t")
+                fields = line.split("\t", 2)
+                if len(fields) != 3:
+                    gdb.write("keel: %s: skipping a malformed line: %r\n" % (path, line))
+                    continue
+                mangled, pretty, _kind = fields
                 m2p[mangled] = pretty
                 p2m[pretty] = mangled
     return m2p, p2m

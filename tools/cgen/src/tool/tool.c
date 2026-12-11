@@ -162,12 +162,14 @@ static bool check_stem(CgenTool *t, const char *path, keel_slice_char at) {
     return ok;
 }
 
-/* the path of every source loaded, in load order, for the depfile (cgen-tool-spec §4.5) */
+/* the path of every source loaded, in load order, for the depfile (cgen-tool-spec §4.5). Returns how
+   many there are, which may exceed `cap`: only the first `cap` are written to `out`, and the caller
+   must refuse the excess rather than hand a build a list with a dependency missing */
 size_t cgen_loader_sources(void *v, const char **out, size_t cap) {
     CgenTool *t = v;
     size_t n = 0;
-    for (CgenModuleEntry *e = t->mods; e && n < cap; e = e->next)
-        if (e->path.ptr && e->state == CGEN_DONE) out[n++] = str_cstr(e->path);
+    for (CgenModuleEntry *e = t->mods; e; e = e->next)
+        if (e->path.ptr && e->state == CGEN_DONE) { if (n < cap) out[n] = str_cstr(e->path); n++; }
     return n;
 }
 
@@ -186,7 +188,12 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
     if(!saved.ptr||!e->path.ptr)return limit(t,e,before,"the arena has no room for this module's name and path: import fewer modules, or raise CGEN_ARENA_CAPACITY and rebuild the cgen");
     keel_buffer_char source;
     if(given)source=(keel_buffer_char){.ptr=given->ptr,.len=given->len,.cap=given->len};
-    else if(!cgen_read_source(t->arena,path,&source))return failure(t,e,K_DIAG_LOAD_FAILED,before);
+    else if(!cgen_read_source(t->arena,path,&source)){
+        /* cgen_read_source already said why, in one line with the path: a second diagnostic here would
+           carry an empty name and an invented position (revision 03, Q3). The callers read an error with
+           no diagnostic behind it as "the tool already told": rc 2. */
+        e->state=CGEN_FAILED;return K_LOAD_ERROR;
+    }
     e->ast.source=(keel_slice_char){source.len,source.ptr};
     size_t count=k_lexemes(e->ast.source,NULL,0,NULL);
     if(count>SIZE_MAX/sizeof(KLexeme)-1 || count>SIZE_MAX/sizeof(KAstNode)-1)

@@ -18,7 +18,8 @@
 set -u
 D=test/cgen/lex
 BIN=$(mktemp)
-trap 'rm -f "$BIN"' EXIT
+TMPD=$(mktemp -d)
+trap 'rm -rf "$BIN" "$TMPD"' EXIT
 
 make -s -C tools/cgen >/dev/null 2>&1 || { echo "FAIL: make -C tools/cgen"; make -s -C tools/cgen 2>&1 | tail -20; exit 1; }
 gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -Wall -Wextra \
@@ -30,34 +31,34 @@ while read -r f; do
     [ -n "$f" ] || continue
     exp="$D/$(basename "$f" .k).tokens"
     out=$(timeout 10 "$BIN" --stop-after=lex "$f" 2>&1) || { echo "FAIL: $f — cgen exited $?"; echo "$out" | tail -5; bad=1; continue; }
-    printf '%s\n' "$out" | diff -u "$exp" - > /tmp/lexdiff.$$ || {
+    printf '%s\n' "$out" | diff -u "$exp" - > $TMPD/lexdiff || {
         echo "FAIL: $f differs from $exp (first lines of the diff):"
-        head -20 /tmp/lexdiff.$$
+        head -20 $TMPD/lexdiff
         bad=1
     }
 done < "$D/cases.txt"
-rm -f /tmp/lexdiff.$$
+rm -f $TMPD/lexdiff
 
 for f in $(find golden/cases base -name '*.k' | sort); do
     out=$(timeout 10 "$BIN" --stop-after=lex "$f" 2>&1) || { echo "FAIL: $f — cgen exited $?"; echo "$out" | tail -5; bad=1; continue; }
     ref=$(python3 "$D/reference_lexer.py" "$f")
     [ "$out" = "$ref" ] || {
         echo "FAIL: $f disagrees with the reference lexer:"
-        printf '%s\n' "$ref" > /tmp/lexref.$$
-        printf '%s\n' "$out" | diff -u /tmp/lexref.$$ - | head -12
-        rm -f /tmp/lexref.$$
+        printf '%s\n' "$ref" > $TMPD/lexref
+        printf '%s\n' "$out" | diff -u $TMPD/lexref - | head -12
+        rm -f $TMPD/lexref
         bad=1
     }
 done
 
 out=$(timeout 10 "$BIN" --stop-after=lex "$D/diag.k" 2>&1 >/dev/null); rc=$?
 [ $rc -eq 1 ] || { echo "FAIL: $D/diag.k exited $rc, want 1"; bad=1; }
-printf '%s\n' "$out" | diff -u "$D/diag.stderr" - > /tmp/lexdiag.$$ || {
+printf '%s\n' "$out" | diff -u "$D/diag.stderr" - > $TMPD/lexdiag || {
     echo "FAIL: $D/diag.k diagnostics differ from diag.stderr:"
-    head -20 /tmp/lexdiag.$$
+    head -20 $TMPD/lexdiag
     bad=1
 }
-rm -f /tmp/lexdiag.$$
+rm -f $TMPD/lexdiag
 out=$(timeout 10 "$BIN" --stop-after=lex "$D/diag-base.k" 2>&1 >/dev/null); rc=$?
 [ $rc -eq 0 ] && [ -z "$out" ] || { echo "FAIL: $D/diag-base.k exited $rc: $out"; bad=1; }
 

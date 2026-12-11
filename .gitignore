@@ -30,3 +30,6 @@ compile_commands.json
 /tools/cgen/obj-asan/
 /tools/cgen/obj-release/
 /tools/cgen/cgen-release
+
+# bytecode do Python (gdb/, tools/cgen/*.py, golden/*.py)
+__pycache__/

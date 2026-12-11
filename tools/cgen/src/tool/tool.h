@@ -23,7 +23,8 @@ typedef struct {
     const char *sources[CGEN_SOURCES_CAP];   /* every .k the module reaches by import, the base's too (§4.5) */
     size_t source_count;
 } CgenUnits;
-size_t cgen_loader_sources(void *, const char **, size_t cap);
+size_t cgen_loader_sources(void *, const char **, size_t cap);   /* the count, which may exceed cap */
+int cgen_record_sources(void *tool, CgenUnits *units);          /* 0, or 2 after reporting implementation-limit */
 
 /* `--instance`: the use on the command line, as the source of the synthetic module that places it
    (instance_use.c; the loader is the caller's to destroy) */

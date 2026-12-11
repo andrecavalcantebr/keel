@@ -86,7 +86,11 @@ static inline void cgen_memory_report(FILE *f) {
 static inline void cgen_memory_error(const keel_arena *a, const char *what) {
     fprintf(stderr, "cgen: error: arena capacity exhausted allocating %s; used %zu, configured limit %zu bytes; adjust CGEN_ARENA_CAPACITY [implementation-limit]\n",
             what, a->top, a->cap);
-    cgen_memory_report(stderr);
+    /* the table is development accounting, not something a user reads: with CGEN_ARENA_STATS, or in a debug build */
+#ifndef DEBUG
+    if (getenv("CGEN_ARENA_STATS"))
+#endif
+        cgen_memory_report(stderr);
 }
 static inline void *cgen_alloc(keel_arena *a, size_t n, size_t size,
                                size_t alignment, bool zero, const char *what) {

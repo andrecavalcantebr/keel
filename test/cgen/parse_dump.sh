@@ -56,7 +56,8 @@ WANT=$(rank "$LEVEL")
 ROOT=$(pwd)
 D=$ROOT/test/cgen/parse
 BIN=$(mktemp)
-trap 'rm -f "$BIN" /tmp/parsediff.$$' EXIT
+TMPD=$(mktemp -d)
+trap 'rm -rf "$BIN" "$TMPD"' EXIT
 
 make -s -C tools/cgen >/dev/null 2>&1 || { echo "FAIL: make -C tools/cgen"; make -s -C tools/cgen 2>&1 | tail -20; exit 1; }
 gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -Wall -Wextra \
@@ -86,24 +87,24 @@ while read -r c src covers; do
         continue
     fi
     out=$(cd "$ROOT/golden/cases/$c" &&
-          timeout 20 "$BIN" --base-dir "$ROOT/base" --stop-after=parse "$src" 2>/tmp/parsediff.$$)
+          timeout 20 "$BIN" --base-dir "$ROOT/base" --stop-after=parse "$src" 2>$TMPD/parsediff)
     rc=$?
     # warnings and infos come out on stderr by default (diag-design R1): only an
     # error fails the case
-    err=$(grep ': error: ' /tmp/parsediff.$$ || true)
+    err=$(grep ': error: ' $TMPD/parsediff || true)
     if [ $rc -ne 0 ] || [ -n "$err" ]; then
         echo "FAIL: $c/$src — cgen exited $rc"
         printf '%s\n' "$err" | head -5
         bad=1
         continue
     fi
-    printf '%s\n' "$out" | only > /tmp/parsediff.$$.got
-    printf '%s\n' "$exp" | diff -u - /tmp/parsediff.$$.got > /tmp/parsediff.$$ || {
+    printf '%s\n' "$out" | only > $TMPD/parsediff.got
+    printf '%s\n' "$exp" | diff -u - $TMPD/parsediff.got > $TMPD/parsediff || {
         echo "FAIL: $c/$src differs from parse/$c.parse at level $LEVEL:"
-        head -20 /tmp/parsediff.$$
+        head -20 $TMPD/parsediff
         bad=1
     }
-    rm -f /tmp/parsediff.$$.got
+    rm -f $TMPD/parsediff.got
 done < "$D/cases.txt"
 
 [ $bad -eq 0 ] && echo "ok     cgen --stop-after=parse      (cgen design §5.2, level $LEVEL, $wip wip)"

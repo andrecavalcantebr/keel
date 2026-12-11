@@ -122,9 +122,9 @@ bool k_em_declares_value(KAstKind k) {
 }
 
 /* The module-level declaration that token `i` names, or NULL. A name after
- * `.` or `->` is a member, not the declaration. Scope is not tracked: a local
- * or parameter spelled like a module declaration is renamed too (a limit of
- * the slice, M5 brings the symbol table). */
+ * `.` or `->` is a member, not the declaration. This answers by spelling only; scope is the
+ * parser's: a local or parameter spelled like a module declaration is renamed only where the
+ * parser left an island on it (k_em_named_island_at), and it leaves none on a local. */
 const KAstNode *k_em_declared_at(const Emit *e, size_t i) {
     const KAst *ast = e->ast;
     if (i > 0 && (k_em_text_is(k_em_tok(ast, i - 1), ".") || k_em_text_is(k_em_tok(ast, i - 1), "->"))) return NULL;

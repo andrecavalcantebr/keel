@@ -13,6 +13,8 @@
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT" || exit 2
+TMPD=$(mktemp -d)
+trap 'rm -rf "$TMPD"' EXIT
 MODE=${1:-check}
 DIR=${2:-}
 
@@ -20,16 +22,16 @@ warnings_file=tools/agents/warnings.baseline
 
 build() {
     make -s -C tools/cgen clean >/dev/null 2>&1
-    make -C tools/cgen -j8 >/tmp/agents_build.$$ 2>&1 || {
-        echo "FAIL build"; grep -E 'error' /tmp/agents_build.$$ | head -20; rm -f /tmp/agents_build.$$; exit 1; }
-    n=$(grep -c 'warning:' /tmp/agents_build.$$)
+    make -C tools/cgen -j8 >$TMPD/agents_build 2>&1 || {
+        echo "FAIL build"; grep -E 'error' $TMPD/agents_build | head -20; rm -f $TMPD/agents_build; exit 1; }
+    n=$(grep -c 'warning:' $TMPD/agents_build)
     base=$(cat "$warnings_file" 2>/dev/null || echo 0)
     if [ "$n" -gt "$base" ]; then
-        echo "FAIL build: $n warnings, the baseline is $base"; grep 'warning:' /tmp/agents_build.$$ | head -20
-        rm -f /tmp/agents_build.$$; exit 1
+        echo "FAIL build: $n warnings, the baseline is $base"; grep 'warning:' $TMPD/agents_build | head -20
+        rm -f $TMPD/agents_build; exit 1
     fi
     echo "ok   build ($n warnings, baseline $base)"
-    rm -f /tmp/agents_build.$$
+    rm -f $TMPD/agents_build
 }
 
 snapshot() {
@@ -47,14 +49,14 @@ snapshot() {
 }
 
 build
-make -C tools/cgen check >/tmp/agents_check.$$ 2>&1
+make -C tools/cgen check >$TMPD/agents_check 2>&1
 rc=$?
-if [ $rc -ne 0 ] || grep -qE '^(FAIL|fail)' /tmp/agents_check.$$; then
-    echo "FAIL make check"; grep -vE '^ok' /tmp/agents_check.$$ | grep -iE 'fail|error' | head -20
-    rm -f /tmp/agents_check.$$; exit 1
+if [ $rc -ne 0 ] || grep -qE '^(FAIL|fail)' $TMPD/agents_check; then
+    echo "FAIL make check"; grep -vE '^ok' $TMPD/agents_check | grep -iE 'fail|error' | head -20
+    rm -f $TMPD/agents_check; exit 1
 fi
-echo "ok   make check ($(grep -c '^ok' /tmp/agents_check.$$) lines ok)"
-rm -f /tmp/agents_check.$$
+echo "ok   make check ($(grep -c '^ok' $TMPD/agents_check) lines ok)"
+rm -f $TMPD/agents_check
 
 g=$(cd golden && ./run.sh 2>&1 | tail -1)
 case "$g" in *" 0 fail"*) echo "ok   golden: $g" ;; *) echo "FAIL golden: $g"; exit 1 ;; esac
@@ -68,12 +70,12 @@ compare)
     [ -n "$DIR" ] && [ -d "$DIR" ] || { echo "usage: verify.sh compare DIR (taken before)"; exit 2; }
     now=$(mktemp -d)
     snapshot "$now" >/dev/null
-    if diff -r "$DIR" "$now" >/tmp/agents_diff.$$; then
+    if diff -r "$DIR" "$now" >$TMPD/agents_diff; then
         echo "ok   behaviour identical to $DIR"
     else
-        echo "FAIL behaviour changed:"; head -40 /tmp/agents_diff.$$; rm -rf "$now" /tmp/agents_diff.$$; exit 1
+        echo "FAIL behaviour changed:"; head -40 $TMPD/agents_diff; rm -rf "$now" $TMPD/agents_diff; exit 1
     fi
-    rm -rf "$now" /tmp/agents_diff.$$ ;;
+    rm -rf "$now" $TMPD/agents_diff ;;
 *) echo "unknown mode $MODE"; exit 2 ;;
 esac
 echo "ALL OK"

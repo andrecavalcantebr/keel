@@ -33,7 +33,11 @@ if [ ! -d "$dest/.git" ]; then
     git -C "$dest" init -q
     echo "git init in $dest"
 fi
-git -C "$dest" add -A
+# only what was copied: whatever else is pending in a destination that is already a repository
+# must not ride along in this commit
+(cd "$source_dir" && find . -type f -not -path './.git/*' -print) | while read -r f; do
+    git -C "$dest" add -- "$f"
+done
 if git -C "$dest" diff --cached --quiet; then
     echo "nothing changed."
 else

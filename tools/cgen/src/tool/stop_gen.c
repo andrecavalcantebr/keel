@@ -19,6 +19,17 @@
 #include "engine/names.h"
 
 
+/* the sources the depfile will list (cgen-tool-spec §4.5): refused, not cut, past CGEN_SOURCES_CAP */
+int cgen_record_sources(void *tool, CgenUnits *units) {
+    size_t n = cgen_loader_sources(tool, units->sources, CGEN_SOURCES_CAP);
+    if (n > CGEN_SOURCES_CAP) {
+        fprintf(stderr, "cgen: error: the module reaches %zu sources, more than the depfile holds (%d); adjust CGEN_SOURCES_CAP [implementation-limit]\n", n, CGEN_SOURCES_CAP);
+        return 2;
+    }
+    units->source_count = n;
+    return 0;
+}
+
 static bool absolute(const char *path, char *out, size_t cap) {
     if (path[0] == '/') return cgen_path_normalize(path, out, cap);
     char cwd[4096], joined[8192];
@@ -440,6 +451,7 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
     cgen_loader_report(tool, &sink);
     int rc = 1;
     if (result == K_LOAD_NOT_FOUND) { fprintf(stderr, "cgen: error: cannot read source '%s' [source-not-found]\n", path); rc = 2; }
+    if (result == K_LOAD_ERROR && k_diag_count(&sink, K_ERROR) == 0) rc = 2;   /* the read said why (tool.c, Q3) */
     if (result == K_LOAD_OK && module && k_diag_count(&sink, K_ERROR) == 0) {
         KModule *prelude = NULL;
         KLoadResult pr = cgen_load(tool, k_diag_text("keel"), &prelude);
@@ -484,7 +496,7 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
                 size_t rl = k_mangle_path(mod, ".c", (keel_slice_char){ sizeof rel, rel });
                 if (rl >= sizeof rel || snprintf(units->unit, sizeof units->unit, "%s/%.*s", dest, (int)rl, rel) >= (int)sizeof units->unit) rc = write_failed(dest);
                 units->entry[0] = '\0';
-                units->source_count = cgen_loader_sources(tool, units->sources, CGEN_SOURCES_CAP);
+                if (cgen_record_sources(tool, units)) rc = 2;
                 if (!rc && main_module) {
                     rl = k_mangle_entry(mod, (keel_slice_char){ sizeof rel, rel });
                     if (rl >= sizeof rel || snprintf(units->entry, sizeof units->entry, "%s/%.*s", dest, (int)rl, rel) >= (int)sizeof units->entry) rc = write_failed(dest);
@@ -616,7 +628,7 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
             }
         }
     }
-    if (!rc && units) units->source_count = cgen_loader_sources(tool, units->sources, CGEN_SOURCES_CAP);
+    if (!rc && units && cgen_record_sources(tool, units)) rc = 2;
     cgen_loader_destroy(tool);
     return rc;
 }

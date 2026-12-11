@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "tool/memory.h"
 #include "tool/cli_limits.h"
@@ -45,7 +46,7 @@ static void print_help(void) {
         "  --parallel-lowering=<auto|serie|openmp>\n"
         "                                execution mechanism for parallel (default: auto)\n"
         "  --profile=<auto|c11|c23>      C standard of the generated code (default: auto)\n"
-        "  -f                            force regeneration, ignoring timestamps\n"
+        "  -f                            write every generated file, even if unchanged\n"
         "  -Wno-<name>                   silence the warning or info <name> of the language\n"
         "  -Werror                       make the language's warnings errors (also forwarded to the C compiler)\n"
         "  --cgen-version                print the cgen version and exit\n"
@@ -303,7 +304,14 @@ int main(int argc, char *argv[]) {
     if (k_file_count == 1 && stop_after && strcmp(stop_after,"lex") == 0) {
         result=cgen_stop_after_lex(&arena,k_file,output);
     } else if (k_file_count == 1) {
-        char *base=cgen_resolve_base_dir(&arena,base_dir);
+        /* the source first: a binary with no base beside it (the development one) must still say that
+           `nope.k` is missing, not that the base is */
+        struct stat src_st;
+        char *base = NULL;
+        if (stat(k_file, &src_st) != 0 || !S_ISREG(src_st.st_mode)) {
+            fprintf(stderr, "cgen: error: cannot read source '%s' [source-not-found]\n", k_file);
+            result = 2;
+        } else base = cgen_resolve_base_dir(&arena, base_dir);
         if (!base) result=2;
         else if (stop_after && strcmp(stop_after,"parse") == 0)
             result=cgen_stop_after_parse(&arena,k_file,roots,root_count,base,output);

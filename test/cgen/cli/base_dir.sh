@@ -38,8 +38,11 @@ elif ! echo "$out" | grep -q "cannot read source"; then
 fi
 
 # --- explicit --base-dir, no keel.k: base-not-found ---
+# The source must exist: the source is checked before the base (revision 03, Q10; see
+# missing_source_first.sh), so a missing hello.k would be reported instead of the base.
+printf 'module hello;\n' > "$WORK/hello.k"
 mkdir -p "$WORK/bad"
-out=$("$CGEN" --base-dir "$WORK/bad" hello.k 2>&1)
+out=$("$CGEN" --base-dir "$WORK/bad" "$WORK/hello.k" 2>&1)
 code=$?
 if [ "$code" != 2 ]; then
     fail "explicit invalid base-dir: exit code $code, want 2"
@@ -62,7 +65,7 @@ fi
 # --- default resolution, synthetic install tree WITHOUT keel.k ---
 mkdir -p "$WORK/badinstall/bin" "$WORK/badinstall/lib/base"
 cp "$CGEN" "$WORK/badinstall/bin/cgen"
-out=$("$WORK/badinstall/bin/cgen" hello.k 2>&1)
+out=$("$WORK/badinstall/bin/cgen" "$WORK/hello.k" 2>&1)
 code=$?
 if [ "$code" != 2 ]; then
     fail "default missing base: exit code $code, want 2"

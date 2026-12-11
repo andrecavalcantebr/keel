@@ -71,6 +71,7 @@ static int fuse_depfile(const char *path, const char *target, bool compiler_wrot
         if (f) {
             fseek(f, 0, SEEK_END);
             long sz = ftell(f);
+            if (sz < 0) { fclose(f); return 2; }
             fseek(f, 0, SEEK_SET);
             text = malloc((size_t)sz + 1);
             if (!text || fread(text, 1, (size_t)sz, f) != (size_t)sz) { fclose(f); free(text); return 2; }

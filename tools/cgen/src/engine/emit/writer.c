@@ -53,7 +53,13 @@ bool k_emit_at(KWriter *w, size_t src_line, keel_slice_char text) {
         put_s(&o, "#line ");
         put_uint(&o, src_line);
         put_s(&o, " \"");
-        for (size_t i = 0; i < w->src_path.len; i++) put_c(&o, w->src_path.ptr[i]);
+        /* inside the string literal, `\u00e9` would read as a character and `\n` as a newline: the
+         * path (a module may be named with a universal character name) goes out with `\` and `"` escaped */
+        for (size_t i = 0; i < w->src_path.len; i++) {
+            char ch = w->src_path.ptr[i];
+            if (ch == '\\' || ch == '"') put_c(&o, '\\');
+            put_c(&o, ch);
+        }
         put_s(&o, "\"\n");
         w->n = o.n;
     }

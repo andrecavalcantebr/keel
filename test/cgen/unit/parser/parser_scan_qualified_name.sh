@@ -13,7 +13,7 @@ TESTMAIN=test/cgen/unit/parser/parser_scan_qualified_name_main.c
 # reads like a test failure. `$SRC` may name more than one file, and an
 # empty one (a task not yet accepted) is fine: it compiles to nothing.
 ENGINE_DEPS=""
-for f in $(find tools/cgen/src/engine -name '*.c' | sort); do
+for f in $(find tools/cgen/src/engine tools/cgen/gen-k/engine -name '*.c' | sort); do
     case " $SRC " in *" $f "*) continue ;; esac
     ENGINE_DEPS="$ENGINE_DEPS $f"
 done
@@ -21,7 +21,7 @@ done
 BIN=$(mktemp)
 trap 'rm -f "$BIN"' EXIT
 
-gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -Wall -Wextra \
+gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -Wall -Wextra \
     -fsanitize=address,undefined -fno-sanitize-recover=all -g -O0 \
     "$SRC" $ENGINE_DEPS "$TESTMAIN" -o "$BIN" || {
     echo "FAIL: compile error"

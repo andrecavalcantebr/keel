@@ -26,7 +26,7 @@ dist:
 	cp -r base/. $(DIST)/lib/base/
 	sha256sum -c $(HULL_ARCHIVE).sha256
 	tar -xzf $(HULL_ARCHIVE) -C $(DIST)/lib/extra/
-	cp -r tools/cgen/src tools/cgen/gen $(DIST)/lib/src/
+	cp -r tools/cgen/src tools/cgen/gen tools/cgen/gen-k $(DIST)/lib/src/
 	cp tools/dist/build.sh $(DIST)/lib/src/
 	cp tools/dist/install.sh tools/dist/uninstall.sh $(DIST)/
 	cp tools/dist/README.md $(DIST)/INSTALL.md

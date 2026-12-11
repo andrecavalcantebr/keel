@@ -23,7 +23,7 @@ int cgen_stop_after_lex(keel_arena *arena, const char *path, const char *out) {
 
     /* the first pass only sizes: the dump, and how many diagnostics */
     KDiagnosticSink counter;
-    k_diag_init(&counter, NULL, 0);
+    diag_init(&counter, NULL, 0);
     size_t need = k_parser_keel(input, none, &counter);
     size_t ndiag = counter.count[K_INFO] + counter.count[K_WARNING] + counter.count[K_ERROR];
 
@@ -33,7 +33,7 @@ int cgen_stop_after_lex(keel_arena *arena, const char *path, const char *out) {
         return 2;
     }
     KDiagnosticSink sink;
-    k_diag_init(&sink, items, ndiag);
+    diag_init(&sink, items, ndiag);
     keel_slice_char output = { need, dump };
     k_parser_keel(input, output, &sink);
 
@@ -53,7 +53,7 @@ int cgen_stop_after_lex(keel_arena *arena, const char *path, const char *out) {
         }
     }
 
-    int status = k_diag_count(&sink, K_ERROR) > 0 ? 1 : 0;
+    int status = diag_count(&sink, K_ERROR) > 0 ? 1 : 0;
     if (out == NULL || status == 0) {
         int w = cgen_write_output(out, text, at);
         if (w) status = w;

@@ -57,21 +57,21 @@ static KLoadResult limit(CgenTool *t, CgenModuleEntry *e, size_t before, const c
 static KLoadResult failure(CgenTool *t, CgenModuleEntry *e, KDiagId id,
                            size_t before) {
     e->state = CGEN_FAILED;
-    if (k_diag_count(t->diag, K_ERROR) == before) {
+    if (diag_count(t->diag, K_ERROR) == before) {
         keel_slice_char at = e->ast.source.ptr ? e->ast.source : e->module.name;
         if (e->ast.error_token < e->ast.tokens.len)
             at = keel_buffer_KLexeme_ptr(&e->ast.tokens, e->ast.error_token)->token;
-        k_diag_emit(t->diag,id,at,(KDiagArgs){{e->module.name}});
+        diag_emit(t->diag,id,at,(KDiagArgs){{e->module.name}});
     }
     return K_LOAD_ERROR;
 }
 static KLoadResult limit(CgenTool *t, CgenModuleEntry *e, size_t before, const char *what) {
     e->state = CGEN_FAILED;
-    if (k_diag_count(t->diag, K_ERROR) == before) {
+    if (diag_count(t->diag, K_ERROR) == before) {
         keel_slice_char at = e->ast.source.ptr ? e->ast.source : e->module.name;
         if (e->ast.error_token < e->ast.tokens.len)
             at = keel_buffer_KLexeme_ptr(&e->ast.tokens, e->ast.error_token)->token;
-        k_diag_emit(t->diag, K_DIAG_CAPACITY, at, (KDiagArgs){{ k_diag_text(what) }});
+        diag_emit(t->diag, K_DIAG_CAPACITY, at, (KDiagArgs){{ diag_text(what) }});
     }
     return K_LOAD_ERROR;
 }
@@ -138,7 +138,7 @@ static bool check_stem(CgenTool *t, const char *path, keel_slice_char at) {
     if (len < 3 || strcmp(base + len - 2, ".k") != 0) return true;
     keel_slice_char stem = { len - 2, (char *)base };
     if (!k_token_is_ident(stem)) {
-        k_diag_emit(t->diag, K_DIAG_INVALID_STEM, at, (KDiagArgs){{ stem }});
+        diag_emit(t->diag, K_DIAG_INVALID_STEM, at, (KDiagArgs){{ stem }});
         return false;
     }
     char dir[4096];
@@ -153,7 +153,7 @@ static bool check_stem(CgenTool *t, const char *path, keel_slice_char at) {
         if (strcmp(x->d_name, base) != 0 && strcasecmp(x->d_name, base) == 0) {
             string other = cgen_string_dup(t->arena, x->d_name, strlen(x->d_name));
             if (other.ptr)
-                k_diag_emit(t->diag, K_DIAG_CASE_AMBIGUOUS_STEM, at,
+                diag_emit(t->diag, K_DIAG_CASE_AMBIGUOUS_STEM, at,
                             (KDiagArgs){{ (keel_slice_char){ len, (char *)base }, (keel_slice_char){ other.len, other.ptr } }});
             ok = false;
         }
@@ -175,10 +175,10 @@ size_t cgen_loader_sources(void *v, const char **out, size_t cap) {
 
 static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path,
                              long long mtime, KModule **out, const keel_slice_char *given) {
-    size_t before=k_diag_count(t->diag,K_ERROR);
+    size_t before=diag_count(t->diag,K_ERROR);
     CgenModuleEntry *e=CGEN_NEW(t->arena,CgenModuleEntry,1);
     if(!e) {
-        k_diag_emit(t->diag,K_DIAG_CAPACITY,k_diag_text("module entry"),(KDiagArgs){{k_diag_text("the arena has no room for another module: import fewer modules, or raise CGEN_ARENA_CAPACITY and rebuild the cgen")}});
+        diag_emit(t->diag,K_DIAG_CAPACITY,diag_text("module entry"),(KDiagArgs){{diag_text("the arena has no room for another module: import fewer modules, or raise CGEN_ARENA_CAPACITY and rebuild the cgen")}});
         return K_LOAD_ERROR;
     }
     e->path=cgen_string_dup(t->arena,path,strlen(path));
@@ -203,7 +203,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
     if(!e->ast.tokens.ptr||!e->ast.nodes.ptr)return limit(t,e,before,"the arena has no room for this module's token and node tables: import fewer modules, or raise CGEN_ARENA_CAPACITY and rebuild the cgen");
     e->ast.tokens.len=count;
     k_lexemes(e->ast.source,e->ast.tokens.ptr,count,t->diag);
-    if(k_diag_count(t->diag,K_ERROR)>before)return failure(t,e,K_DIAG_LOAD_FAILED,before);
+    if(diag_count(t->diag,K_ERROR)>before)return failure(t,e,K_DIAG_LOAD_FAILED,before);
     if(!k_check_delimiters(&e->ast,t->diag))return failure(t,e,K_DIAG_LOAD_FAILED,before);
     {
         keel_slice_char at=e->ast.source.len?(keel_slice_char){1,e->ast.source.ptr}:e->module.name;
@@ -212,7 +212,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
         if(!count||keel_buffer_KLexeme_ptr(&e->ast.tokens,0)->directive||
            !k_token_spelled(keel_buffer_KLexeme_ptr(&e->ast.tokens,0)->token,"module")) {
             if(count)at=keel_buffer_KLexeme_ptr(&e->ast.tokens,0)->token;
-            k_diag_emit(t->diag,K_DIAG_MISSING_MODULE,at,(KDiagArgs){{at}});
+            diag_emit(t->diag,K_DIAG_MISSING_MODULE,at,(KDiagArgs){{at}});
             return failure(t,e,K_DIAG_LOAD_FAILED,before);
         }
     }
@@ -224,7 +224,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
            one nor closes a block (unexpected-eof) */
         const KLexeme *last=count?keel_buffer_KLexeme_ptr(&e->ast.tokens,count-1):NULL;
         if(last&&!last->directive&&!k_token_is_punct(last->token,";")&&!k_token_is_punct(last->token,"}"))
-            k_diag_emit(t->diag,K_DIAG_UNEXPECTED_EOF,last->token,(KDiagArgs){{last->token}});
+            diag_emit(t->diag,K_DIAG_UNEXPECTED_EOF,last->token,(KDiagArgs){{last->token}});
         return failure(t,e,K_DIAG_PARSE_FAILED,before);
     }
     KAstNode *mod=keel_buffer_KAstNode_ptr(&e->ast.nodes, e->ast.module);
@@ -234,13 +234,13 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
        `module-path-mismatch` against an empty name would mislead
        (cf. design/analise-qualidade-codigo-compilador-02.md, B2). */
     if(name.len==0) {
-        k_diag_emit(t->diag,K_DIAG_SOURCE_OUTSIDE_ROOTS,declared,(KDiagArgs){{k_diag_text(path)}});
+        diag_emit(t->diag,K_DIAG_SOURCE_OUTSIDE_ROOTS,declared,(KDiagArgs){{diag_text(path)}});
         return failure(t,e,K_DIAG_LOAD_FAILED,before);
     }
     char declared_name[4096];
     size_t declared_size=k_name_normalize(declared,(keel_slice_char){sizeof declared_name,declared_name});
     if(declared_size==SIZE_MAX||!k_symtab_same_name(name,(keel_slice_char){declared_size,declared_name})) {
-        k_diag_emit(t->diag,K_DIAG_MODULE_PATH_MISMATCH,declared,(KDiagArgs){{e->module.name,declared}});
+        diag_emit(t->diag,K_DIAG_MODULE_PATH_MISMATCH,declared,(KDiagArgs){{e->module.name,declared}});
         return failure(t,e,K_DIAG_LOAD_FAILED,before);
     }
     /* Imports contribute at most their exports plus qualifier and alias.
@@ -259,14 +259,14 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
         KLoadResult x=cgen_load(t,span(&e->ast,n->name_first,n->name_end),&m);
         if(x==K_LOAD_OK||x==K_LOAD_ALREADY)capacity+=m->symbol_count+2;
     }
-    if(!k_symtab_same_name(name,k_diag_text("keel"))) {
-        KModule *m=NULL;KLoadResult x=cgen_load(t,k_diag_text("keel"),&m);
+    if(!k_symtab_same_name(name,diag_text("keel"))) {
+        KModule *m=NULL;KLoadResult x=cgen_load(t,diag_text("keel"),&m);
         if(x==K_LOAD_OK||x==K_LOAD_ALREADY)capacity+=m->symbol_count+1;
     }
     /* From here on, the errors that count are this module's own. The imports are loaded: one that could not be
        used makes k_resolve_imports fail, and the analysis diagnostics of one that loaded (role-missing, say)
        say nothing about its interface, so they must not stop this module's analysis. */
-    size_t own=k_diag_count(t->diag,K_ERROR);
+    size_t own=diag_count(t->diag,K_ERROR);
     if(capacity>SIZE_MAX/sizeof(KSymbol)) {t->active=parent;return limit(t,e,before,"the symbol table of this module and its imports is too large to allocate: import fewer modules");}
     KSymbol *storage=CGEN_NEW(t->arena,KSymbol,capacity);
     if(!storage) {t->active=parent;return limit(t,e,own,"the arena has no room for the symbol table of this module and its imports: import fewer modules, or raise CGEN_ARENA_CAPACITY and rebuild the cgen");}
@@ -274,7 +274,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
     KLoader loader={cgen_load,t};
     bool ok=storage && k_resolve_imports(&e->ast,&loader,&e->symbols,t->diag);
     t->active=parent;
-    if(!ok||k_diag_count(t->diag,K_ERROR)>own)return failure(t,e,K_DIAG_LOAD_FAILED,before);   /* an import that failed already said why */
+    if(!ok||diag_count(t->diag,K_ERROR)>own)return failure(t,e,K_DIAG_LOAD_FAILED,before);   /* an import that failed already said why */
     /* Bind generic parameters before collecting declarations. */
     for(size_t i=mod->type_first;i<mod->type_end;i++)
         if(k_token_is_ident(keel_buffer_KLexeme_ptr(&e->ast.tokens, i)->token))
@@ -283,12 +283,12 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
     if(!k_collect_ast(&e->ast,&e->symbols)) {
         if(e->ast.error_is_tags_limit) {
             keel_slice_char at=keel_buffer_KLexeme_ptr(&e->ast.tokens,e->ast.error_token)->token;
-            k_diag_emit(t->diag,K_DIAG_TAGS_LIMIT_EXCEEDED,at,(KDiagArgs){{at,k_diag_text(K_TAGS_MAX_ITEMS_TEXT)}});
+            diag_emit(t->diag,K_DIAG_TAGS_LIMIT_EXCEEDED,at,(KDiagArgs){{at,diag_text(K_TAGS_MAX_ITEMS_TEXT)}});
             return failure(t,e,K_DIAG_LOAD_FAILED,own);
         }
         if(e->ast.error_is_extent_limit) {
             keel_slice_char at=keel_buffer_KLexeme_ptr(&e->ast.tokens,e->ast.error_token)->token;
-            k_diag_emit(t->diag,K_DIAG_EXTENT_LIMIT_EXCEEDED,at,(KDiagArgs){{at,k_diag_text(K_EXTENT_MAX_DIMS_TEXT)}});
+            diag_emit(t->diag,K_DIAG_EXTENT_LIMIT_EXCEEDED,at,(KDiagArgs){{at,diag_text(K_EXTENT_MAX_DIMS_TEXT)}});
             return failure(t,e,K_DIAG_LOAD_FAILED,own);
         }
         {   const char *what=k_scan_limit_hit();
@@ -331,7 +331,7 @@ KLoadResult cgen_load(void *v, keel_slice_char name, KModule **out) {
     CgenTool *t=v;*out=NULL;
     char canonical[4096];
     size_t length=k_name_normalize(name,(keel_slice_char){sizeof canonical,canonical});
-    if(length==SIZE_MAX){k_diag_emit(t->diag,K_DIAG_LOAD_FAILED,name,(KDiagArgs){{name}});return K_LOAD_ERROR;}
+    if(length==SIZE_MAX){diag_emit(t->diag,K_DIAG_LOAD_FAILED,name,(KDiagArgs){{name}});return K_LOAD_ERROR;}
     name=(keel_slice_char){length,canonical};
     CgenModuleEntry *e=find(t,name);
     KLoadResult result;
@@ -355,19 +355,19 @@ KLoadResult cgen_load_path(void *v,const char *path,const char *name,KModule **o
     struct stat st;*out=NULL;
     ((CgenTool *)v)->entry=path;
     if(stat(path,&st)!=0) return K_LOAD_NOT_FOUND;
-    return load_file(v,k_diag_text(name),path,(long long)st.st_mtime,out,NULL);
+    return load_file(v,diag_text(name),path,(long long)st.st_mtime,out,NULL);
 }
 KLoadResult cgen_load_text(void *v,const char *label,const char *name,keel_slice_char text,KModule **out) {
     *out=NULL;
     ((CgenTool *)v)->entry=label;
-    return load_file(v,k_diag_text(name),label,0,out,&text);
+    return load_file(v,diag_text(name),label,0,out,&text);
 }
 void cgen_loader_init(void *v,keel_arena *arena,const char *const *roots,int n,KDiagnosticSink *diag,KLoader *out) {
     CgenTool *t=v;memset(t,0,sizeof *t);t->arena=arena;t->root_count=0;
     t->diag=diag;*out=(KLoader){cgen_load,t};
     if(n<0 || n>CGEN_SEARCH_ROOTS_CAP) {
         fprintf(stderr,"cgen: error: search roots exceed configured limit %d; adjust CGEN_CLI_ROOTS_CAP [implementation-limit]\n",CGEN_SEARCH_ROOTS_CAP);
-        k_diag_emit(diag,K_DIAG_CAPACITY,k_diag_text(""),(KDiagArgs){{k_diag_text("more than 128 search roots (`-I` and the current directory): the cgen holds 128; adjust CGEN_CLI_ROOTS_CAP and rebuild the cgen")}});
+        diag_emit(diag,K_DIAG_CAPACITY,diag_text(""),(KDiagArgs){{diag_text("more than 128 search roots (`-I` and the current directory): the cgen holds 128; adjust CGEN_CLI_ROOTS_CAP and rebuild the cgen")}});
         return;
     }
     t->root_count=n;
@@ -392,6 +392,6 @@ void cgen_loader_report(void *v,const KDiagnosticSink *sink) {
         if(item.severity==K_INFO&&owner&&t->entry&&strcmp(str_cstr(owner->path),t->entry)!=0)continue;
         KDiagnosticSink one={.items=&item,.len=1};
         if(owner)cgen_report(str_cstr(owner->path),owner->ast.source,&one);
-        else {item.at=k_diag_text("");cgen_report("cgen",item.at,&one);}
+        else {item.at=diag_text("");cgen_report("cgen",item.at,&one);}
     }
 }

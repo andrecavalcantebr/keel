@@ -224,7 +224,7 @@ int main(int argc, char *argv[]) {
                 f_flag = true;
             } else if (strcmp(w, "-Werror") == 0) {
                 /* both sides: the keel warnings become errors, and the C compiler's too (tool spec §7) */
-                k_diag_werror(true);
+                diag_werror(true);
                 ARG_ROOM(1);
                 passthrough[passthrough_count++] = w;
             } else if (strncmp(w, "-Wno-", 5) == 0 || (strncmp(w, "-W", 2) == 0 && w[2] != '\0')) {
@@ -232,8 +232,8 @@ int main(int argc, char *argv[]) {
                  * forwarded (the gcc refuses an option it does not know); any other name goes to the cc */
                 KDiagId id;
                 bool no = strncmp(w, "-Wno-", 5) == 0;
-                if (k_diag_by_name(w + (no ? 5 : 2), &id)) {
-                    if (no) k_diag_mute(id);
+                if (diag_by_name(w + (no ? 5 : 2), &id)) {
+                    if (no) diag_mute(id);
                 } else {
                     ARG_ROOM(1);
                     passthrough[passthrough_count++] = w;

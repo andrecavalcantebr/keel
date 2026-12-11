@@ -152,13 +152,13 @@ static size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
             if (commas || !*elem) return close + 1;
             keel_slice_char group = { (size_t)(isl_tok(a, close).ptr - isl_tok(a, open).ptr) + 1, isl_tok(a, open).ptr };
             if (k->rank > 1) {
-                isl_diag3(c, K_DIAG_FLAT_VIEW_OF_N_DIM_ARRAY, name, k_diag_text("as_slice"), group, k->dims);
+                isl_diag3(c, K_DIAG_FLAT_VIEW_OF_N_DIM_ARRAY, name, diag_text("as_slice"), group, k->dims);
                 return close + 1;
             }
             const KModule *am = isl_module_by_name(a->symbols, "keel.array");
-            Sig sig = am && isl_ast_of(c, am) ? isl_find_verb(isl_ast_of(c, am), k_diag_text("as_slice"), 3) : (Sig){0};
+            Sig sig = am && isl_ast_of(c, am) ? isl_find_verb(isl_ast_of(c, am), diag_text("as_slice"), 3) : (Sig){0};
             if (!sig.found) {
-                isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, name, path, k_diag_text("Sliceable"), k_diag_text("length, as_slice"));
+                isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, name, path, diag_text("Sliceable"), diag_text("length, as_slice"));
                 return close + 1;
             }
             /* the call takes the instance `keel.array <elem>`, as a verb of keel.array does
@@ -253,7 +253,7 @@ static size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
     if (range == SIZE_MAX && dims) {
         /* the vector accessor `ptr(x, size_t idx[static N])`, N the instance's `dim` and the
            number of indices written (spec §4.5, item 1; the symbol takes the rank suffix) */
-        Sig sig = isl_find_verb(home, k_diag_text("ptr"), 2);
+        Sig sig = isl_find_verb(home, diag_text("ptr"), 2);
         isl_put_str(&tx, " \xe2\x86\x92 ");
         isl_put_str(&tx, k->symbol);
         isl_put_str(&tx, "_ptr");
@@ -273,7 +273,7 @@ static size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
         /* x[i] is *ptr(x, i); x[i, j] is *ptr(x, idx) with a vector of indices, and a
            module with no `dim` declares none (spec §4.5, item 1) */
         isl_put_str(&tx, " \xe2\x86\x92 ");
-        if (commas || !isl_container_verb_in(prefix, k, home, k_diag_text("ptr"), 2, &tx, &adapt)) {
+        if (commas || !isl_container_verb_in(prefix, k, home, diag_text("ptr"), 2, &tx, &adapt)) {
             isl_diag3(c, K_DIAG_NO_PTR_FOR_ARITY, name, path, text, none);
             return close + 1;
         }
@@ -287,9 +287,9 @@ static size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
         isl_put_source(&tx, isl_tok(a, open).ptr + 1, isl_tok(a, close).ptr);
         isl_put_str(&tx, " \xe2\x86\x92 ");
         bool ignored = false;
-        if (!isl_container_verb_in(prefix, k, home, k_diag_text("as_slice"), 3, &tx, &adapt) ||
-            (!high && (isl_put_str(&tx, " "), !isl_container_verb_in(prefix, k, home, k_diag_text("length"), 1, &tx, &ignored)))) {
-            isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, name, path, k_diag_text("Sliceable"), k_diag_text("length, as_slice"));
+        if (!isl_container_verb_in(prefix, k, home, diag_text("as_slice"), 3, &tx, &adapt) ||
+            (!high && (isl_put_str(&tx, " "), !isl_container_verb_in(prefix, k, home, diag_text("length"), 1, &tx, &ignored)))) {
+            isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, name, path, diag_text("Sliceable"), diag_text("length, as_slice"));
             return close + 1;
         }
     }

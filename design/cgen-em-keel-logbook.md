@@ -221,3 +221,53 @@ escrita entre `len` e `cap` como achado; (iv) só então aposentar `tools/transf
 Como o achado A era bug e não fronteira, `instance` sobre um tipo declarado no próprio
 módulo já funciona; para os tipos C do motor (`import_c`) continua valendo a instância por
 uso, numa função-âncora.
+
+## Fase 1 — o piloto: `diag` (0.6.0, 2026-12-11)
+
+O primeiro módulo do motor em keel, para responder ao que o resto vai repetir (plano §4,
+Fase 1, item 1). `diag` (63 linhas de C, uma tabela por X-macro e sete funções) por ser a
+folha mais baixa: quase todo o resto do `cgen` o inclui, e ele quase nada inclui. Saiu em
+2026-12-11, sozinho, antes de qualquer cartão para os Haiku: o piloto é integração
+(Makefile, testes, nomes), e a regra do projeto é escrever integração direto.
+
+- **O que portou.** `src/engine/diag.c` → `src/engine/diag.k` (nível 1: o C continua o
+  mesmo, as funções ganham `pub` e o nome sem prefixo; `static` e as tabelas de X-macro
+  ficam como estão). O cabeçalho à mão `diag.h` virou `diag_types.h` (só tipos e tabelas
+  X-macro); o `diag.h` que os `.c` incluem agora é o gerado, com as assinaturas.
+- **Como o C gerado entra no build** (D7). `make -C tools/cgen` passa por um alvo `kgen`
+  antes dos objetos: cada `src/**/*.k` é gerado em `gen-k/` (ignorado pelo git) pelo estágio
+  0 (`STAGE0`, padrão `cgen` no `PATH`). Sem estágio 0, o `Makefile` copia o mesmo C de
+  `bootstrap/`, versionado (D1 b), de modo que `git clone && make` só pede um compilador C.
+  `make -C tools/cgen bootstrap` renova a cópia, e `test/cgen/bootstrap.sh` (na suíte)
+  falha se ela ficar velha. Os alvos `release` e `asan` e o `make dist` (`tools/dist/build.sh`)
+  passam por `gen-k/` também.
+- **Dificuldades (cada uma vira lição abaixo).**
+  1. O nome C de uma função `pub` é *módulo + nome*: `k_diag_emit` em `module diag` sairia
+     `diag_k_diag_emit`. Em keel o nome certo é `emit`, e o C é `diag_emit`; as 135 chamadas
+     de fora mudaram de nome por `sed` (aviso do compilador não apanha chamada esquecida em
+     C, o ligador sim). O plano D3 dizia "sem renomeação em massa"; para um módulo que sai
+     de C, a renomeação é o preço, e é mecânica.
+  2. A raiz do módulo é a pasta do arquivo (`-I src/engine`): `src/engine/diag.k` é o módulo
+     `diag`, e não `engine.diag` (este geraria `engine_diag_emit`). `--dest-dir
+     gen-k/engine` mantém o `#include "engine/diag.h"` de quem já inclui.
+  3. Uma variável de arquivo com tipo C (`const KDiagEntry k_diags[...]`) é lida como
+     variável keel e ganha o prefixo (`diag_k_diags`) e `extern` no `.h`: virou `pub const
+     KDiagEntry table[...]`, usada como `diag_table`. Uma variável `static` com o mesmo
+     nome de uma função `pub` (`werror`) colide, pois as duas viram `diag_werror`.
+  4. O estágio 0 escreve um prelúdio `keel.type.h` ao lado do módulo; ele esconde o da base
+     do bootstrap em `gen/` (o mesmo nome, outro conteúdo) e o `outcome` do motor não
+     compila. O `Makefile` apaga o prelúdio gerado. Some quando a base real entrar (item 4).
+  5. 28 scripts de teste compilavam `find tools/cgen/src -name '*.c'`: passaram a incluir
+     `gen-k`. Um teste amarrado ao desenho de pastas quebra quando o desenho muda.
+- **O que funcionou sem surpresa.** X-macros, `#define`/`#undef` e inicializadores com
+  índice designado atravessam o `.k` como C. `import_c "engine/diag_types.h"` põe os tipos no
+  `.type.h`. O `#line` aponta para `diag.k`, como se queria.
+- **Métricas.** 63 → 76 linhas (os comentários dos protótipos, que moravam no `.h`, vieram
+  para junto de cada função). Suíte (unit cli lex parse gen diag golden docs) verde; `asan` e
+  `release` constroem.
+- **Lições.** (a) O primeiro módulo custa a infraestrutura, não o código: 20 minutos no
+  `diag.k`, o resto no `Makefile`, nos testes e na distribuição. (b) Em keel o prefixo do
+  módulo é do compilador: portar `k_x_y` é renomeá-lo `y` no módulo `x` e consertar as
+  chamadas, e quem fizer isso à mão num projeto grande perde uma tarde. Um projeto C que
+  já tem prefixo por módulo (como este) migra quase sem pensar; um que não tem, ganha o
+  prefixo de graça. (c) Variável de arquivo tem o mesmo prefixo que função.

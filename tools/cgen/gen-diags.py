@@ -3,7 +3,7 @@
 (diag-design [G1]): the catalog and the implementation cannot drift apart
 without breaking the build. The messages come from tools/cgen/diag-messages.md,
 which has a row for every identifier of keel-spec §6.2, of cgen-tool-spec §7.1
-and of the implementation's own (K_DIAG_TOOL in src/engine/diag.h), and is
+and of the implementation's own (K_DIAG_TOOL in src/engine/diag_types.h), and is
 generated into src/engine/diag_messages.def.
 
     python3 tools/cgen/gen-diags.py            # rewrite the files
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / 'keel-spec.md'
 TOOL_SPEC = ROOT / 'cgen-tool-spec.md'
 MESSAGES = ROOT / 'tools/cgen/diag-messages.md'
-DIAG_H = ROOT / 'tools/cgen/src/engine/diag.h'
+DIAG_H = ROOT / 'tools/cgen/src/engine/diag_types.h'
 OUT = ROOT / 'tools/cgen/src/engine/diag_catalog.def'
 OUT_MESSAGES = ROOT / 'tools/cgen/src/engine/diag_messages.def'
 SEVERITY = {'error': 'K_ERROR', 'warning': 'K_WARNING', 'info': 'K_INFO'}
@@ -61,7 +61,7 @@ def tool_ids():
 
 
 def engine_tool_names():
-    """K_DIAG_TOOL of diag.h: identifier -> enum name (not always the
+    """K_DIAG_TOOL of diag_types.h: identifier -> enum name (not always the
     identifier in capitals: unexpected-token is PARSE_FAILED)."""
     text = DIAG_H.read_text(encoding='utf-8')
     start = text.index('#define K_DIAG_TOOL')
@@ -173,7 +173,7 @@ reads:
   keel-spec.md §6.2             identifiers and severities of the language
   cgen-tool-spec.md §7.1        identifiers of the tool
   tools/cgen/diag-messages.md   the message and the English condition of each
-  src/engine/diag.h             K_DIAG_TOOL, the implementation's own
+  src/engine/diag_types.h       K_DIAG_TOOL, the implementation's own
 
 writes:
   src/engine/diag_catalog.def   X(NAME, "identifier", severity), no `debug` rows

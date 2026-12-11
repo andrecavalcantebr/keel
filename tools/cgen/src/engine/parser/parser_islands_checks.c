@@ -116,7 +116,7 @@ void isl_check_alias_types(Ctx *c) {
             bool typeish = s->kind == K_SYM_TYPE || s->kind == K_SYM_MODIFIER || s->kind == K_SYM_TAGS ||
                            s->kind == K_SYM_PROTOCOL;
             if (typeish && s->origin != m->origin && k_symtab_same_name(s->name, alias)) {
-                isl_diag3(c, K_DIAG_ALIAS_TYPE_COLLISION, alias, alias, s->origin ? s->origin->name : k_diag_text("this file"),
+                isl_diag3(c, K_DIAG_ALIAS_TYPE_COLLISION, alias, alias, s->origin ? s->origin->name : diag_text("this file"),
                       m->origin ? m->origin->name : alias);
                 break;
             }
@@ -214,7 +214,7 @@ void isl_check_arguments(Ctx *c, const KSpecifier *spec, KToken at) {
             const char *keel = arith ? k_c_words_primitive(run, n) : NULL;
             if (keel) {
                 keel_slice_char written = { (size_t)(run[n - 1].ptr + run[n - 1].len - run[0].ptr), (char *)run[0].ptr };
-                isl_diag3(c, K_DIAG_C_TYPE_SPELLING, at, written, k_diag_text(keel), k_diag_text(keel));
+                isl_diag3(c, K_DIAG_C_TYPE_SPELLING, at, written, diag_text(keel), diag_text(keel));
             }
         }
     }

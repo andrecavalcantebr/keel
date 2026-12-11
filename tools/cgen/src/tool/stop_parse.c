@@ -31,7 +31,7 @@ int cgen_stop_after_parse(keel_arena *arena,const char *path,const char *const *
     const char *search[CGEN_SEARCH_ROOTS_CAP];
     for(int i=0;i<n;i++)search[i]=roots[i];
     search[n++]=base;
-    KDiagnostic items[4096];KDiagnosticSink sink;k_diag_init(&sink,items,4096);
+    KDiagnostic items[4096];KDiagnosticSink sink;diag_init(&sink,items,4096);
     void *tool=cgen_alloc(arena,1,cgen_loader_size(),_Alignof(max_align_t),true,"loader");if(!tool)return 2;
     KLoader loader;cgen_loader_init(tool,arena,search,n,&sink,&loader);
     KModule *module=NULL;
@@ -39,8 +39,8 @@ int cgen_stop_after_parse(keel_arena *arena,const char *path,const char *const *
     cgen_loader_report(tool,&sink);
     int rc=1;
     if(result==K_LOAD_NOT_FOUND){fprintf(stderr,"cgen: error: cannot read source '%s' [source-not-found]\n",path);rc=2;}
-    if(result==K_LOAD_ERROR&&k_diag_count(&sink,K_ERROR)==0)rc=2;   /* the read said why (tool.c, Q3) */
-    if(result==K_LOAD_OK&&module&&k_diag_count(&sink,K_ERROR)==0) {
+    if(result==K_LOAD_ERROR&&diag_count(&sink,K_ERROR)==0)rc=2;   /* the read said why (tool.c, Q3) */
+    if(result==K_LOAD_OK&&module&&diag_count(&sink,K_ERROR)==0) {
         size_t need=k_dump_ast(module->ast,path,(keel_slice_char){0});
         char *dump=cgen_alloc(arena,need?need:1,1,1,false,"AST dump");
         if(dump){k_dump_ast(module->ast,path,(keel_slice_char){need,dump});

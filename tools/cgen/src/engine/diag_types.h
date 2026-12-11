@@ -1,8 +1,8 @@
-/* engine/diag.h — the diagnostics sink (diag-design §2, §3). The engine
+/* engine/diag_types.h — the types and tables of the diagnostics sink (diag-design §2, §3). The engine
  * accumulates; tool/report.c prints. engine/: no I/O, no allocation — the
  * caller gives the storage. */
-#ifndef CGEN_ENGINE_DIAG_H
-#define CGEN_ENGINE_DIAG_H
+#ifndef CGEN_ENGINE_DIAG_TYPES_H
+#define CGEN_ENGINE_DIAG_TYPES_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -25,7 +25,7 @@ typedef enum { K_INFO, K_WARNING, K_ERROR, K_SEVERITY_COUNT } KSeverity;
    K_DIAG_CATALOG(X) lists every diagnostic the translation can emit. */
 #include "engine/diag_catalog.def"
 
-/* Index into k_diags: the tool's identifiers, then the catalog's in the spec's
+/* Index into diag.table: the tool's identifiers, then the catalog's in the spec's
    order. The name of each is K_DIAG_ and the identifier in capitals. */
 typedef enum {
 #define K_DIAG_ENUM(NAME, ID, SEV) K_DIAG_##NAME,
@@ -35,17 +35,11 @@ typedef enum {
     K_DIAG_COUNT
 } KDiagId;
 
+/* The table itself, `diag.table`, is in diag.k. */
 typedef struct {
     const char *name;       /* kebab-case, the catalog's */
     KSeverity   severity;
 } KDiagEntry;
-
-extern const KDiagEntry k_diags[K_DIAG_COUNT];
-
-/* The message, written by hand in diag.c: what was found and, when there is
-   one, the correct form [G2]. Each %s takes the next argument. A diagnostic
-   whose message is not written yet says so, and names itself. */
-const char *k_diag_message(KDiagId id);
 
 #define K_DIAG_MAX_ARGS 3
 
@@ -68,18 +62,4 @@ typedef struct {
     size_t       count[K_SEVERITY_COUNT];   /* emitted, kept or not */
 } KDiagnosticSink;
 
-void   k_diag_init(KDiagnosticSink *s, KDiagnostic *storage, size_t cap);
-
-/* The id of the diagnostic called `name` (the kebab-case of the table); false when there is none. */
-bool   k_diag_by_name(const char *name, KDiagId *id);
-/* The command line's policy (tool spec §7): `-Wno-<name>` mutes a warning or an info (an error stays);
- * `-Werror` makes every warning an error, and does not reach an info. Set before the first emission. */
-void   k_diag_mute(KDiagId id);
-void   k_diag_werror(bool on);
-void   k_diag_emit(KDiagnosticSink *s, KDiagId id, keel_slice_char at, KDiagArgs args);
-size_t k_diag_count(const KDiagnosticSink *s, KSeverity sev);
-
-/* a view of a NUL-terminated static string, for a message argument */
-keel_slice_char k_diag_text(const char *s);
-
-#endif /* CGEN_ENGINE_DIAG_H */
+#endif /* CGEN_ENGINE_DIAG_TYPES_H */

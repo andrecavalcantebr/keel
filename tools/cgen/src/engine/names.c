@@ -24,9 +24,9 @@ const char *k_primitive_name(keel_slice_char name) {
     static const char *const c_names[]={"int8_t","uint8_t","int16_t","uint16_t","int32_t","uint32_t","int64_t","uint64_t"};
     if(name.len>5&&memcmp(name.ptr,"keel.",5)==0){name.ptr+=5;name.len-=5;}
     for(size_t i=0;i<sizeof names/sizeof *names;i++)
-        if(k_symtab_same_name(name,k_diag_text(names[i])))return names[i];
+        if(k_symtab_same_name(name,diag_text(names[i])))return names[i];
     for(size_t i=0;i<sizeof c_names/sizeof *c_names;i++)
-        if(k_symtab_same_name(name,k_diag_text(c_names[i])))return names[i];
+        if(k_symtab_same_name(name,diag_text(c_names[i])))return names[i];
     return NULL;
 }
 bool k_c_arith_word(KToken t) {

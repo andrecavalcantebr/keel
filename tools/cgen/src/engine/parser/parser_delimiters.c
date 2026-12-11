@@ -39,7 +39,7 @@ static void finish(const KAst *a, Group *g, const size_t *open, size_t n, KDiagn
         g->has_result = true;
     } else if (!g->told && !same(a, g->result, g->result_n, open, n)) {
         KToken at = token(a, g->at);
-        k_diag_emit(diag, K_DIAG_DELIMITER_MISMATCH_ACROSS_BRANCHES, at, (KDiagArgs){{ at }});
+        diag_emit(diag, K_DIAG_DELIMITER_MISMATCH_ACROSS_BRANCHES, at, (KDiagArgs){{ at }});
         g->told = true;
     }
 }
@@ -85,27 +85,27 @@ bool k_check_delimiters(const KAst *a, KDiagnosticSink *diag) {
         if (k_token_is_punct(l->token, "(") || k_token_is_punct(l->token, "[") || k_token_is_punct(l->token, "{")) {
             if (n == K_OPEN_MAX) {
                 /* dropping the opening would make its closing look unpaired: say the limit instead, once */
-                k_diag_emit(diag, K_DIAG_CAPACITY, l->token, (KDiagArgs){{ k_diag_text("delimiters nested deeper than 256: the cgen holds 256 open delimiters at once; flatten the nesting") }});
+                diag_emit(diag, K_DIAG_CAPACITY, l->token, (KDiagArgs){{ diag_text("delimiters nested deeper than 256: the cgen holds 256 open delimiters at once; flatten the nesting") }});
                 return false;
             }
             open[n++] = i;
             continue;
         }
         if (!n) {
-            k_diag_emit(diag, K_DIAG_UNMATCHED_DELIMITER, l->token, (KDiagArgs){{ l->token, k_diag_text("nothing") }});
+            diag_emit(diag, K_DIAG_UNMATCHED_DELIMITER, l->token, (KDiagArgs){{ l->token, diag_text("nothing") }});
             ok = false;
             continue;
         }
         if (kind_of(token(a, open[n - 1])) != k) {
             KToken opener = token(a, open[n - 1]);
-            k_diag_emit(diag, K_DIAG_UNMATCHED_DELIMITER, l->token, (KDiagArgs){{ l->token, opener }});
+            diag_emit(diag, K_DIAG_UNMATCHED_DELIMITER, l->token, (KDiagArgs){{ l->token, opener }});
             ok = false;
         }
         n--;
     }
     for (size_t i = 0; i < n; i++) {
         KToken t = token(a, open[i]);
-        k_diag_emit(diag, K_DIAG_UNMATCHED_DELIMITER, t, (KDiagArgs){{ t, k_diag_text("the end of the file") }});
+        diag_emit(diag, K_DIAG_UNMATCHED_DELIMITER, t, (KDiagArgs){{ t, diag_text("the end of the file") }});
         ok = false;
     }
     return ok;

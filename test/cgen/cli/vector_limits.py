@@ -9,11 +9,11 @@ with tempfile.TemporaryDirectory() as directory:
     cc = root / 'cc'
     cc.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
     cc.chmod(0o755)
-    sources = sorted(Path('tools/cgen/src').rglob('*.c'))
+    sources = sorted(Path('tools/cgen/src').rglob('*.c')) + sorted(Path('tools/cgen/gen-k').rglob('*.c'))
     env = dict(os.environ, ASAN_OPTIONS='detect_leaks=0')
     for roots_cap, args_cap in [(128, 256), (2, 4), (129, 260)]:
         binary = root / 'cgen'
-        subprocess.run(['gcc', '-std=c2x', '-Itools/cgen/src', '-Itools/cgen/gen',
+        subprocess.run(['gcc', '-std=c2x', '-Itools/cgen/src', '-Itools/cgen/gen', '-Itools/cgen/gen-k',
                         f'-DCGEN_CLI_ROOTS_CAP={roots_cap}', f'-DCGEN_CLI_ARGS_CAP={args_cap}',
                         '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-g',
                         *map(str, sources), '-o', str(binary)], check=True)

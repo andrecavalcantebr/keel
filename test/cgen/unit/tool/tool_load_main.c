@@ -33,7 +33,7 @@ int main(void) {
     const char *roots[] = { "base" };
     KDiagnostic diags[64];
     KDiagnosticSink sink;
-    k_diag_init(&sink, diags, 64);
+    diag_init(&sink, diags, 64);
 
     void *tool = calloc(1, cgen_loader_size());
     KLoader loader;
@@ -114,9 +114,9 @@ int main(void) {
             failures++;
         }
     }
-    if (k_diag_count(&sink, K_ERROR) != 0) {
+    if (diag_count(&sink, K_ERROR) != 0) {
         fprintf(stderr, "FAIL: the base produced %zu errors while loading\n",
-                k_diag_count(&sink, K_ERROR));
+                diag_count(&sink, K_ERROR));
         failures++;
     }
 

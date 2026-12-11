@@ -134,7 +134,7 @@ static bool inject_types(KSymbolTable *symtab, const KModule *module, KDiagnosti
             if ((old->kind == K_SYM_TYPE || old->kind == K_SYM_MODIFIER || old->kind == K_SYM_PROTOCOL ||
                  old->kind == K_SYM_TAGS) &&
                 old->origin && old->origin != module && k_symtab_same_name(old->name, sym->name)) {
-                k_diag_emit(diag, K_DIAG_DUPLICATE_INJECTED_NAME, at,
+                diag_emit(diag, K_DIAG_DUPLICATE_INJECTED_NAME, at,
                             (KDiagArgs){{ sym->name, module->name, old->origin->name }});
                 *clash = true;
                 break;
@@ -157,11 +157,11 @@ static bool resolve_one(KLoader *loader, KSymbolTable *symtab, KDiagnosticSink *
         /* the chain comes from the tool's load stack, the position from
            here — neither half has both (cgen-tool §3.1) */
         KDiagArgs args = { { module_name } };
-        k_diag_emit(diag, K_DIAG_CIRCULAR_IMPORT, at, args);
+        diag_emit(diag, K_DIAG_CIRCULAR_IMPORT, at, args);
         return false;
     }
     if (result == K_LOAD_NOT_FOUND) {
-        k_diag_emit(diag, K_DIAG_MODULE_NOT_FOUND, at, (KDiagArgs){{module_name}});
+        diag_emit(diag, K_DIAG_MODULE_NOT_FOUND, at, (KDiagArgs){{module_name}});
         return false;
     }
     if (result != K_LOAD_OK && result != K_LOAD_ALREADY) return false;
@@ -187,7 +187,7 @@ static bool resolve_one(KLoader *loader, KSymbolTable *symtab, KDiagnosticSink *
             used += sym->name.len;
         }
         if (used > start)
-            k_diag_emit(diag, K_DIAG_INJECTED_NAMES, at,
+            diag_emit(diag, K_DIAG_INJECTED_NAMES, at,
                         (KDiagArgs){{ module_name, (keel_slice_char){ used - start, store + start } }});
     }
     /* Keep the real qualifier as well as any alias; neither changes origin. */
@@ -230,7 +230,7 @@ bool k_resolve_imports(const KAst *ast, KLoader *loader, KSymbolTable *symtab,
             : (keel_slice_char){ 0, NULL };
         KToken at = keel_buffer_KLexeme_ptr(&ast->tokens, n->anchor)->token;
         if (n->clause_swapped) {
-            k_diag_emit(diag, K_DIAG_IMPORT_CLAUSE_ORDER, at, (KDiagArgs){{ name, alias }});
+            diag_emit(diag, K_DIAG_IMPORT_CLAUSE_ORDER, at, (KDiagArgs){{ name, alias }});
             ok = false;
         }
         /* an alias is the qualifier of one import only, and never `keel`
@@ -248,7 +248,7 @@ bool k_resolve_imports(const KAst *ast, KLoader *loader, KSymbolTable *symtab,
                     other = mname;
             }
             if (other.len) {
-                k_diag_emit(diag, K_DIAG_DUPLICATE_ALIAS, alias, (KDiagArgs){{ alias, name, other }});
+                diag_emit(diag, K_DIAG_DUPLICATE_ALIAS, alias, (KDiagArgs){{ alias, name, other }});
                 ok = false;
             }
         }

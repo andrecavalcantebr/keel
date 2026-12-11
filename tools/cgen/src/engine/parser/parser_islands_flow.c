@@ -87,11 +87,11 @@ static void defer_island(Ctx *c, const KAstNode *n, size_t at) {
     KAst *a = c->ast;
     keel_slice_char none = {0};
     const char *ctl = isl_control_before(a, n->first, at);
-    if (ctl) isl_diag3(c, K_DIAG_DEFER_WITHOUT_BRACES, isl_tok(a, at), k_diag_text(ctl), none, none);
+    if (ctl) isl_diag3(c, K_DIAG_DEFER_WITHOUT_BRACES, isl_tok(a, at), diag_text(ctl), none, none);
     size_t brace = isl_enclosing_brace(a, n->first, at);
     const char *block = brace != SIZE_MAX ? isl_control_before(a, n->first, brace) : NULL;
     if (block && (!strcmp(block, "if") || !strcmp(block, "else") || !strcmp(block, "switch")))
-        isl_diag3(c, K_DIAG_DEFER_IN_CONTROL_BLOCK, isl_tok(a, at), k_diag_text(block), none, none);
+        isl_diag3(c, K_DIAG_DEFER_IN_CONTROL_BLOCK, isl_tok(a, at), diag_text(block), none, none);
     Text d = { .ok = true };
     if (isl_punct(a, at + 1, "[")) {
         size_t close = isl_close_bracket(a, at + 1, n->end);
@@ -148,7 +148,7 @@ static bool meets(Ctx *c, Range r, const char *proto, Text *missing) {
     if (k->kind != KT_MODIFIER && k->kind != KT_NAMED && k->kind != KT_ARRAY) return true;
     const KAst *pa = protocols_ast(c);
     KProtocolDecl pd;
-    if (!pa || !isl_protocol_decl(c, pa, k_diag_text(proto), &pd, 0)) return true;
+    if (!pa || !isl_protocol_decl(c, pa, diag_text(proto), &pd, 0)) return true;
     const KAst *own;
     if (k->kind == KT_ARRAY) {
         /* an `array` meets a protocol by the verbs of keel.array (spec §5.1) */
@@ -192,7 +192,7 @@ int isl_chain_search(Ctx *c, const KSymbol *s, int it, const char *const *protos
     KProtocolDecl pds[4];
     size_t np = 0;
     for (size_t k = 0; pa && k < nprotos && np < 4; k++)
-        if (isl_protocol_decl(c, pa, k_diag_text(protos[k]), &pds[np], 0)) np++;
+        if (isl_protocol_decl(c, pa, diag_text(protos[k]), &pds[np], 0)) np++;
     if (!np) return 0;
     KToken at = isl_tok(a, box.first);
     for (int depth = 0; s && depth < 8; depth++) {
@@ -218,7 +218,7 @@ int isl_chain_search(Ctx *c, const KSymbol *s, int it, const char *const *protos
         if (best) {
             Text miss = { .ok = true };
             isl_satisfies(c, ma, s->name, &pds[partial], &miss, at);
-            isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, at, isl_range_text(a, box), k_diag_text(protos[partial]), isl_keep(c, &miss));
+            isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, at, isl_range_text(a, box), diag_text(protos[partial]), isl_keep(c, &miss));
             return -1;
         }
         const KSymbolTable *home = ma->symbols;
@@ -249,7 +249,7 @@ int isl_chain_search(Ctx *c, const KSymbol *s, int it, const char *const *protos
         }
         if (!p) miss = m1;
     }
-    isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, at, isl_range_text(a, box), k_diag_text(protos[0]), isl_keep(c, &miss));
+    isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, at, isl_range_text(a, box), diag_text(protos[0]), isl_keep(c, &miss));
     return -1;
 }
 
@@ -293,7 +293,7 @@ static void mutations(Ctx *c, size_t first, size_t end, Range box, const char *w
         while (arg < stop && isl_punct(a, arg, "&")) arg++;
         keel_slice_char got = isl_range_text(a, (Range){ arg, stop });
         if (stop > arg && got.len == text.len && !memcmp(got.ptr, text.ptr, text.len))
-            isl_diag3(c, K_DIAG_MUTATION_DURING_TRAVERSAL, isl_tok(a, j), isl_tok(a, j), text, k_diag_text(what));
+            isl_diag3(c, K_DIAG_MUTATION_DURING_TRAVERSAL, isl_tok(a, j), isl_tok(a, j), text, diag_text(what));
     }
 }
 
@@ -346,14 +346,14 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
             if (chain > 0) {
                 isl_put_str(&d, " \xe2\x86\x92 "); isl_put_str(&d, ch.verbs);
                 if (strcmp(ch.verbs, ch.inst)) { isl_put_str(&d, "+"); isl_put_str(&d, ch.inst); }
-                verbs = k_diag_text(ch.verbs);
-                sym = k_diag_text(ch.inst);
+                verbs = diag_text(ch.verbs);
+                sym = diag_text(ch.inst);
             }
         }
         isl_put_str(&d, ")");
         if (chain <= 0) {
             int t = isl_kt_from_text(c, a->symbols, l->spec.text);
-            if (t >= 0) sym = verbs = k_diag_text(isl_kt(c, t)->symbol);
+            if (t >= 0) sym = verbs = diag_text(isl_kt(c, t)->symbol);
         }
     }
     isl_emit_traversal(c, cursor ? K_ISLAND_WALK : K_ISLAND_FOREACH, at, &d, container, type, sym, verbs,
@@ -373,7 +373,7 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
         int t = isl_type_of(c, box);
         const KType *k = t >= 0 ? isl_kt(c, t) : NULL;
         const KAst *home = k && k->kind == KT_MODIFIER && k->module ? isl_ast_of(c, k->module) : NULL;
-        Sig sig = home ? isl_find_verb(home, k_diag_text("begin"), 1) : (Sig){0};
+        Sig sig = home ? isl_find_verb(home, diag_text("begin"), 1) : (Sig){0};
         int r = sig.found ? isl_ret_type(c, home, sig.fn, t) : -1;
         size_t last = b2.end - 1;
         while (last > b2.first && isl_punct(a, last - 1, "*")) last--;
@@ -399,7 +399,7 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
     if (cursor) {
         if (binders < 2) { isl_diag3(c, K_DIAG_WALK_WITHOUT_CURSOR, isl_tok(a, at), isl_range_text(a, b1), none, none); return; }
         if (!literal && !chain && !meets(c, box, "Traversable", &missing))
-            isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, box.first), isl_range_text(a, box), k_diag_text("Traversable"),
+            isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, box.first), isl_range_text(a, box), diag_text("Traversable"),
                   isl_keep(c, &missing));
         return;
     }
@@ -416,7 +416,7 @@ static void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
     if (!chain && !meets(c, box, proto, &missing)) {
         Text other = { .ok = true };
         if (binders == 2 && !pointer && meets(c, box, "IndexPtr", &other)) return;
-        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, box.first), isl_range_text(a, box), k_diag_text(proto),
+        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, box.first), isl_range_text(a, box), diag_text(proto),
               isl_keep(c, &missing));
     }
 }
@@ -459,7 +459,7 @@ static int match_set(Ctx *c, Range op, const KAst **where, keel_slice_char *set)
         }
     }
     if (k->kind != KT_MODIFIER && k->kind != KT_NAMED) return -1;
-    Sig sig = isl_find_verb(own, k_diag_text("tag"), 1);
+    Sig sig = isl_find_verb(own, diag_text("tag"), 1);
     if (!sig.found || (!sig.p[0].is_array && !k_symtab_same_name(sig.p[0].base, k->name))) return 0;
     size_t s = sig.fn->first;
     while (s < sig.fn->name_first && (isl_word(own, s, "pub") || isl_word(own, s, "priv") || isl_word(own, s, "inline")))
@@ -521,7 +521,7 @@ static void match_island(Ctx *c, const KAstNode *n, size_t at, size_t close) {
     keel_slice_char set = {0};
     int found = match_set(c, op, &where, &set);
     if (found == 0) {
-        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, op.first), isl_range_text(a, op), k_diag_text("Taggable"), k_diag_text("tag"));
+        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, op.first), isl_range_text(a, op), diag_text("Taggable"), diag_text("tag"));
         return;
     }
     if (found == 2) { isl_diag3(c, K_DIAG_MATCH_WITHOUT_TAGS, isl_tok(a, op.first), isl_range_text(a, op), none, none); return; }
@@ -632,12 +632,12 @@ static void parallel_island(Ctx *c, const KAstNode *n, size_t at) {
         const KAst *home = isl_ast_of(c, k->module);
         Text sym = { .ok = true };
         bool adapt = false;
-        if (isl_container_verb(k, home, k_diag_text("partition"), 3, &sym, &adapt)) {
+        if (isl_container_verb(k, home, diag_text("partition"), 3, &sym, &adapt)) {
             isl_put_str(&d, " \xe2\x86\x92 ");
             isl_put(&d, sym.s, sym.n);
             /* the binder's written type against the product of `partition` (§4.8,
                item 5): a `byref` product comes by pointer, so the stars go */
-            Sig sig = isl_find_verb(home, k_diag_text("partition"), 3);
+            Sig sig = isl_find_verb(home, diag_text("partition"), 3);
             /* emit.c's parallel lowering always holds the container in a pointer
                temp (it must survive the `#pragma omp` block), regardless of how
                the container itself was declared: `adapt` above answers a
@@ -662,7 +662,7 @@ static void parallel_island(Ctx *c, const KAstNode *n, size_t at) {
     }
     Text missing = { .ok = true };
     if (!meets(c, box, "Partitionable", &missing))
-        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, box.first), isl_range_text(a, box), k_diag_text("Partitionable"),
+        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, box.first), isl_range_text(a, box), diag_text("Partitionable"),
               isl_keep(c, &missing));
     isl_resolution_end(c);
     isl_emit(c, K_ISLAND_PARALLEL, at, &d);
@@ -1059,7 +1059,7 @@ static void else_island(Ctx *c, const KAstNode *n, size_t at) {
         for (size_t j = s; c_decl && j < eq; j++)
             if (isl_punct(a, j, ".") || isl_punct(a, j, "->") || isl_punct(a, j, "[") || isl_punct(a, j, "(")) c_decl = false;
         if (c_decl) isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, eq - 1), isl_range_text(a, (Range){ head, eq - 1 }),
-                          k_diag_text("Failable"), k_diag_text("failed"));
+                          diag_text("Failable"), diag_text("failed"));
         else isl_diag3(c, K_DIAG_ELSE_ON_COMPLEX_TARGET, isl_tok(a, s), isl_range_text(a, (Range){ s, eq }), none, none);
         return;
     }
@@ -1082,17 +1082,17 @@ static void else_island(Ctx *c, const KAstNode *n, size_t at) {
     int t = isl_type_of(c, target);
     const KType *k = t >= 0 ? isl_kt(c, t) : NULL;
     if (!meets(c, target, "Failable", &missing))
-        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, eq - 1), isl_range_text(a, target), k_diag_text("Failable"),
+        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, eq - 1), isl_range_text(a, target), diag_text("Failable"),
               isl_keep(c, &missing));
     else if (!exit && (missing = (Text){ .ok = true }, !meets(c, target, "Winnable", &missing)))
-        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, eq - 1), isl_range_text(a, target), k_diag_text("Winnable"),
+        isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, eq - 1), isl_range_text(a, target), diag_text("Winnable"),
               isl_keep(c, &missing));
     else if (k && (k->kind == KT_MODIFIER || k->kind == KT_NAMED) && k->module && isl_ast_of(c, k->module)) {
         const KAst *home = isl_ast_of(c, k->module);
         Text sym = { .ok = true };
         bool adapt = false, win_adapt = false;
-        if (isl_container_verb(k, home, k_diag_text("failed"), 1, &sym, &adapt) &&
-            (exit || (isl_put_str(&sym, " "), isl_container_verb(k, home, k_diag_text("win"), 2, &sym, &win_adapt)))) {
+        if (isl_container_verb(k, home, diag_text("failed"), 1, &sym, &adapt) &&
+            (exit || (isl_put_str(&sym, " "), isl_container_verb(k, home, diag_text("win"), 2, &sym, &win_adapt)))) {
             isl_put_str(&d, " \xe2\x86\x92 ");
             isl_put(&d, sym.s, sym.n);
             if (win_adapt) isl_put_str(&d, " &1");
@@ -1299,7 +1299,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
         if (isl_word(a, i, "fault") && isl_punct(a, i + 1, "(") && i >= 2 && isl_punct(a, i - 1, ".") && isl_ident(a, i - 2)) {
             const KModule *m = isl_module_before_member(a, i);
             size_t close = isl_close_paren(a, i + 1, n->end);
-            if (m && k_symtab_same_name(m->name, k_diag_text("keel.corot")) && close != SIZE_MAX) {
+            if (m && k_symtab_same_name(m->name, diag_text("keel.corot")) && close != SIZE_MAX) {
                 size_t comma = i + 2;
                 for (size_t depth = 0; comma < close; comma++) {
                     if (isl_punct(a, comma, "(") || isl_punct(a, comma, "[")) depth++;
@@ -1492,7 +1492,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
                 !k_token_is_c_word(isl_tok(a, i + 1))) {
                 Text want = { .ok = true };
                 isl_put_uint(&want, need);
-                isl_diag3(c, K_DIAG_MODIFIER_ARGUMENT_COUNT, t, t, isl_keep(c, &want), k_diag_text("0"));
+                isl_diag3(c, K_DIAG_MODIFIER_ARGUMENT_COUNT, t, t, isl_keep(c, &want), diag_text("0"));
             }
         }
 

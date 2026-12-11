@@ -749,7 +749,7 @@ static int index_type(Ctx *c, int t, size_t count) {
     }
     if (k->kind == KT_MODIFIER && k->module) {
         const KAst *home = isl_ast_of(c, k->module);
-        Sig sig = isl_find_verb(home, k_diag_text("ptr"), count + 1);
+        Sig sig = isl_find_verb(home, diag_text("ptr"), count + 1);
         if (!sig.found) return -1;
         int p = isl_ret_type(c, home, sig.fn, t);
         if (p < 0 || isl_kt(c, p)->pointers < 1) return -1;
@@ -1129,7 +1129,7 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
             Text missing = { .ok = true };
             if (!own || !isl_satisfies(c, own, k0->kind == KT_ARRAY ? (keel_slice_char){0} : k0->name, &pd, &missing, isl_tok(a, callee))) {
                 isl_diag3(c, K_DIAG_PROTOCOL_NOT_SATISFIED, isl_tok(a, callee), isl_range_text(a, args[0]), f.p[0].base,
-                      own ? isl_keep(c, &missing) : k_diag_text("its verbs"));
+                      own ? isl_keep(c, &missing) : diag_text("its verbs"));
                 return -1;
             }
             const KProtocolVerb *v = isl_verb_for_return(home, f.fn, &pd);
@@ -1788,8 +1788,8 @@ bool isl_is_arena(const KAst *a, const KSpecifier *spec) {
     if (spec->kind != K_SPEC_NAMED_TYPE) return false;
     const KSymbol *s = k_symbol_resolve(a->symbols, spec->type_name);
     return s && s->kind == K_SYM_TYPE && s->origin &&
-           k_symtab_same_name(s->origin->name, k_diag_text("keel.arena")) &&
-           k_symtab_same_name(s->name, k_diag_text("arena"));
+           k_symtab_same_name(s->origin->name, diag_text("keel.arena")) &&
+           k_symtab_same_name(s->name, diag_text("arena"));
 }
 
 /* A keel type at token `i`: its `type` island, then what it declares. Returns
@@ -1962,7 +1962,7 @@ bool isl_proto_param(Ctx *c, size_t i, size_t *next) {
             l.rank = 1;
             l.pointers = 1;
             l.element = (keel_slice_char){ strlen(c->inst_types[1].symbol), c->inst_types[1].symbol };
-            l.dims = k_diag_text("[size_t N]");
+            l.dims = diag_text("[size_t N]");
             Text d = { .ok = true };
             isl_put(&d, l.name.ptr, l.name.len);
             isl_put_str(&d, " [size_t N]");

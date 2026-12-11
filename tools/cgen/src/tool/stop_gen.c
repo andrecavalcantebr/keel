@@ -264,7 +264,7 @@ static int emit_protocol_functions(keel_arena *arena, const char *dest, const KA
         for (size_t q = 0; q < concrete_argc && q < 8; q++) ii.arg[q] = concrete_arg[q];
         KDiagnostic scratch_items[256];
         KDiagnosticSink scratch;
-        k_diag_init(&scratch, scratch_items, 256);
+        diag_init(&scratch, scratch_items, 256);
         /* `generic` is `ast` itself for a function over a protocol that is not inside a
            generic module (the common case): its islands and closure are still its own
            module's, and the body's own calls (`limit(items)`) already have the right
@@ -374,7 +374,7 @@ static int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, 
         for (size_t k = 0; k < inst.argc && k < 8; k++) ii.arg[k] = inst.arg[k];
         KDiagnostic scratch_items[256];
         KDiagnosticSink scratch;
-        k_diag_init(&scratch, scratch_items, 256);
+        diag_init(&scratch, scratch_items, 256);
         k_collect_instance_islands(generic, &ii, &scratch, true);
         char src_buf[8192];
         keel_slice_char src_path = source_path(gen, src_buf, sizeof src_buf - 1);
@@ -440,7 +440,7 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
     search[n++] = base;
     KDiagnostic items[4096];
     KDiagnosticSink sink;
-    k_diag_init(&sink, items, 4096);
+    diag_init(&sink, items, 4096);
     void *tool = cgen_alloc(arena, 1, cgen_loader_size(), _Alignof(max_align_t), true, "loader");
     if (!tool) return 2;
     KLoader loader;
@@ -451,14 +451,14 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
     cgen_loader_report(tool, &sink);
     int rc = 1;
     if (result == K_LOAD_NOT_FOUND) { fprintf(stderr, "cgen: error: cannot read source '%s' [source-not-found]\n", path); rc = 2; }
-    if (result == K_LOAD_ERROR && k_diag_count(&sink, K_ERROR) == 0) rc = 2;   /* the read said why (tool.c, Q3) */
-    if (result == K_LOAD_OK && module && k_diag_count(&sink, K_ERROR) == 0) {
+    if (result == K_LOAD_ERROR && diag_count(&sink, K_ERROR) == 0) rc = 2;   /* the read said why (tool.c, Q3) */
+    if (result == K_LOAD_OK && module && diag_count(&sink, K_ERROR) == 0) {
         KModule *prelude = NULL;
-        KLoadResult pr = cgen_load(tool, k_diag_text("keel"), &prelude);
+        KLoadResult pr = cgen_load(tool, diag_text("keel"), &prelude);
         const char *dest = dest_dir ? dest_dir : "gen";
         KEmitOptions opt = { .c23 = profile_is_c23(profile, pass, pass_n), .line_on = line_on,
                           .omp = parallel_is_omp(lowering, pass, pass_n) };
-        keel_slice_char mod = k_diag_text(name);
+        keel_slice_char mod = diag_text(name);
         char src_buf[8192];
         keel_slice_char src_path = source_path(mod, src_buf, sizeof src_buf);
         /* the invocation links and gave no --main (cgen-tool-spec §4.7): the entry is this module's, when it has one */
@@ -478,7 +478,7 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
             rc = 2;
         } else {
             rc = 0;
-            keel_slice_char keel_mod = k_diag_text("keel"), keel_src = k_diag_text("keel.k");
+            keel_slice_char keel_mod = diag_text("keel"), keel_src = diag_text("keel.k");
             if (!rc) rc = emit_one(arena, dest, prelude->ast, keel_mod, keel_src, K_EMIT_TYPE_H, ".type.h", opt);
             if (!rc) rc = emit_one(arena, dest, prelude->ast, keel_mod, keel_src, K_EMIT_H, ".h", opt);
             if (!rc) rc = emit_instances(arena, dest, module->ast, opt, true);
@@ -528,7 +528,7 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
     search[n++] = base;
     KDiagnostic items[4096];
     KDiagnosticSink sink;
-    k_diag_init(&sink, items, 4096);
+    diag_init(&sink, items, 4096);
     void *tool = cgen_alloc(arena, 1, cgen_loader_size(), _Alignof(max_align_t), true, "loader");
     if (!tool) return 2;
     KLoader loader;
@@ -564,7 +564,7 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
     }
     cgen_loader_report(tool, &sink);
     int rc = 1;
-    if (result != K_LOAD_OK || !module || k_diag_count(&sink, K_ERROR) != 0) { cgen_loader_destroy(tool); return rc; }
+    if (result != K_LOAD_OK || !module || diag_count(&sink, K_ERROR) != 0) { cgen_loader_destroy(tool); return rc; }
 
     /* the instance the use names: the entry `instance` wrote */
     const KAst *ast = module->ast;
@@ -580,7 +580,7 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
         return 2;
     }
     KModule *prelude = NULL;
-    KLoadResult pr = cgen_load(tool, k_diag_text("keel"), &prelude);
+    KLoadResult pr = cgen_load(tool, diag_text("keel"), &prelude);
     if (pr != K_LOAD_OK && pr != K_LOAD_ALREADY) {
         fprintf(stderr, "cgen: error: cannot load the prelude keel [module-not-found]\n");
         cgen_loader_destroy(tool);
@@ -589,7 +589,7 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
     const char *dest = dest_dir ? dest_dir : "gen";
     KEmitOptions opt = { .c23 = profile_is_c23(profile, pass, pass_n), .line_on = line_on,
                           .omp = parallel_is_omp(lowering, pass, pass_n) };
-    keel_slice_char keel_mod = k_diag_text("keel"), keel_src = k_diag_text("keel.k");
+    keel_slice_char keel_mod = diag_text("keel"), keel_src = diag_text("keel.k");
     rc = emit_one(arena, dest, prelude->ast, keel_mod, keel_src, K_EMIT_TYPE_H, ".type.h", opt);
     if (!rc) rc = emit_one(arena, dest, prelude->ast, keel_mod, keel_src, K_EMIT_H, ".h", opt);
     if (!rc) rc = emit_instances(arena, dest, ast, opt, true);

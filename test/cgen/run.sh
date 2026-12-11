@@ -10,6 +10,8 @@
 #                the emitter does not cover a case)
 #   base.sh      the base written by cgen (its modules and, by --instance, the
 #                instances golden/<p>/keel holds) against golden/<p>/keel
+#   bootstrap.sh the C of the modules written in keel (src/**/*.k), generated today by the
+#                stage 0, against tools/cgen/bootstrap/ (cgen-em-keel §7)
 #   lex_dump.sh  --stop-after=lex: fixed dumps, the reference lexer over every
 #                .k of golden/ and base/, and the lexical diagnostics
 #   diag.sh      the catalog table is current with keel-spec §6.2, and each
@@ -82,6 +84,7 @@ else
 fi
 run gen_golden sh test/cgen/gen_golden.sh
 run base sh test/cgen/base.sh
+run bootstrap sh test/cgen/bootstrap.sh
 run lex_dump sh test/cgen/lex_dump.sh
 run diag sh test/cgen/diag.sh
 PARSE_LEVEL=${PARSE_LEVEL:-ilha}

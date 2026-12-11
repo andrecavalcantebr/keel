@@ -7,7 +7,7 @@ static void append(Name *n,keel_slice_char s) {
     if(s.len>n->cap-n->len){n->ok=false;return;}
     memcpy(n->ptr+n->len,s.ptr,s.len);n->len+=s.len;
 }
-static void text(Name *n,const char *s){append(n,k_diag_text(s));}
+static void text(Name *n,const char *s){append(n,diag_text(s));}
 static int qualifier(KToken t) {
     if(k_token_spelled(t,"const"))return 1;
     if(k_token_spelled(t,"volatile"))return 2;
@@ -105,13 +105,13 @@ bool k_collect_instances(KAst *a,KDiagnosticSink *diag) {
         KLexer lexer;k_lexer_init(&lexer,rest,NULL);TKPpKind pp;first=k_lexer_next(&lexer,&pp);
         KSpecifier spec;KToken next={0};bool too_deep=false;
         if(!k_scan_known_type_checked(&lexer,first,a->symbols,&spec,&too_deep,&next,&pp)||spec.kind!=K_SPEC_MODIFIER) {
-            if(too_deep){k_diag_emit(diag,K_DIAG_INSTANCE_DEPTH,first,(KDiagArgs){{first}});return false;}
+            if(too_deep){diag_emit(diag,K_DIAG_INSTANCE_DEPTH,first,(KDiagArgs){{first}});return false;}
             continue;
         }
         KInstanceUse use={.first=i};
         Name name={use.symbol,0,K_GENERATED_NAME_MAX,true};
         if(!type_name(spec.text,a->symbols,&name,0,0)) {
-            if(!name.ok){k_diag_emit(diag,K_DIAG_NAME_TOO_LONG,first,(KDiagArgs){{first}});return false;}
+            if(!name.ok){diag_emit(diag,K_DIAG_NAME_TOO_LONG,first,(KDiagArgs){{first}});return false;}
             continue;
         }
         use.symbol_len=name.len;
@@ -121,7 +121,7 @@ bool k_collect_instances(KAst *a,KDiagnosticSink *diag) {
         for(size_t j=0;j<a->instances.len;j++)
             if(keel_buffer_KInstanceUse_ptr(&a->instances, j)->symbol_len==use.symbol_len&&!memcmp(keel_buffer_KInstanceUse_ptr(&a->instances, j)->symbol,use.symbol,use.symbol_len)){exists=true;break;}
         if(exists)continue;
-        if(a->instances.len==a->instances.cap){k_diag_emit(diag,K_DIAG_CAPACITY,first,(KDiagArgs){{k_diag_text("this module writes more distinct instances than its instance table holds (one entry per token): split the module")}});return false;}
+        if(a->instances.len==a->instances.cap){diag_emit(diag,K_DIAG_CAPACITY,first,(KDiagArgs){{diag_text("this module writes more distinct instances than its instance table holds (one entry per token): split the module")}});return false;}
         (*keel_buffer_KInstanceUse_ptr(&a->instances, a->instances.len++))=use;
     }
     return true;

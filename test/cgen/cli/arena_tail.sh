@@ -9,8 +9,8 @@ cd "$(dirname "$0")/../.." && cd .. || exit 2
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 fail=0
 bad() { echo "FAIL: $1"; fail=1; }
-gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -DCGEN_ARENA_CAPACITY=$((8 * 1024 * 1024)) -O0 \
-    $(find tools/cgen/src -name '*.c') -lm -o "$tmp/cgen" 2>"$tmp/cc" || { echo "FAIL: build [$(head -3 "$tmp/cc")]"; exit 1; }
+gcc -std=c2x -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -DCGEN_ARENA_CAPACITY=$((8 * 1024 * 1024)) -O0 \
+    $(find tools/cgen/src tools/cgen/gen-k -name '*.c') -lm -o "$tmp/cgen" 2>"$tmp/cc" || { echo "FAIL: build [$(head -3 "$tmp/cc")]"; exit 1; }
 { printf 'module owner;\n'
   awk 'BEGIN { for (i = 1; i <= 1000; i++) printf "pub inline i32 g%d(void) { i32 v = %d; return v + 1; }\n", i, i; }'; } > "$tmp/owner.k"
 out=$("$tmp/cgen" -I "$tmp" --base-dir "$PWD/base" --stop-after=gen --dest-dir "$tmp/gen" "$tmp/owner.k" 2>&1); rc=$?

@@ -10,16 +10,27 @@ PRJ:=$(shell basename "$(CURDIR)")
 SRCDIR:=./src
 OBJDIR:=./obj
 GENDIR:=./gen
+# the C of the modules written in keel (cgen-em-keel D7): generated from src/**/*.k by the stage 0
+# (STAGE0, a cgen already built) into GENKDIR, which git ignores; BOOTDIR is its committed copy,
+# which a build with no stage 0 uses, so `git clone && make` needs only a C compiler
+GENKDIR:=./gen-k
+BOOTDIR:=./bootstrap
+STAGE0 ?= cgen
 
 CC := gcc
-CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O0 -DDEBUG -MMD -MP
+CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O0 -DDEBUG -MMD -MP
 LDLIBS := -lm
 
-sources := $(shell find $(SRCDIR) -name '*.c')
-objects := $(patsubst $(SRCDIR)/%.c, $(OBJDIR)/%.o, $(sources))
+ksources := $(shell find $(SRCDIR) -name '*.k')
+# a module's directory is its root: src/engine/diag.k is the module `diag`, and its C is
+# gen-k/engine/diag.c, with `diag.h` and `diag.type.h` beside it
+kgen_c := $(patsubst $(SRCDIR)/%.k, $(GENKDIR)/%.c, $(ksources))
+sources := $(shell find $(SRCDIR) -name '*.c') $(kgen_c)
+objects := $(patsubst $(SRCDIR)/%.c, $(OBJDIR)/%.o, $(filter $(SRCDIR)/%, $(sources))) \
+           $(patsubst $(GENKDIR)/%.c, $(OBJDIR)/%.o, $(kgen_c))
 deps    := $(objects:.o=.d)
 
-all: base boundary $(PRJ)
+all: base kgen boundary $(PRJ)
 
 # Procedência do binário, impressa por `--cgen-version` (cgen-tool-spec §4.1).
 # Só o build_info.o a carrega, e ele é refeito a cada `make` (FORCE): o commit
@@ -43,7 +54,34 @@ $(OBJDIR)/%.o: $(SRCDIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(objects): | base
+$(OBJDIR)/%.o: $(GENKDIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(objects): | base kgen
+
+# The modules written in keel. With a stage 0 (`cgen` in the PATH, or STAGE0=<path>) each is generated
+# from its .k; without one, the committed copy in bootstrap/ stands in. `make bootstrap` renews it.
+HAVE_STAGE0 := $(shell command -v $(STAGE0) >/dev/null 2>&1 && echo yes)
+kgen: $(kgen_c)
+
+ifeq ($(HAVE_STAGE0),yes)
+$(GENKDIR)/%.c: $(SRCDIR)/%.k
+	@mkdir -p $(dir $@)
+	$(STAGE0) -I $(dir $<) --dest-dir $(dir $@) --stop-after=gen --line=on $<
+	@# the prelude the stage 0 writes beside the module would shadow the one of gen/ (the base the engine
+	@# is built against); it goes away when the real base replaces the bootstrap one (plan, Phase 0, item 4)
+	@rm -f $(dir $@)keel.h $(dir $@)keel.type.h
+else
+$(GENKDIR)/%.c: $(BOOTDIR)/%.c
+	@mkdir -p $(dir $@)
+	cp $(patsubst %.c,%.*,$<) $(dir $@)
+endif
+
+bootstrap: $(kgen_c)
+	@rm -rf $(BOOTDIR)
+	@mkdir -p $(BOOTDIR)
+	cp -r $(GENKDIR)/. $(BOOTDIR)/
 
 $(PRJ): $(objects)
 	$(CC) $(objects) $(LDLIBS) -o $(PRJ)
@@ -96,9 +134,9 @@ base:
 
 # o executável da distribuição (`make dist`, na raiz): -O2, sem -g nem -DDEBUG, em obj-release/
 # para não misturar objetos com os do build de desenvolvimento
-RELEASE_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -O2 -DNDEBUG -MMD -MP
+RELEASE_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -O2 -DNDEBUG -MMD -MP
 
-release: base boundary
+release: base kgen boundary
 	@$(MAKE) --no-print-directory PRJ=cgen-release OBJDIR=./obj-release CFLAGS="$(RELEASE_CFLAGS)" cgen-release
 
 cgen-release: $(objects)
@@ -108,11 +146,11 @@ cgen-release: $(objects)
 # arena (-DCGEN_ASAN_REDZONE, memory.h) e índices checados nos buffers do bootstrap
 # (-DCGEN_CHECKED_BUFFERS). `make asan` o constrói e roda a suíte do cgen com ele (CGEN_BIN); fora do
 # pre-push, que roda a suíte com o executável normal. Para uma entrada só: `make cgen-asan`.
-ASAN_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O1 -DDEBUG -DCGEN_ASAN_REDZONE \
+ASAN_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O1 -DDEBUG -DCGEN_ASAN_REDZONE \
   -DCGEN_CHECKED_BUFFERS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP
 
-cgen-asan-build: base boundary
-	@$(MAKE) --no-print-directory -o base -o boundary PRJ=cgen-asan OBJDIR=./obj-asan CFLAGS="$(ASAN_CFLAGS)" cgen-asan
+cgen-asan-build: base kgen boundary
+	@$(MAKE) --no-print-directory -o base -o kgen -o boundary PRJ=cgen-asan OBJDIR=./obj-asan CFLAGS="$(ASAN_CFLAGS)" cgen-asan
 
 cgen-asan: $(objects)
 	$(CC) -fsanitize=address,undefined $(objects) $(LDLIBS) -o cgen-asan
@@ -120,9 +158,9 @@ cgen-asan: $(objects)
 asan: cgen-asan-build
 	@CGEN_BIN=$(abspath cgen-asan) sh ../../test/cgen/run.sh
 
-.PHONY: FORCE all clean ccjson base boundary run vars release cgen-release asan cgen-asan cgen-asan-build
+.PHONY: FORCE all kgen bootstrap clean ccjson base boundary run vars release cgen-release asan cgen-asan cgen-asan-build
 
 clean:
-	@rm -rf $(OBJDIR) $(PRJ) obj-release cgen-release obj-asan cgen-asan
+	@rm -rf $(OBJDIR) $(GENKDIR) $(PRJ) obj-release cgen-release obj-asan cgen-asan
 
 -include $(deps)

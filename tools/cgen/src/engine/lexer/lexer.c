@@ -62,15 +62,15 @@ static void check_define(KLexer *lexer, KToken directive) {
        a macro named like a construction is read by keel as the construction
        where it stands (keel-spec §2.5). */
     if (k_token_starts_with(name, "keel_") || k_token_starts_with(name, "KEEL_")) {
-        KDiagArgs args = { { verb, name, k_diag_text("names starting with `keel_` or `KEEL_` are reserved to keel") } };
-        k_diag_emit(lexer->diagnostics, K_DIAG_DEFINE_OVER_KEEL_NAME, name, args);
+        KDiagArgs args = { { verb, name, diag_text("names starting with `keel_` or `KEEL_` are reserved to keel") } };
+        diag_emit(lexer->diagnostics, K_DIAG_DEFINE_OVER_KEEL_NAME, name, args);
         return;
     }
     size_t n = sizeof(k_contextual_words) / sizeof(k_contextual_words[0]);
     for (size_t i = 0; i < n; ++i) {
         if (!k_token_spelled(name, k_contextual_words[i])) continue;
         KDiagArgs args = { { verb, name } };
-        k_diag_emit(lexer->diagnostics, K_DIAG_DEFINE_OVER_KEEL_WORD, name, args);
+        diag_emit(lexer->diagnostics, K_DIAG_DEFINE_OVER_KEEL_WORD, name, args);
         return;
     }
 }
@@ -155,9 +155,9 @@ KToken k_lexer_next(KLexer *lexer, TKPpKind *pp_kind) {
             if (unterminated && (stop == '\n' || stop == '\r')) {
                 KToken lit = { end - first, src.ptr + first };
                 bool str = k_token_is_string(lit);
-                KDiagArgs args = { { k_diag_text(str ? "string" : "character"),
-                                     k_diag_text(str ? "\"" : "'") } };
-                k_diag_emit(lexer->diagnostics, K_DIAG_LITERAL_WITH_NEWLINE, lit, args);
+                KDiagArgs args = { { diag_text(str ? "string" : "character"),
+                                     diag_text(str ? "\"" : "'") } };
+                diag_emit(lexer->diagnostics, K_DIAG_LITERAL_WITH_NEWLINE, lit, args);
             }
         } else if (is_letter(c) ||
                    (c == '\\' && (k_lexer_peek_at(src, pos + w, NULL) == 'u' ||
@@ -173,7 +173,7 @@ KToken k_lexer_next(KLexer *lexer, TKPpKind *pp_kind) {
                 k_lexer_peek_at(src, end, NULL) == '<' && k_lexer_peek_at(src, end + 1, NULL) == '=') {
                 KToken bad = { end + 2 - first, src.ptr + first };
                 KDiagArgs args = {0};
-                k_diag_emit(lexer->diagnostics, K_DIAG_INVALID_RANGE_MARKER, bad, args);
+                diag_emit(lexer->diagnostics, K_DIAG_INVALID_RANGE_MARKER, bad, args);
             }
         }
     }

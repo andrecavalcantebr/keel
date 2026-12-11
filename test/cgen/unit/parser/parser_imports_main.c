@@ -56,7 +56,7 @@ static void run(const char *label, const char *src, bool want_ok,
     KLexeme tokens[256];
     KDiagnostic diags[8];
     KDiagnosticSink sink;
-    k_diag_init(&sink, diags, 8);
+    diag_init(&sink, diags, 8);
     size_t n = k_lexemes(source, tokens, 256, &sink);
     if (n > 256) { fprintf(stderr, "FAIL: %s — needs %zu tokens\n", label, n); failures++; return; }
 
@@ -74,7 +74,7 @@ static void run(const char *label, const char *src, bool want_ok,
     k_symtab_init(&symtab, storage, 32);
     FakeTool tool = { 0 };
     KLoader loader = { fake_load, &tool };
-    k_diag_init(&sink, diags, 8);
+    diag_init(&sink, diags, 8);
 
     bool ok = k_resolve_imports(&ast, &loader, &symtab, &sink);
     if (ok != want_ok) {
@@ -97,7 +97,7 @@ static void run(const char *label, const char *src, bool want_ok,
         failures++;
     }
     /* injected-names is an info that comes with every `types`: count the rest */
-    size_t counted = k_diag_count(&sink, K_ERROR) + k_diag_count(&sink, K_WARNING);
+    size_t counted = diag_count(&sink, K_ERROR) + diag_count(&sink, K_WARNING);
     if (counted != want_diags) {
         fprintf(stderr, "FAIL: %s — %zu diagnostics, want %zu\n", label, counted, want_diags);
         failures++;

@@ -515,7 +515,7 @@ static void role_missing(Ctx *c, KToken at, const char *what, keel_slice_char sy
     isl_put_str(&t, "` on ");
     if (on.len) { isl_put_str(&t, "`"); isl_put(&t, on.ptr, on.len); isl_put_str(&t, "`"); }
     else isl_put_str(&t, "the result");
-    isl_diag3(c, K_DIAG_ROLE_MISSING, at, k_diag_text(what), sym, isl_keep(c, &t));
+    isl_diag3(c, K_DIAG_ROLE_MISSING, at, diag_text(what), sym, isl_keep(c, &t));
 }
 
 /* `return`: what is returned depends on `srcs` (rule 16). With `origin_too`, local storage among
@@ -761,7 +761,7 @@ static void check_opaque(Ctx *c, const KAstNode *fn) {
         if (x == SIZE_MAX || !isl_ident(a, x)) continue;
         for (size_t k = 0; k < nn; k++)
             if (k_symtab_same_name(names[k], isl_tok(a, x))) {
-                isl_diag3(c, K_DIAG_PROTOCOL_ON_PARAMETER, isl_tok(a, at), k_diag_text(what), isl_tok(a, x), none);
+                isl_diag3(c, K_DIAG_PROTOCOL_ON_PARAMETER, isl_tok(a, at), diag_text(what), isl_tok(a, x), none);
                 break;
             }
     }

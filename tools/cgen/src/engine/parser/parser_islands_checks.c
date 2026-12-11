@@ -134,13 +134,13 @@ void isl_check_name(Ctx *c, KToken name, bool top, bool function) {
     KAst *a = c->ast;
     keel_slice_char none = {0};
     /* the base's own modules own these prefixes (spec §2.5): no reserved-name */
-    if ((k_token_starts_with(name, "keel_") || k_token_starts_with(name, "KEEL_")) && !isl_module_in_base(a))
+    if ((token_starts_with(name, "keel_") || token_starts_with(name, "KEEL_")) && !isl_module_in_base(a))
         isl_diag3(c, K_DIAG_RESERVED_NAME, name, name, none, none);
     /* a contextual word, roles aside (they are not in the list); a function
        named `win` or `fail` is a verb, always written qualified, and shadows
        nothing (spec §2.5) */
-    bool verb = function && (k_token_spelled(name, "win") || k_token_spelled(name, "fail"));
-    bool shadows = k_token_is_keel_word(name) && !verb;
+    bool verb = function && (token_spelled(name, "win") || token_spelled(name, "fail"));
+    bool shadows = token_is_keel_word(name) && !verb;
     /* or a qualifier of an import of the file */
     for (size_t k = 0; !shadows && k < a->symbols->len; k++) {
         const KSymbol *q = keel_buffer_KSymbol_ptr(a->symbols, k);
@@ -194,22 +194,22 @@ void isl_check_arguments(Ctx *c, const KSpecifier *spec, KToken at) {
     {
         KLexer lx;
         TKPpKind pp;
-        k_lexer_init(&lx, spec->text, NULL);
-        KToken t = k_lexer_next(&lx, &pp);
+        lexer_init(&lx, spec->text, NULL);
+        KToken t = lexer_next(&lx, &pp);
         while (t.len) {
-            if (k_token_is_c_word_named(t, "struct") || k_token_is_c_word_named(t, "union") || k_token_is_c_word_named(t, "enum")) {
-                t = k_lexer_next(&lx, &pp);
-                if (t.len) t = k_lexer_next(&lx, &pp);
+            if (token_is_c_word_named(t, "struct") || token_is_c_word_named(t, "union") || token_is_c_word_named(t, "enum")) {
+                t = lexer_next(&lx, &pp);
+                if (t.len) t = lexer_next(&lx, &pp);
                 continue;
             }
-            if (!k_c_arith_word(t) && !k_token_is_c_word_named(t, "char")) { t = k_lexer_next(&lx, &pp); continue; }
+            if (!k_c_arith_word(t) && !token_is_c_word_named(t, "char")) { t = lexer_next(&lx, &pp); continue; }
             KToken run[8];
             size_t n = 0;
             bool arith = false;
-            while (t.len && n < 8 && (k_c_arith_word(t) || k_token_is_c_word_named(t, "char"))) {
+            while (t.len && n < 8 && (k_c_arith_word(t) || token_is_c_word_named(t, "char"))) {
                 arith = arith || k_c_arith_word(t);
                 run[n++] = t;
-                t = k_lexer_next(&lx, &pp);
+                t = lexer_next(&lx, &pp);
             }
             const char *keel = arith ? k_c_words_primitive(run, n) : NULL;
             if (keel) {
@@ -477,8 +477,8 @@ static bool raw_protocol(const KAst *where, const KAstNode *n, KProtocolDecl *ou
     KToken t = isl_tok(where, kw);
     KLexer lexer;
     TKPpKind pp;
-    k_lexer_init(&lexer, (keel_slice_char){ (size_t)(where->source.ptr + where->source.len - t.ptr), (char *)t.ptr }, NULL);
-    KToken first = k_lexer_next(&lexer, &pp), next;
+    lexer_init(&lexer, (keel_slice_char){ (size_t)(where->source.ptr + where->source.len - t.ptr), (char *)t.ptr }, NULL);
+    KToken first = lexer_next(&lexer, &pp), next;
     KSymbol scratch[2];
     KSymbolTable none;
     k_symtab_init(&none, scratch, 2);
@@ -633,10 +633,10 @@ static void check_protocol_body(Ctx *c, const KAstNode *fn) {
    between `open` and its close is counted once, not once per alternative) */
 static size_t block_end(const KAst *a, size_t open, size_t end) {
     KGroupDepth gd;
-    k_group_depth_init(&gd, K_GROUP_KIND_BRACE);
+    group_depth_init(&gd, K_GROUP_KIND_BRACE);
     for (size_t j = open; j < end; j++) {
         KLexeme l = *keel_buffer_KLexeme_ptr(&a->tokens, j);
-        k_group_depth_feed(&gd, l.token, l.pp_kind);
+        group_depth_feed(&gd, l.token, l.pp_kind);
         if (gd.depth == 0 && isl_punct(a, j, "}")) return j;
     }
     return end;
@@ -695,8 +695,8 @@ static bool holds(const KAst *a, keel_slice_char text, keel_slice_char target, T
     KSpecifier spec;
     KToken next = {0};
     KToken first = isl_enter_text(text, &lexer, &pp);
-    if (k_token_spelled(first, "struct")) first = k_lexer_next(&lexer, &pp);
-    if (!first.len || !k_token_is_ident(first)) return false;
+    if (token_spelled(first, "struct")) first = lexer_next(&lexer, &pp);
+    if (!first.len || !token_is_ident(first)) return false;
     if (!k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) || spec.kind == K_SPEC_NONE)
         return k_symtab_same_name(first, target);
     if (spec.kind == K_SPEC_NAMED_TYPE) return k_symtab_same_name(spec.type_name, target);
@@ -736,9 +736,9 @@ void isl_check_layout(Ctx *c) {
             KSpecifier spec;
             KToken next = {0};
             KToken first = start < e ? isl_enter(a, start, &lexer, &pp) : (KToken){0};
-            if (first.len && k_token_is_ident(first) &&
+            if (first.len && token_is_ident(first) &&
                 k_scan_known_type(&lexer, first, a->symbols, &spec, &next, &pp) && spec.kind == K_SPEC_MODIFIER &&
-                !k_token_is_punct(next, "*")) {
+                !token_is_punct(next, "*")) {
                 Text chain = { .ok = true };
                 if (holds(a, spec.text, self, &chain, 0)) {
                     Text all = { .ok = true };

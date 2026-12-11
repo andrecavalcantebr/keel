@@ -42,7 +42,7 @@ static size_t tags_count(const KAst *ast) {
     size_t k = 0;
     for (size_t j = m->tags_first; j < m->tags_end; j++) {
         KToken x = k_em_tok(ast, j);
-        if (k_token_is_ident(x) && !k_em_text_is(x, "tags")) k++;
+        if (token_is_ident(x) && !k_em_text_is(x, "tags")) k++;
     }
     return k;
 }
@@ -69,7 +69,7 @@ bool k_em_binder_arg(const Emit *e, KToken t, keel_slice_char *arg) {
         if (r == 1) k = 0;
         for (size_t j = first[r]; j < end[r]; j++) {
             KToken x = k_em_tok(ast, j);
-            if (!k_token_is_ident(x) || k_em_text_is(x, "dim") || k_em_text_is(x, "type") || k_em_text_is(x, "tags")) continue;
+            if (!token_is_ident(x) || k_em_text_is(x, "dim") || k_em_text_is(x, "type") || k_em_text_is(x, "tags")) continue;
             if (same_text(x, t)) {
                 if (r == 0) {
                     if (k >= e->inst->dimc) return false;
@@ -94,7 +94,7 @@ static size_t binders(const KAst *ast, size_t first, size_t end) {
     size_t k = 0;
     for (size_t j = first; j < end; j++) {
         KToken x = k_em_tok(ast, j);
-        if (k_token_is_ident(x) && !k_em_text_is(x, "dim") && !k_em_text_is(x, "type")) k++;
+        if (token_is_ident(x) && !k_em_text_is(x, "dim") && !k_em_text_is(x, "type")) k++;
     }
     return k;
 }
@@ -118,7 +118,7 @@ bool k_em_rank_suffix(const Emit *e, const KAstNode *fn, keel_slice_char *value)
             size_t k = 0;
             for (size_t b = m->dim_first; b < m->dim_end; b++) {
                 KToken x = k_em_tok(ast, b);
-                if (!k_token_is_ident(x) || k_em_text_is(x, "dim")) continue;
+                if (!token_is_ident(x) || k_em_text_is(x, "dim")) continue;
                 if (same_text(x, k_em_tok(ast, j + 2))) {
                     if (k >= e->inst->dimc) return false;
                     *value = e->inst->dim[k];
@@ -211,7 +211,7 @@ static void put_token(Emit *e, size_t i, bool fields) {
     KToken t = k_em_tok(ast, i);
     bool member = i > 0 && (k_em_text_is(k_em_tok(ast, i - 1), ".") || k_em_text_is(k_em_tok(ast, i - 1), "->"));
     keel_slice_char arg;
-    if (!member && k_token_is_ident(t)) {
+    if (!member && token_is_ident(t)) {
         if (binder_arg(e, t, &arg)) { put_slice(e, arg); return; }
         if (same_slice(t, e->inst->modifier)) { put_slice(e, e->inst->symbol); return; }
         const KAstNode *d = k_em_declared_at(e, i);
@@ -330,8 +330,8 @@ static void emit_modifier(Emit *e, const KAstNode *n) {
     for (size_t j = open + 1; j + 2 < close && e->ok; j++) {
         keel_slice_char arg;
         KToken t = k_em_tok(ast, j);
-        if (!k_token_is_ident(t) || !binder_arg(e, t, &arg) || arg.len != 4 || memcmp(arg.ptr, "void", 4) != 0) continue;
-        if (!k_token_is_ident(k_em_tok(ast, j + 1)) || !k_em_text_is(k_em_tok(ast, j + 2), ";")) continue;
+        if (!token_is_ident(t) || !binder_arg(e, t, &arg) || arg.len != 4 || memcmp(arg.ptr, "void", 4) != 0) continue;
+        if (!token_is_ident(k_em_tok(ast, j + 1)) || !k_em_text_is(k_em_tok(ast, j + 2), ";")) continue;
         put_span(e, n, from, k_em_tok_off(ast, j), false, ed, ned);
         from = k_em_tok_off(ast, j + 3);
     }
@@ -516,7 +516,7 @@ int k_em_binder_use(const Emit *e, size_t k) {
     size_t q = 0;
     for (size_t j = m->type_first; j < m->type_end; j++) {
         KToken x = k_em_tok(ast, j);
-        if (!k_token_is_ident(x) || k_em_text_is(x, "type")) continue;
+        if (!token_is_ident(x) || k_em_text_is(x, "type")) continue;
         if (q++ == k) { name = x; break; }
     }
     if (!name.len) return 0;
@@ -567,10 +567,10 @@ static void sibling_refs(Emit *e, int pass, bool *ahead) {
     size_t ndone = 0;
     for (size_t j = m->name_end; j + 1 < m->end && e->ok; j++) {
         KToken t = k_em_tok(ast, j);
-        if (!k_token_is_ident(t) || same_slice(t, e->inst->modifier)) continue;
+        if (!token_is_ident(t) || same_slice(t, e->inst->modifier)) continue;
         if (j > 0 && (k_em_text_is(k_em_tok(ast, j - 1), ".") || k_em_text_is(k_em_tok(ast, j - 1), "->"))) continue;
         bool pointer = k_em_text_is(k_em_tok(ast, j + 1), "*");
-        if (!pointer && !k_token_is_ident(k_em_tok(ast, j + 1))) continue;   /* a type is followed by a name or a star */
+        if (!pointer && !token_is_ident(k_em_tok(ast, j + 1))) continue;   /* a type is followed by a name or a star */
         bool sibling = false;
         for (size_t i = 0; i < ast->nodes.len && !sibling; i++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
@@ -628,8 +628,8 @@ static void emit_type_header(Emit *e) {
                  * holds it by value, or by pointer without a tag keyword to forward-declare with */
                 const KAstNode *mn = keel_buffer_KAstNode_ptr(&e->ast->nodes, e->ast->module);
                 size_t pre = 0;   /* the `dim` and `tags` binders come before the `type` ones in the arguments */
-                for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (k_token_is_ident(k_em_tok(e->ast, j))) pre++;
-                for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (k_token_is_ident(k_em_tok(e->ast, j))) pre++;
+                for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (token_is_ident(k_em_tok(e->ast, j))) pre++;
+                for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (token_is_ident(k_em_tok(e->ast, j))) pre++;
                 if (pass == 0 && e->inst->user && k >= pre) {
                     int bu = binder_use_in_fields(e, k - pre);
                     if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {

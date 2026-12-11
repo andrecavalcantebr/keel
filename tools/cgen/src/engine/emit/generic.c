@@ -30,7 +30,7 @@ static bool names_binder_or_modifier(const KAst *ast, KToken t) {
     for (int r = 0; r < 3; r++)
         for (size_t j = first[r]; j < end[r]; j++) {
             KToken x = k_em_tok(ast, j);
-            if (k_token_is_ident(x) && same_text(x, t)) return true;
+            if (token_is_ident(x) && same_text(x, t)) return true;
         }
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
@@ -45,7 +45,7 @@ static bool names_binder_or_modifier(const KAst *ast, KToken t) {
  * Large modules use the original lookup, so this stack bound changes no limit. */
 #define GENERIC_NAMES_CAP 32
 static bool add_generic_name(KToken *names, size_t *count, KToken t) {
-    if (!k_token_is_ident(t)) return true;
+    if (!token_is_ident(t)) return true;
     for (size_t i = 0; i < *count; i++)
         if (same_text(names[i], t)) return true;
     if (*count == GENERIC_NAMES_CAP) return false;
@@ -77,7 +77,7 @@ bool k_em_over_protocol(const KAst *ast, const KAstNode *n) {
     if (n->kind != K_AST_FUNCTION || !ast->symbols || n->body_first == (size_t)-1) return false;
     for (size_t i = n->name_first + 1; i < n->body_first; i++) {
         KToken t = k_em_tok(ast, i);
-        if (!k_token_is_ident(t)) continue;
+        if (!token_is_ident(t)) continue;
         const KSymbol *s = k_symbol_resolve_plain(ast->symbols, (keel_slice_char){ t.len, (char *)t.ptr });
         if (s && s->kind == K_SYM_PROTOCOL) return true;
     }
@@ -94,7 +94,7 @@ bool k_em_generic_out(const KAst *ast, const KAstNode *n) {
     bool collected = generic_names(ast, names, &count);
     for (size_t i = n->first; i < n->end; i++) {
         KToken t = k_em_tok(ast, i);
-        if (!k_token_is_ident(t)) continue;
+        if (!token_is_ident(t)) continue;
         if (!collected) {
             if (names_binder_or_modifier(ast, t)) return true;
             continue;
@@ -117,7 +117,7 @@ bool k_em_other_modifier(const Emit *e, const KAstNode *n) {
     for (size_t i = n->first; i < end; i++) {
         if (i == n->name_first) continue;
         KToken t = k_em_tok(ast, i);
-        if (!k_token_is_ident(t) || same_slice(t, e->inst->modifier)) continue;
+        if (!token_is_ident(t) || same_slice(t, e->inst->modifier)) continue;
         for (size_t k = 0; k < ast->nodes.len; k++) {
             const KAstNode *m = keel_buffer_KAstNode_ptr(&ast->nodes, k);
             if (m->kind == K_AST_MODIFIER && m->name_first < m->name_end && same_text(k_em_tok(ast, m->name_first), t)) return true;
@@ -163,7 +163,7 @@ bool k_em_uses_share(const Emit *e) {
         if (skip(e, n)) continue;
         for (size_t j = n->first; j < n->end; j++) {
             KToken t = k_em_tok(ast, j);
-            if (!k_token_is_ident(t)) continue;
+            if (!token_is_ident(t)) continue;
             const KAstNode *d = k_em_declared_at(e, j);
             if (d && !k_em_generic_out(ast, d) && (d->kind == K_AST_TYPE || d->kind == K_AST_CONSTEXPR || d->kind == K_AST_TAGS))
                 return true;

@@ -71,7 +71,7 @@ static bool word(const KAst *ast, size_t i, const char *s) {
 }
 
 static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && k_token_is_ident(k_em_tok(ast, i));
+    return i < ast->tokens.len && token_is_ident(k_em_tok(ast, i));
 }
 
 /* the start of the source line holding `off` */

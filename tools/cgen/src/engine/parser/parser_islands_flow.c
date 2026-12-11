@@ -35,13 +35,13 @@ void isl_put_range(Text *t, const KAst *a, size_t first, size_t end) {
    same forward walk. */
 size_t isl_enclosing_brace(const KAst *a, size_t from, size_t i) {
     KGroupDepth gd;
-    k_group_depth_init(&gd, K_GROUP_KIND_BRACE);
+    group_depth_init(&gd, K_GROUP_KIND_BRACE);
     size_t stack[K_BRACE_STACK_MAX];
     int top = 0;      /* stack[0..top) are the '{' indices still open */
     for (size_t j = from; j < i; j++) {
         KLexeme l = isl_lexeme_at(a, j);
         int before = gd.depth;
-        k_group_depth_feed(&gd, l.token, l.pp_kind);
+        group_depth_feed(&gd, l.token, l.pp_kind);
         /* ordinary push/pop moves one at a time; crossing a group's `#else`
            or `#endif` can jump by more, unwinding (or, going into the next
            alternative, never re-growing past) what the alternative just left
@@ -225,11 +225,11 @@ int isl_chain_search(Ctx *c, const KSymbol *s, int it, const char *const *protos
         KLexer lexer;
         TKPpKind pp;
         KToken first = isl_enter_text(s->alias, &lexer, &pp);
-        while (first.len && (k_token_spelled(first, "const") || k_token_spelled(first, "volatile")))
-            first = k_lexer_next(&lexer, &pp);
+        while (first.len && (token_spelled(first, "const") || token_spelled(first, "volatile")))
+            first = lexer_next(&lexer, &pp);
         KSpecifier sp;
         KToken nxt;
-        if (!first.len || !k_token_is_ident(first) || !k_scan_known_type(&lexer, first, home, &sp, &nxt, &pp)) break;
+        if (!first.len || !token_is_ident(first) || !k_scan_known_type(&lexer, first, home, &sp, &nxt, &pp)) break;
         const KSymbol *s2 = sp.kind == K_SPEC_NAMED_TYPE ? k_symbol_resolve(home, sp.type_name) : NULL;
         if (!s2 || s2->kind != K_SYM_TYPE || !s2->alias.len) break;
         s = s2;
@@ -431,8 +431,8 @@ bool isl_tags_decl(const KAst *where, keel_slice_char name, KTagsDecl *out) {
         KToken t = isl_tok(where, kw);
         KLexer lexer;
         TKPpKind pp;
-        k_lexer_init(&lexer, (keel_slice_char){ (size_t)(where->source.ptr + where->source.len - t.ptr), (char *)t.ptr }, NULL);
-        KToken first = k_lexer_next(&lexer, &pp), next;
+        lexer_init(&lexer, (keel_slice_char){ (size_t)(where->source.ptr + where->source.len - t.ptr), (char *)t.ptr }, NULL);
+        KToken first = lexer_next(&lexer, &pp), next;
         KSymbol scratch[2];
         KSymbolTable none;
         k_symtab_init(&none, scratch, 2);
@@ -895,14 +895,14 @@ void isl_extent_island(Ctx *c, const KAstNode *n) {
         /* the dimensions, one per group and named as its capacity */
         KLexer lexer;
         TKPpKind pp;
-        k_lexer_init(&lexer, e.dims[k], NULL);
+        lexer_init(&lexer, e.dims[k], NULL);
         size_t g = 0, depth = 0, tokens = 0;
         bool same = true;
         KToken only = {0};
-        for (KToken t = k_lexer_next(&lexer, &pp); t.len; t = k_lexer_next(&lexer, &pp)) {
-            bool open = k_token_is_punct(t, "["), close = k_token_is_punct(t, "]");
+        for (KToken t = lexer_next(&lexer, &pp); t.len; t = lexer_next(&lexer, &pp)) {
+            bool open = token_is_punct(t, "["), close = token_is_punct(t, "]");
             if (open && depth++ == 0) { tokens = 0; continue; }
-            if ((close && --depth == 0) || (depth == 1 && k_token_is_punct(t, ","))) {
+            if ((close && --depth == 0) || (depth == 1 && token_is_punct(t, ","))) {
                 if (g >= e.groups || tokens != 1 || !k_symtab_same_name(only, isl_tok(a, e.cap[g]))) same = false;
                 g++;
                 tokens = 0;
@@ -1053,8 +1053,8 @@ static void else_island(Ctx *c, const KAstNode *n, size_t at) {
     } else if (eq != s + 1 || !isl_ident(a, s)) {
         /* a C declaration — two names before the '=' — takes no `else`: its type
            is not keel's to test; anything else is a target that is not a name */
-        bool c_decl = eq >= s + 2 && (isl_ident(a, s) || k_token_is_c_word(isl_tok(a, s))) && isl_ident(a, eq - 1) &&
-                      (isl_ident(a, eq - 2) || k_token_is_c_word(isl_tok(a, eq - 2)) ||
+        bool c_decl = eq >= s + 2 && (isl_ident(a, s) || token_is_c_word(isl_tok(a, s))) && isl_ident(a, eq - 1) &&
+                      (isl_ident(a, eq - 2) || token_is_c_word(isl_tok(a, eq - 2)) ||
                                                             isl_punct(a, eq - 2, "*"));
         for (size_t j = s; c_decl && j < eq; j++)
             if (isl_punct(a, j, ".") || isl_punct(a, j, "->") || isl_punct(a, j, "[") || isl_punct(a, j, "(")) c_decl = false;
@@ -1390,7 +1390,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
         /* `parallel` opens the construction only where it can: before a name, a
            policy or the parenthesis (spec §4.8); elsewhere it is a C name */
         if (!signature && isl_word(a, i, "parallel") &&
-            (isl_ident(a, i + 1) || isl_punct(a, i + 1, "(") || k_token_is_number(isl_tok(a, i + 1)))) {
+            (isl_ident(a, i + 1) || isl_punct(a, i + 1, "(") || token_is_number(isl_tok(a, i + 1)))) {
             parallel_island(c, n, i);
             continue;
         }
@@ -1398,11 +1398,11 @@ void isl_walk(Ctx *c, const KAstNode *n) {
         isl_check_uses(c, i);
 
         /* the marker, unless a qualifier: `array.get(`, with `array` an alias */
-        if (k_token_spelled(t, "array") && !isl_punct(a, i + 1, ".")) {
+        if (token_spelled(t, "array") && !isl_punct(a, i + 1, ".")) {
             i = isl_array_decl(c, i, signature);
             continue;
         }
-        if (k_token_spelled(t, "ref") && isl_ident(a, i + 1) &&
+        if (token_spelled(t, "ref") && isl_ident(a, i + 1) &&
             (isl_punct(a, i - 1, "*") || isl_word(a, i - 1, "const") || isl_word(a, i - 1, "volatile"))) {
             Text d = { .ok = true };
             isl_put(&d, isl_tok(a, i + 1).ptr, isl_tok(a, i + 1).len);
@@ -1468,7 +1468,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
                 while (isl_punct(a, decl, "*")) decl++;
                 KToken name = isl_tok(a, arg);
                 if (isl_ident(a, arg) && !k_symbol_resolve(a->symbols, name) && !k_primitive_name(name) &&
-                    !k_token_is_c_word(name) && decl > arg && isl_ident(a, decl) &&
+                    !token_is_c_word(name) && decl > arg && isl_ident(a, decl) &&
                     (isl_punct(a, decl + 1, ";") || isl_punct(a, decl + 1, "=") || isl_punct(a, decl + 1, ",") ||
                      isl_punct(a, decl + 1, ")") || isl_punct(a, decl + 1, "[")))
                     isl_diag3(c, K_DIAG_UNKNOWN_ARGUMENT_TYPE, name, isl_tok(a, i), name, (keel_slice_char){0});
@@ -1489,7 +1489,7 @@ void isl_walk(Ctx *c, const KAstNode *n) {
             /* the word after a bare `m` is the declarator, not an argument keel or C could read */
             bool bare = nm > i + 1 || !k_symbol_resolve(a->symbols, isl_tok(a, i + 1));
             if (home && home != a && need > 0 && declarator && bare && !k_primitive_name(isl_tok(a, i + 1)) &&
-                !k_token_is_c_word(isl_tok(a, i + 1))) {
+                !token_is_c_word(isl_tok(a, i + 1))) {
                 Text want = { .ok = true };
                 isl_put_uint(&want, need);
                 isl_diag3(c, K_DIAG_MODIFIER_ARGUMENT_COUNT, t, t, isl_keep(c, &want), diag_text("0"));

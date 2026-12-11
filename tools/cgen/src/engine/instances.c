@@ -9,9 +9,9 @@ static void append(Name *n,keel_slice_char s) {
 }
 static void text(Name *n,const char *s){append(n,diag_text(s));}
 static int qualifier(KToken t) {
-    if(k_token_spelled(t,"const"))return 1;
-    if(k_token_spelled(t,"volatile"))return 2;
-    if(k_token_spelled(t,"_Atomic"))return 4;
+    if(token_spelled(t,"const"))return 1;
+    if(token_spelled(t,"volatile"))return 2;
+    if(token_spelled(t,"_Atomic"))return 4;
     return 0;
 }
 static bool dimension(keel_slice_char s,const KSymbolTable *symbols,Name *name) {
@@ -26,20 +26,20 @@ static bool dimension(keel_slice_char s,const KSymbolTable *symbols,Name *name) 
 }
 static bool type_name(keel_slice_char source,const KSymbolTable *symbols,Name *name,int depth,int quals) {
     if(depth>K_SPEC_MAX_DEPTH)return false;
-    KLexer lexer;k_lexer_init(&lexer,source,NULL);TKPpKind pp;
-    KToken first=k_lexer_next(&lexer,&pp);
-    while(qualifier(first)){quals|=qualifier(first);first=k_lexer_next(&lexer,&pp);}
-    bool tag=k_token_spelled(first,"struct")||k_token_spelled(first,"union")||k_token_spelled(first,"enum");
-    if(tag)first=k_lexer_next(&lexer,&pp);
+    KLexer lexer;lexer_init(&lexer,source,NULL);TKPpKind pp;
+    KToken first=lexer_next(&lexer,&pp);
+    while(qualifier(first)){quals|=qualifier(first);first=lexer_next(&lexer,&pp);}
+    bool tag=token_spelled(first,"struct")||token_spelled(first,"union")||token_spelled(first,"enum");
+    if(tag)first=lexer_next(&lexer,&pp);
     KLexer look=lexer;KToken next;
     keel_slice_char qualified={0};
     const KSymbol *sym=NULL;
     const char *primitive=NULL;
     KSpecifier spec={0};
-    if(!tag&&(k_c_arith_word(first)||k_token_spelled(first,"char"))) {
+    if(!tag&&(k_c_arith_word(first)||token_spelled(first,"char"))) {
         /* the C words of one arithmetic type name the keel type (spec §4.2, rule 3) */
         KToken run[8];size_t n=0;
-        while(n<8&&(k_c_arith_word(first)||k_token_spelled(first,"char"))){run[n++]=first;first=k_lexer_next(&look,&pp);}
+        while(n<8&&(k_c_arith_word(first)||token_spelled(first,"char"))){run[n++]=first;first=lexer_next(&look,&pp);}
         primitive=k_c_words_primitive(run,n);
         if(!primitive)return false;
         next=first;lexer=look;
@@ -51,7 +51,7 @@ static bool type_name(keel_slice_char source,const KSymbolTable *symbols,Name *n
         if(!k_scan_known_type(&lexer,first,symbols,&spec,&next,&pp))return false;
     } else lexer=look;
     }
-    while(qualifier(next)){quals|=qualifier(next);next=k_lexer_next(&lexer,&pp);}
+    while(qualifier(next)){quals|=qualifier(next);next=lexer_next(&lexer,&pp);}
     if(next.len)return false;
     /* The alias and its underlying instance name the same type. */
     if (!tag && sym && sym->kind == K_SYM_TYPE && sym->alias.len) {
@@ -92,17 +92,17 @@ bool k_collect_instances(KAst *a,KDiagnosticSink *diag) {
        direct-use pass, and cannot be named before substitution. */
     if(module->dim_first!=module->dim_end||module->tags_first!=module->tags_end||module->type_first!=module->type_end)return true;
     for(size_t i=0;i<a->tokens.len;i++) {
-        if(keel_buffer_KLexeme_ptr(&a->tokens, i)->directive||!k_token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i)->token))continue;
+        if(keel_buffer_KLexeme_ptr(&a->tokens, i)->directive||!token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i)->token))continue;
         bool opaque=false;
         for(size_t j=0;j<a->nodes.len;j++){
             KAstNode *n=keel_buffer_KAstNode_ptr(&a->nodes, j);
             if((n->kind==K_AST_EXTERN_C||n->kind==K_AST_IMPORT||n->kind==K_AST_MODULE)&&i>=n->first&&i<n->end){opaque=true;break;}
         }
         if(opaque)continue;
-        if(i&&k_token_is_punct(keel_buffer_KLexeme_ptr(&a->tokens, i-1)->token,"."))continue;
+        if(i&&token_is_punct(keel_buffer_KLexeme_ptr(&a->tokens, i-1)->token,"."))continue;
         KToken first=keel_buffer_KLexeme_ptr(&a->tokens, i)->token;
         keel_slice_char rest={(size_t)(a->source.ptr+a->source.len-first.ptr),first.ptr};
-        KLexer lexer;k_lexer_init(&lexer,rest,NULL);TKPpKind pp;first=k_lexer_next(&lexer,&pp);
+        KLexer lexer;lexer_init(&lexer,rest,NULL);TKPpKind pp;first=lexer_next(&lexer,&pp);
         KSpecifier spec;KToken next={0};bool too_deep=false;
         if(!k_scan_known_type_checked(&lexer,first,a->symbols,&spec,&too_deep,&next,&pp)||spec.kind!=K_SPEC_MODIFIER) {
             if(too_deep){diag_emit(diag,K_DIAG_INSTANCE_DEPTH,first,(KDiagArgs){{first}});return false;}

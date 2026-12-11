@@ -4,21 +4,21 @@
 #include "engine/parser/parser.h"
 
 static bool named(const KAst *a, size_t i, const char *s) {
-    return i < a->tokens.len && k_token_spelled(keel_buffer_KLexeme_ptr(&a->tokens, i)->token, s);
+    return i < a->tokens.len && token_spelled(keel_buffer_KLexeme_ptr(&a->tokens, i)->token, s);
 }
 
 static bool punct(const KAst *a, size_t i, const char *s) {
-    return i < a->tokens.len && k_token_is_punct(keel_buffer_KLexeme_ptr(&a->tokens, i)->token, s);
+    return i < a->tokens.len && token_is_punct(keel_buffer_KLexeme_ptr(&a->tokens, i)->token, s);
 }
 
 size_t k_lexemes(keel_slice_char source, KLexeme *out, size_t cap,
                  KDiagnosticSink *diagnostics) {
     KLexer lexer;
-    k_lexer_init(&lexer, source, diagnostics);
+    lexer_init(&lexer, source, diagnostics);
     size_t n = 0;
     for (;;) {
         TKPpKind pp;
-        KToken token = k_lexer_next(&lexer, &pp);
+        KToken token = lexer_next(&lexer, &pp);
         if (token.len == 0) break;
         if (n < cap) out[n] = (KLexeme){token, pp, lexer.directive};
         n++;
@@ -31,10 +31,10 @@ static size_t balanced(const KAst *a, size_t i, const char *open, const char *cl
        the other pairs keep the plain count */
     if (strcmp(open, "{") == 0) {
         KGroupDepth gd;
-        k_group_depth_init(&gd, K_GROUP_KIND_BRACE);
+        group_depth_init(&gd, K_GROUP_KIND_BRACE);
         for (size_t j = i; j < a->tokens.len; j++) {
             const KLexeme *l = keel_buffer_KLexeme_ptr(&a->tokens, j);
-            k_group_depth_feed(&gd, l->token, l->pp_kind);
+            group_depth_feed(&gd, l->token, l->pp_kind);
             if (gd.depth == 0 && gd.groups == 0 && (punct(a, j, close) || l->pp_kind == TK_PP_ENDIF)) return j + 1;
         }
         return SIZE_MAX;
@@ -86,7 +86,7 @@ static bool append(KAst *a, KAstNode n) {
 
 /* Re-enters the token stream at (*keel_buffer_KLexeme_ptr(&a->tokens, i)), through a throwaway lexer, so
    the recognizers of engine/parser/parser.h — each written against a live KLexer,
-   one k_lexer_next call at a time — can be called from here without
+   one lexer_next call at a time — can be called from here without
    re-lexing the file from its start. Diagnostics are NOT re-emitted through
    it (NULL sink): the whole file was already lexed once, with the real
    sink, before k_parse_ast ever runs (tool/stop_parse.c) — this second,
@@ -96,8 +96,8 @@ static bool append(KAst *a, KAstNode n) {
 static KToken reenter(const KAst *a, size_t i, KLexer *lexer, TKPpKind *pp) {
     KToken t = keel_buffer_KLexeme_ptr(&a->tokens, i)->token;
     keel_slice_char rest = { (size_t)((a->source.ptr + a->source.len) - t.ptr), t.ptr };
-    k_lexer_init(lexer, rest, NULL);
-    return k_lexer_next(lexer, pp);
+    lexer_init(lexer, rest, NULL);
+    return lexer_next(lexer, pp);
 }
 
 /* The index, searching from `from`, of the first token whose spelling
@@ -344,7 +344,7 @@ static bool parse(KAst *a,
                 node.kind = K_AST_OPAQUE;
             }
         } else if (named(a, i, "protocol") && i + 2 < n &&
-                   k_token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i + 1)->token) &&
+                   token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i + 1)->token) &&
                    (named(a, i + 2, "type") || punct(a, i + 2, "["))) {
             /* decl-protocol (keel-spec §2.2, §5.1): `protocol` is contextual,
                so only `protocol NAME type` or `protocol NAME [` opens one */
@@ -356,7 +356,7 @@ static bool parse(KAst *a,
             node.name_end = index_at(a, node.name_first, pdef.name.ptr + pdef.name.len);
             node.end = index_at(a, node.name_end, next.ptr);
         } else if (named(a, i, "instance") && i + 1 < n &&
-                   k_token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i + 1)->token)) {
+                   token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i + 1)->token)) {
             /* decl-instance (keel-spec §2.2, §4.3): `instance known-type ;`
                names no symbol; the span of the type is what the node keeps */
             node.end = declaration_end(a, i, &node.body_first, &node.body_end);
@@ -413,9 +413,9 @@ static bool parse(KAst *a,
             /* Prefer the imported/local signature over the C fallback:
                a modifier may consume several arguments before its declarator. */
             KLexer typed=lexer; KToken type_first=kw,type_next={0};
-            while(k_token_spelled(type_first,"const")||k_token_spelled(type_first,"volatile")||
-                  k_token_spelled(type_first,"static")||k_token_spelled(type_first,"extern"))
-                type_first=k_lexer_next(&typed,&pp);
+            while(token_spelled(type_first,"const")||token_spelled(type_first,"volatile")||
+                  token_spelled(type_first,"static")||token_spelled(type_first,"extern"))
+                type_first=lexer_next(&typed,&pp);
             KSpecifier spec;
             bool type_ok=k_scan_known_type(&typed,type_first,symtab,&spec,&type_next,&pp);
             /* Inside a generic, its own modifier can omit its arguments;
@@ -424,7 +424,7 @@ static bool parse(KAst *a,
             if (begin.len != 0) {
                 KToken tok = kw;
                 while (tok.len != 0 && tok.ptr < begin.ptr)
-                    tok = k_lexer_next(&lexer, &pp);
+                    tok = lexer_next(&lexer, &pp);
                 KDeclarator declarator;
                 while (tok.len != 0 &&
                     k_scan_declarator(&lexer, tok, &declarator, &next, &next_pp) &&
@@ -440,14 +440,14 @@ static bool parse(KAst *a,
                         node.name_end = name_end;
                     }
                     if(node.kind==K_AST_FUNCTION)break;
-                    if(k_token_is_punct(next,"=")) {
+                    if(token_is_punct(next,"=")) {
                         static const char *const terms[]={",",";"}; size_t which;
-                        KToken value=k_lexer_next(&lexer,&next_pp);
+                        KToken value=lexer_next(&lexer,&next_pp);
                         k_scan_opaque_until(&lexer,value,terms,2,&which,&next,&next_pp);
                     }
-                    if(!k_token_is_punct(next,","))break;
+                    if(!token_is_punct(next,","))break;
                     if(!append(a,node))return false;
-                    tok=k_lexer_next(&lexer,&next_pp);
+                    tok=lexer_next(&lexer,&next_pp);
                 }
             }
         }

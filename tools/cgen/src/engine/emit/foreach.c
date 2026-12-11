@@ -902,7 +902,7 @@ void k_em_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *e
         size_t nlen = name.len;
         /* `; i < ` and `; i++)`: the binder's name, in the scratch of this line */
         /* `a..=b`: the bound is `keel_inclusive(b)` (spec §4.5), which `..<` and `..` do not have */
-        bool inclusive = k_token_is_inclusive_dots(k_em_tok(ast, f.dots));
+        bool inclusive = token_is_inclusive_dots(k_em_tok(ast, f.dots));
         size_t slen = nlen + 5 + (inclusive ? 15 : 0), tlen = nlen + 5 + (inclusive ? 1 : 0);
         char *s = k_em_scratch(e, slen);
         if (!s) return;

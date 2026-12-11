@@ -49,7 +49,7 @@ static keel_slice_char span(const KAst *a, size_t first, size_t end) {
 }
 static int identifiers(const KAst *a, size_t first, size_t end) {
     int n = 0;
-    for (size_t i=first; i<end; i++) if (k_token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i)->token)) n++;
+    for (size_t i=first; i<end; i++) if (token_is_ident(keel_buffer_KLexeme_ptr(&a->tokens, i)->token)) n++;
     return n;
 }
 /* an implementation limit of the load: the message says which, with its value and the way out (cgen-tool §7.1) */
@@ -101,7 +101,7 @@ static bool exports(CgenTool *t, CgenModuleEntry *e) {
                      .dim_arity=kind==K_SYM_MODIFIER?dims:0};
         if (kind==K_SYM_CONSTANT) {
             for(size_t j=n->name_end;j+1<n->end;j++)
-                if(k_token_is_punct(keel_buffer_KLexeme_ptr(&a->tokens, j)->token,"=")) {
+                if(token_is_punct(keel_buffer_KLexeme_ptr(&a->tokens, j)->token,"=")) {
                     sym.value=span(a,j+1,n->end-1); break;
                 }
         }
@@ -137,7 +137,7 @@ static bool check_stem(CgenTool *t, const char *path, keel_slice_char at) {
     size_t len = strlen(base);
     if (len < 3 || strcmp(base + len - 2, ".k") != 0) return true;
     keel_slice_char stem = { len - 2, (char *)base };
-    if (!k_token_is_ident(stem)) {
+    if (!token_is_ident(stem)) {
         diag_emit(t->diag, K_DIAG_INVALID_STEM, at, (KDiagArgs){{ stem }});
         return false;
     }
@@ -210,7 +210,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
         if(!given&&!check_stem(t,str_cstr(e->path),at))return failure(t,e,K_DIAG_LOAD_FAILED,before);
         /* `module` is the first construction, before any directive (§4.1) */
         if(!count||keel_buffer_KLexeme_ptr(&e->ast.tokens,0)->directive||
-           !k_token_spelled(keel_buffer_KLexeme_ptr(&e->ast.tokens,0)->token,"module")) {
+           !token_spelled(keel_buffer_KLexeme_ptr(&e->ast.tokens,0)->token,"module")) {
             if(count)at=keel_buffer_KLexeme_ptr(&e->ast.tokens,0)->token;
             diag_emit(t->diag,K_DIAG_MISSING_MODULE,at,(KDiagArgs){{at}});
             return failure(t,e,K_DIAG_LOAD_FAILED,before);
@@ -223,7 +223,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
         /* the file ended inside a declaration: the last token neither ends
            one nor closes a block (unexpected-eof) */
         const KLexeme *last=count?keel_buffer_KLexeme_ptr(&e->ast.tokens,count-1):NULL;
-        if(last&&!last->directive&&!k_token_is_punct(last->token,";")&&!k_token_is_punct(last->token,"}"))
+        if(last&&!last->directive&&!token_is_punct(last->token,";")&&!token_is_punct(last->token,"}"))
             diag_emit(t->diag,K_DIAG_UNEXPECTED_EOF,last->token,(KDiagArgs){{last->token}});
         return failure(t,e,K_DIAG_PARSE_FAILED,before);
     }
@@ -277,7 +277,7 @@ static KLoadResult load_file(CgenTool *t, keel_slice_char name, const char *path
     if(!ok||diag_count(t->diag,K_ERROR)>own)return failure(t,e,K_DIAG_LOAD_FAILED,before);   /* an import that failed already said why */
     /* Bind generic parameters before collecting declarations. */
     for(size_t i=mod->type_first;i<mod->type_end;i++)
-        if(k_token_is_ident(keel_buffer_KLexeme_ptr(&e->ast.tokens, i)->token))
+        if(token_is_ident(keel_buffer_KLexeme_ptr(&e->ast.tokens, i)->token))
             if(!k_symtab_insert(&e->symbols,keel_buffer_KLexeme_ptr(&e->ast.tokens, i)->token,K_SYM_TYPE,0))return limit(t,e,own,"the symbol table of this module is full: split the module");
     (void)k_scan_limit_hit();
     if(!k_collect_ast(&e->ast,&e->symbols)) {

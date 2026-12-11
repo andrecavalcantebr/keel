@@ -38,7 +38,7 @@ static bool tok_is(const KAst *ast, size_t i, const char *s) {
 }
 
 static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && k_token_is_ident(k_em_tok(ast, i));
+    return i < ast->tokens.len && token_is_ident(k_em_tok(ast, i));
 }
 
 /* a name or a dimension written as a number: what an instance's arguments are */
@@ -47,7 +47,7 @@ static bool word_or_number(const KAst *ast, size_t i) {
     KToken t = k_em_tok(ast, i);
     if (t.len == 0) return false;
     char c = t.ptr[0];
-    return k_token_is_ident(t) || (c >= '0' && c <= '9');
+    return token_is_ident(t) || (c >= '0' && c <= '9');
 }
 
 /* the token that closes the pair token `open` starts, or NO_TOKEN */

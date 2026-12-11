@@ -83,9 +83,9 @@ static size_t header_of_use(const KAst *ast, const KIsland *is, const Detail *d,
         (k_em_text_is(first, "struct") || k_em_text_is(first, "union") || k_em_text_is(first, "enum")))
         first = k_em_tok(ast, ++i);
 
-    if (ast->symbols && k_token_is_ident(first)) {
+    if (ast->symbols && token_is_ident(first)) {
         size_t last = i;
-        while (k_em_text_is(k_em_tok(ast, last + 1), ".") && k_token_is_ident(k_em_tok(ast, last + 2)))
+        while (k_em_text_is(k_em_tok(ast, last + 1), ".") && token_is_ident(k_em_tok(ast, last + 2)))
             last += 2;
         /* Leave at least one component for the member. A tag may leave two. */
         for (size_t q = last; q >= i + 4 && !owner; q -= 2)
@@ -292,7 +292,7 @@ static unsigned selection_mask(const KAst *m, KToken name, size_t argc) {
             KToken x = k_em_tok(m, pf[k] + 1);
             for (size_t b = mn->type_first; b < mn->type_end; b++) {
                 KToken y = k_em_tok(m, b);
-                if (k_token_is_ident(y) && y.len == x.len && memcmp(y.ptr, x.ptr, x.len) == 0) mask |= 1u << k;
+                if (token_is_ident(y) && y.len == x.len && memcmp(y.ptr, x.ptr, x.len) == 0) mask |= 1u << k;
             }
         }
     }
@@ -739,7 +739,7 @@ void k_em_h_type_includes(Emit *e) {
             keel_slice_char arg;
             KToken t = k_em_tok(ast, j);
             bool member = j > 0 && (k_em_text_is(k_em_tok(ast, j - 1), ".") || k_em_text_is(k_em_tok(ast, j - 1), "->"));
-            if (member || !k_token_is_ident(t) || !k_em_binder_arg(e, t, &arg)) continue;
+            if (member || !token_is_ident(t) || !k_em_binder_arg(e, t, &arg)) continue;
             if (extent ? !k_em_extent_column_uses(ast, n, t) : k_em_text_is(k_em_tok(ast, j + 1), "*")) continue;
             char path[NAME_CAP];
             /* A pointer field may have left only a forward declaration. */
@@ -928,7 +928,7 @@ void k_em_instance_type_includes(Emit *e) {
             keel_slice_char arg;
             KToken t = k_em_tok(ast, j);
             bool member = j > 0 && (k_em_text_is(k_em_tok(ast, j - 1), ".") || k_em_text_is(k_em_tok(ast, j - 1), "->"));
-            if (!member && k_token_is_ident(t) && k_em_binder_arg(e, t, &arg)) {
+            if (!member && token_is_ident(t) && k_em_binder_arg(e, t, &arg)) {
                 if (e->inst->user && !k_em_unqualified(arg).len) continue;
                 if (e->inst->user) pl = k_em_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
             } else if (!(k_em_declared_at(e, j) && k_em_generic_out(ast, k_em_declared_at(e, j)))) {

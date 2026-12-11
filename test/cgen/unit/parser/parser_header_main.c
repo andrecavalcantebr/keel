@@ -17,8 +17,8 @@ static int failures = 0;
 static KToken first_token(const char *src, KLexer *lexer) {
     keel_slice_char source = { strlen(src), (char *)src };
     TKPpKind pp;
-    k_lexer_init(lexer, source, NULL);
-    return k_lexer_next(lexer, &pp);
+    lexer_init(lexer, source, NULL);
+    return lexer_next(lexer, &pp);
 }
 
 static void check_next(const char *label, KToken next) {

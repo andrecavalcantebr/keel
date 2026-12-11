@@ -26,11 +26,11 @@ bool isl_live(const KAst *a, size_t i) {
 bool isl_punct(const KAst *a, size_t i, const char *s) {
     if (!isl_live(a, i)) return false;
     /* `..` is the dots of a range with or without the marker of its bound (`..<`, `..=`; spec §4.5) */
-    if (s[0] == '.' && s[1] == '.' && !s[2]) return k_token_is_dots(isl_tok(a, i));
-    return k_token_is_punct(isl_tok(a, i), s);
+    if (s[0] == '.' && s[1] == '.' && !s[2]) return token_is_dots(isl_tok(a, i));
+    return token_is_punct(isl_tok(a, i), s);
 }
-bool isl_word(const KAst *a, size_t i, const char *s) { return isl_live(a, i) && k_token_spelled(isl_tok(a, i), s); }
-bool isl_ident(const KAst *a, size_t i) { return isl_live(a, i) && k_token_is_ident(isl_tok(a, i)); }
+bool isl_word(const KAst *a, size_t i, const char *s) { return isl_live(a, i) && token_spelled(isl_tok(a, i), s); }
+bool isl_ident(const KAst *a, size_t i) { return isl_live(a, i) && token_is_ident(isl_tok(a, i)); }
 
 /* The first token whose spelling starts at or after `ptr`. */
 size_t isl_index_at(const KAst *a, size_t from, const char *ptr) {
@@ -41,12 +41,12 @@ size_t isl_index_at(const KAst *a, size_t from, const char *ptr) {
 
 KToken isl_enter(const KAst *a, size_t i, KLexer *lexer, TKPpKind *pp) {
     KToken t = isl_tok(a, i);
-    k_lexer_init(lexer, (keel_slice_char){ (size_t)(a->source.ptr + a->source.len - t.ptr), t.ptr }, NULL);
-    return k_lexer_next(lexer, pp);
+    lexer_init(lexer, (keel_slice_char){ (size_t)(a->source.ptr + a->source.len - t.ptr), t.ptr }, NULL);
+    return lexer_next(lexer, pp);
 }
 
 /* the token index of `a`'s lexeme `j` — isl_punct/isl_word look at the live
-   spelling and skip a whole directive line; k_group_depth_feed wants both the
+   spelling and skip a whole directive line; group_depth_feed wants both the
    token and its pp_kind, directive line included, so it can reset depth at
    the group's `#else`/`#endif` (keel-spec §2.4) instead of adding every
    alternative's delimiters on top of each other. */
@@ -55,10 +55,10 @@ static KLexeme lexeme(const KAst *a, size_t i) { return *keel_buffer_KLexeme_ptr
 /* the index of the ')' that closes the '(' at `open`; SIZE_MAX if none in [open, end) */
 size_t isl_close_paren(const KAst *a, size_t open, size_t end) {
     KGroupDepth gd;
-    k_group_depth_init(&gd, K_GROUP_KIND_PAREN);
+    group_depth_init(&gd, K_GROUP_KIND_PAREN);
     for (size_t j = open; j < end; j++) {
         KLexeme l = lexeme(a, j);
-        k_group_depth_feed(&gd, l.token, l.pp_kind);
+        group_depth_feed(&gd, l.token, l.pp_kind);
         if (gd.depth == 0 && isl_punct(a, j, ")")) return j;
     }
     return SIZE_MAX;
@@ -66,10 +66,10 @@ size_t isl_close_paren(const KAst *a, size_t open, size_t end) {
 
 size_t isl_close_bracket(const KAst *a, size_t open, size_t end) {
     KGroupDepth gd;
-    k_group_depth_init(&gd, K_GROUP_KIND_ANY);
+    group_depth_init(&gd, K_GROUP_KIND_ANY);
     for (size_t j = open; j < end; j++) {
         KLexeme l = lexeme(a, j);
-        k_group_depth_feed(&gd, l.token, l.pp_kind);
+        group_depth_feed(&gd, l.token, l.pp_kind);
         if (gd.depth == 0 && (isl_punct(a, j, ")") || isl_punct(a, j, "]") || isl_punct(a, j, "}")))
             return isl_punct(a, j, "]") ? j : SIZE_MAX;
     }
@@ -95,9 +95,9 @@ void isl_put_tokens(Text *t, const KAst *a, size_t first, size_t end) {
         KToken k = isl_tok(a, j);
         if (j > first) {
             KToken p = isl_tok(a, j - 1);
-            bool dot = k_token_is_punct(k, ".") || k_token_is_punct(p, ".");
-            bool bracket = k_token_is_punct(k, "(") || k_token_is_punct(k, ")") ||
-                           k_token_is_punct(k, ",") || k_token_is_punct(p, "(");
+            bool dot = token_is_punct(k, ".") || token_is_punct(p, ".");
+            bool bracket = token_is_punct(k, "(") || token_is_punct(k, ")") ||
+                           token_is_punct(k, ",") || token_is_punct(p, "(");
             if (!dot && !bracket) isl_put(t, " ", 1);
         }
         isl_put(t, k.ptr, k.len);
@@ -208,8 +208,8 @@ bool isl_digits(keel_slice_char s, long *out) {
 }
 
 bool isl_decimal_of_token(const Ctx *c, KToken t, long *out) {
-    if (k_token_is_number(t)) return isl_digits(t, out);
-    if (!k_token_is_ident(t)) return false;
+    if (token_is_number(t)) return isl_digits(t, out);
+    if (!token_is_ident(t)) return false;
     const Local *l = isl_find_local(c, t);
     if (l) return l->is_constexpr && isl_digits(l->value, out);
     const KSymbol *sym = k_symbol_resolve(c->ast->symbols, t);
@@ -224,19 +224,19 @@ bool isl_decimal_of(const Ctx *c, Range r, long *out) {
    one that is not a known decimal (a binder, an expression). */
 size_t isl_dims_of(const Ctx *c, keel_slice_char text, long out[8]) {
     KLexer lexer;
-    k_lexer_init(&lexer, text, NULL);
+    lexer_init(&lexer, text, NULL);
     TKPpKind pp;
     size_t n = 0, depth = 0, tokens = 0;
     KToken only = {0};
-    for (KToken t = k_lexer_next(&lexer, &pp); t.len; t = k_lexer_next(&lexer, &pp)) {
-        bool open = k_token_is_punct(t, "["), close = k_token_is_punct(t, "]");
+    for (KToken t = lexer_next(&lexer, &pp); t.len; t = lexer_next(&lexer, &pp)) {
+        bool open = token_is_punct(t, "["), close = token_is_punct(t, "]");
         if (open && depth++ == 0) { tokens = 0; continue; }
         if (close && --depth == 0) {
             long v;
             if (n < 8) out[n++] = tokens == 1 && isl_decimal_of_token(c, only, &v) ? v : -1;
             continue;
         }
-        if (depth == 1 && k_token_is_punct(t, ",")) {
+        if (depth == 1 && token_is_punct(t, ",")) {
             long v;
             if (n < 8) out[n++] = tokens == 1 && isl_decimal_of_token(c, only, &v) ? v : -1;
             tokens = 0;
@@ -316,7 +316,7 @@ bool isl_module_named(const KAst *a, const char *name) {
 bool isl_module_in_base(const KAst *a) {
     const KAstNode *m = isl_module_node(a);
     return m->kind == K_AST_MODULE && m->name_first < m->name_end &&
-           k_token_spelled(isl_tok(a, m->name_first), "keel");
+           token_spelled(isl_tok(a, m->name_first), "keel");
 }
 
 bool isl_binder(const KAst *a, keel_slice_char name) {
@@ -593,8 +593,8 @@ bool isl_protocol_decl(const Ctx *c, const KAst *home, keel_slice_char name, KPr
         KToken t = isl_tok(where, kw);
         KLexer lexer;
         TKPpKind pp;
-        k_lexer_init(&lexer, (keel_slice_char){ (size_t)(where->source.ptr + where->source.len - t.ptr), (char *)t.ptr }, NULL);
-        KToken first = k_lexer_next(&lexer, &pp), next;
+        lexer_init(&lexer, (keel_slice_char){ (size_t)(where->source.ptr + where->source.len - t.ptr), (char *)t.ptr }, NULL);
+        KToken first = lexer_next(&lexer, &pp), next;
         KSymbol scratch[2];
         KSymbolTable none;
         k_symtab_init(&none, scratch, 2);
@@ -623,7 +623,7 @@ void isl_diag3(Ctx *c, KDiagId id, keel_slice_char at, keel_slice_char x, keel_s
 static keel_slice_char return_name(const KAst *home, const KAstNode *fn) {
     size_t e = fn->name_first;
     while (e > fn->first && isl_punct(home, e - 1, "*")) e--;
-    return e > fn->first && (isl_ident(home, e - 1) || k_token_is_c_word(isl_tok(home, e - 1))) ? isl_tok(home, e - 1)
+    return e > fn->first && (isl_ident(home, e - 1) || token_is_c_word(isl_tok(home, e - 1))) ? isl_tok(home, e - 1)
                                                                                        : (keel_slice_char){0};
 }
 
@@ -724,8 +724,8 @@ keel_slice_char isl_alias_of(const KSymbolTable *symbols, const KModule *m) {
 
 /* the first token of a piece of source text */
 KToken isl_enter_text(keel_slice_char text, KLexer *lexer, TKPpKind *pp) {
-    k_lexer_init(lexer, text, NULL);
-    return k_lexer_next(lexer, pp);
+    lexer_init(lexer, text, NULL);
+    return lexer_next(lexer, pp);
 }
 
 
@@ -741,7 +741,7 @@ Shape isl_container_shape(const KAst *a, Range r) {
             if (depth == 0) {
                 size_t k = isl_close_paren(a, j, r.end);
                 if (k != SIZE_MAX && k + 1 < r.end &&
-                    (isl_ident(a, k + 1) || k_token_is_number(isl_tok(a, k + 1)))) return SHAPE_C;   /* a cast */
+                    (isl_ident(a, k + 1) || token_is_number(isl_tok(a, k + 1)))) return SHAPE_C;   /* a cast */
                 bool verb = j >= r.first + 3 && isl_ident(a, j - 1) && isl_punct(a, j - 2, ".") && isl_ident(a, j - 3);
                 if (j > r.first && isl_ident(a, j - 1) && !verb) return SHAPE_C;                  /* a C call */
             }
@@ -750,7 +750,7 @@ Shape isl_container_shape(const KAst *a, Range r) {
         else if (isl_punct(a, j, ")") || isl_punct(a, j, "]") || isl_punct(a, j, "}")) { if (depth) depth--; }
         else if (depth == 0) {
             KToken t = isl_tok(a, j);
-            if (k_token_is_number(t) || k_token_is_string(t) || k_token_is_char(t)) return SHAPE_C;
+            if (token_is_number(t) || token_is_string(t) || token_is_char(t)) return SHAPE_C;
             bool prefix = j == r.first && (isl_punct(a, j, "*") || isl_punct(a, j, "&"));
             if (!(isl_ident(a, j) || isl_punct(a, j, ".") || isl_punct(a, j, "->") || prefix)) return SHAPE_C;
         }
@@ -1069,7 +1069,7 @@ static void check_main(Ctx *c, const KAstNode *fn) {
     KAst *a = c->ast;
     keel_slice_char none = {0};
     KToken name = isl_tok(a, fn->name_first);
-    if (!k_token_spelled(name, "main")) return;
+    if (!token_spelled(name, "main")) return;
     if (!fn->is_public) isl_diag3(c, K_DIAG_PRIVATE_MAIN, name, none, none, none);
     size_t s = fn->first;
     while (s < fn->name_first && (isl_word(a, s, "pub") || isl_word(a, s, "priv"))) s++;

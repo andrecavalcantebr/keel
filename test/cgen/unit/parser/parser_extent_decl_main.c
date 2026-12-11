@@ -29,8 +29,8 @@ static void ok_case(const char *label, const char *src, const char *want_name,
     keel_slice_char source = { strlen(src), (char *)src };
     KLexer lexer;
     TKPpKind pp;
-    k_lexer_init(&lexer, source, NULL);
-    KToken kw = k_lexer_next(&lexer, &pp);   /* 'extent' */
+    lexer_init(&lexer, source, NULL);
+    KToken kw = lexer_next(&lexer, &pp);   /* 'extent' */
 
     KSymbol storage[4];
     KSymbolTable symtab;
@@ -89,8 +89,8 @@ static void reject_case(const char *label, const char *src) {
     keel_slice_char source = { strlen(src), (char *)src };
     KLexer lexer;
     TKPpKind pp;
-    k_lexer_init(&lexer, source, NULL);
-    KToken kw = k_lexer_next(&lexer, &pp);
+    lexer_init(&lexer, source, NULL);
+    KToken kw = lexer_next(&lexer, &pp);
     KSymbol storage[4];
     KSymbolTable symtab;
     k_symtab_init(&symtab, storage, 4);

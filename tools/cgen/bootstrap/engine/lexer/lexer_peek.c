@@ -1,9 +1,10 @@
-#include "keel/keel_slice_char.type.h"
-#include <stddef.h>
-#include <stdbool.h>
-#include "engine/lexer/lexer.h"
+/* lexer/lexer_peek.c — generated from lexer/peek.k by cgen, C11 profile. */
+#include "lexer/lexer_peek.h"
+#line 1 "lexer/peek.k"
 
-size_t k_lexer_splice_width(keel_slice_char source, size_t pos) {
+
+
+size_t lexer_peek_splice_width(keel_slice_char source, size_t pos) {
     if (pos >= source.len) return 0;
     if (source.ptr[pos] != '\\') return 0;
 
@@ -20,13 +21,13 @@ size_t k_lexer_splice_width(keel_slice_char source, size_t pos) {
     return 0;
 }
 
-int k_lexer_peek_at(keel_slice_char source, size_t pos, size_t *width_out) {
+int lexer_peek_at(keel_slice_char source, size_t pos, size_t *width_out) {
     size_t current = pos;
 
     while (current < source.len) {
-        size_t splice_width = k_lexer_splice_width(source, current);
-        if (splice_width == 0) break;
-        current += splice_width;
+        size_t step = lexer_peek_splice_width(source, current);
+        if (step == 0) break;
+        current += step;
     }
 
     if (current >= source.len) {

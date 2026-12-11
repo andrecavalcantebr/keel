@@ -26,9 +26,9 @@ static void put_spelled(KOut *o, const KAst *a, size_t first, size_t end) {
         KToken token = keel_buffer_KLexeme_ptr(&a->tokens, j)->token;
         if (j > first) {
             KToken previous = keel_buffer_KLexeme_ptr(&a->tokens, j - 1)->token;
-            bool dot = k_token_is_punct(token, ".") || k_token_is_punct(previous, ".");
-            bool bracket = k_token_is_punct(token, "(") || k_token_is_punct(token, ")") ||
-                           k_token_is_punct(token, ",") || k_token_is_punct(previous, "(");
+            bool dot = token_is_punct(token, ".") || token_is_punct(previous, ".");
+            bool bracket = token_is_punct(token, "(") || token_is_punct(token, ")") ||
+                           token_is_punct(token, ",") || token_is_punct(previous, "(");
             if (!dot && !bracket) put_c(o, ' ');
         }
         put_token(o, token);
@@ -38,13 +38,13 @@ static void put_symbol(KOut *o, const KAst *a, const KAstNode *node) {
     const KAstNode *module = keel_buffer_KAstNode_ptr(&a->nodes, a->module);
     /* the prelude's names keep their spelling in C (backend §4.2, rule 1) */
     if (module->name_end == module->name_first + 1 &&
-        k_token_is_ident_named(keel_buffer_KLexeme_ptr(&a->tokens, module->name_first)->token, "keel")) {
+        token_is_ident_named(keel_buffer_KLexeme_ptr(&a->tokens, module->name_first)->token, "keel")) {
         put_name(o, a, node->name_first, node->name_end);
         return;
     }
     for (size_t i = module->name_first; i < module->name_end; i++) {
         KToken t = keel_buffer_KLexeme_ptr(&a->tokens, i)->token;
-        if (k_token_is_punct(t, ".")) put_c(o, '_');
+        if (token_is_punct(t, ".")) put_c(o, '_');
         else put_token(o, t);
     }
     put_c(o, '_');
@@ -128,8 +128,8 @@ size_t k_dump_ast(const KAst *a, const char *path, keel_slice_char output) {
             KToken token=keel_buffer_KLexeme_ptr(&a->tokens, j)->token;
             if(j>use->first) {
                 KToken previous=keel_buffer_KLexeme_ptr(&a->tokens, j-1)->token;
-                bool dot=k_token_is_punct(token,".")||k_token_is_punct(previous,".");
-                bool bracket=k_token_is_punct(token,"(")||k_token_is_punct(token,")")||k_token_is_punct(token,",")||k_token_is_punct(previous,"(");
+                bool dot=token_is_punct(token,".")||token_is_punct(previous,".");
+                bool bracket=token_is_punct(token,"(")||token_is_punct(token,")")||token_is_punct(token,",")||token_is_punct(previous,"(");
                 if(!dot&&!bracket)put_c(&o,' ');
             }
             put_token(&o,token);

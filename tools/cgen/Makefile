@@ -28,10 +28,6 @@ LDLIBS := -lm
 ksources := $(shell find $(SRCDIR)/engine -name '*.k')
 kmodule = $(patsubst $(SRCDIR)/engine/%.k,%,$(1))
 kgen_c := $(foreach k,$(ksources),$(GENKDIR)/engine/$(patsubst ./%,%,$(dir $(call kmodule,$(k))))$(subst /,_,$(call kmodule,$(k))).c)
-sources := $(shell find $(SRCDIR) -name '*.k')
-# a module's directory is its root: src/engine/diag.k is the module `diag`, and its C is
-# gen-k/engine/diag.c, with `diag.h` and `diag.type.h` beside it
-kgen_c := $(patsubst $(SRCDIR)/%.k, $(GENKDIR)/%.c, $(ksources))
 sources := $(shell find $(SRCDIR) -name '*.c') $(kgen_c)
 objects := $(patsubst $(SRCDIR)/%.c, $(OBJDIR)/%.o, $(filter $(SRCDIR)/%, $(sources))) \
            $(patsubst $(GENKDIR)/%.c, $(OBJDIR)/%.o, $(kgen_c))

@@ -4,17 +4,17 @@
  * hand"). Not model-generated.
  *
  * Trace for "struct Person { i32 age; }; ok" ('struct' already consumed):
- *   tok = k_lexer_next()        -> "Person" (IDENT) -> tag_name = "Person"
- *   tok = k_lexer_next()        -> "{"
+ *   tok = lexer_next()        -> "Person" (IDENT) -> tag_name = "Person"
+ *   tok = lexer_next()        -> "{"
  *   k_scan_braced_opaque(tok=...) reads "i32","age",";" as content, then
  *     "}" closes it (depth 0) -> body = "i32 age;", its own next_out = ";"
  *     (the decl-struct's own terminator, not yet advanced past)
- *   *next_out = k_lexer_next()  -> "ok"
+ *   *next_out = lexer_next()  -> "ok"
  *
  * Trace for "struct { i32 x; }; ok2" (anonymous):
- *   tok = k_lexer_next()        -> "{" (not an IDENT) -> tag_name.len == 0
+ *   tok = lexer_next()        -> "{" (not an IDENT) -> tag_name.len == 0
  *   k_scan_braced_opaque(tok=...) -> body = "i32 x;", next_out = ";"
- *   *next_out = k_lexer_next()  -> "ok2"
+ *   *next_out = lexer_next()  -> "ok2"
  *   nothing registered (no tag name)
  */
 #include <stdio.h>
@@ -32,8 +32,8 @@ static int failures = 0;
 static KToken first_token(const char *src, KLexer *lexer) {
     keel_slice_char source = { strlen(src), (char *)src };
     TKPpKind pp;
-    k_lexer_init(lexer, source, NULL);
-    return k_lexer_next(lexer, &pp);
+    lexer_init(lexer, source, NULL);
+    return lexer_next(lexer, &pp);
 }
 
 int main(void) {
@@ -85,8 +85,8 @@ int main(void) {
             const char *src = cases[c].src;
             keel_slice_char source = { strlen(src), (char *)src };
             KLexer lx; TKPpKind p2;
-            k_lexer_init(&lx, source, NULL);
-            KToken kw = k_lexer_next(&lx, &p2);
+            lexer_init(&lx, source, NULL);
+            KToken kw = lexer_next(&lx, &p2);
             KSymbol st[8]; KSymbolTable t; k_symtab_init(&t, st, 8);
             KStructDecl sd; KToken nx;
             if (!k_scan_struct_decl(&lx, kw, &t, &sd, &nx, &p2)) {

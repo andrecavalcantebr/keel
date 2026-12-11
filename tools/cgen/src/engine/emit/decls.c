@@ -108,7 +108,7 @@ bool k_em_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
                 if (at >= b) break;
                 KToken token = k_em_tok(ast, i);
                 keel_slice_char arg;
-                if (e->inst && k_token_is_ident(token) && k_em_binder_arg(e, token, &arg)) {
+                if (e->inst && token_is_ident(token) && k_em_binder_arg(e, token, &arg)) {
                     k_em_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_TEXT, .at = at,
                         .skip = token.len, .text = arg.ptr, .text_len = arg.len });
                     continue;
@@ -132,7 +132,7 @@ bool k_em_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, s
                     size_t tl = 0;
                     bool selection = i > 0 && k_em_text_is(k_em_tok(ast, i - 1), "type");   /* roles.c drops it */
                     if (selection) continue;
-                    if (!member && k_token_is_ident(t) && k_em_binder_arg(e, t, &arg)) {
+                    if (!member && token_is_ident(t) && k_em_binder_arg(e, t, &arg)) {
                         /* a binder: its argument; by value, without the top-level
                          * qualifier (spec §4.3, rule 14): `const char *` but `char` */
                         bool signature = n->kind == K_AST_FUNCTION && n->body_first != (size_t)-1 && i < n->body_first;

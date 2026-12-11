@@ -23,8 +23,8 @@ static void ok_case(const char *label, const char *src, const char *want,
     keel_slice_char source = { strlen(src), (char *)src };
     KLexer lexer;
     TKPpKind pp;
-    k_lexer_init(&lexer, source, NULL);
-    KToken kw = k_lexer_next(&lexer, &pp);
+    lexer_init(&lexer, source, NULL);
+    KToken kw = lexer_next(&lexer, &pp);
 
     KSymbol storage[16];
     KSymbolTable symtab;

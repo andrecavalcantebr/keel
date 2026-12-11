@@ -22,7 +22,7 @@ size_t isl_array_decl(Ctx *c, size_t i, bool signature) {
     KLexer look;
     KSpecifier spec;
     KToken after_type = {0}, head = isl_enter(a, i + 1, &look, &pp);
-    if (k_token_is_ident(head) && k_scan_known_type(&look, head, a->symbols, &spec, &after_type, &pp) &&
+    if (token_is_ident(head) && k_scan_known_type(&look, head, a->symbols, &spec, &after_type, &pp) &&
         spec.kind != K_SPEC_NONE)
         isl_declaration(c, i + 1, &spec, &look, after_type, signature, false);
 
@@ -30,7 +30,7 @@ size_t isl_array_decl(Ctx *c, size_t i, bool signature) {
     for (KToken d = next; d.len; ) {
         KDeclarator decl;
         KToken after;
-        if (!(k_token_is_punct(d, "*") || k_token_is_ident(d))) break;
+        if (!(token_is_punct(d, "*") || token_is_ident(d))) break;
         if (!k_scan_declarator(&lexer, d, &decl, &after, &pp) || !decl.name.len ||
             !decl.has_array_suffix || decl.parenthesized) break;
         const char *dims = decl.name.ptr + decl.name.len, *end = after.len ? after.ptr : source_end;
@@ -57,14 +57,14 @@ size_t isl_array_decl(Ctx *c, size_t i, bool signature) {
                               .element = element, .dims = { (size_t)(end - dims), (char *)dims },
                               /* an automatic `array` is a local origin (spec §4.12, rule 3) */
                               .local_origin = !signature && c->depth > 0 && !(i > 0 && isl_word(a, i - 1, "static")) });
-        if (k_token_is_punct(after, "=")) {
+        if (token_is_punct(after, "=")) {
             static const char *const stops[] = { ",", ";" };
             size_t which;
-            KToken value = k_lexer_next(&lexer, &pp);
+            KToken value = lexer_next(&lexer, &pp);
             k_scan_opaque_until(&lexer, value, stops, 2, &which, &after, &pp);
         }
-        if (signature || !k_token_is_punct(after, ",")) break;
-        d = k_lexer_next(&lexer, &pp);
+        if (signature || !token_is_punct(after, ",")) break;
+        d = lexer_next(&lexer, &pp);
     }
     return last;
 }
@@ -75,7 +75,7 @@ static void check_inverted(Ctx *c, KToken name, size_t open, size_t range, size_
     long low, high;
     if (range > open + 1 && range + 1 < close &&
         isl_decimal_of(c, (Range){ open + 1, range }, &low) && isl_decimal_of(c, (Range){ range + 1, close }, &high) &&
-        low > high + (k_token_is_inclusive_dots(isl_tok(a, range)) ? 1 : 0))   /* `a..=b` is [a, b+1) */
+        low > high + (token_is_inclusive_dots(isl_tok(a, range)) ? 1 : 0))   /* `a..=b` is [a, b+1) */
         isl_diag3(c, K_DIAG_INVERTED_RANGE_INDEX, name,
               (keel_slice_char){ (size_t)(isl_tok(a, close).ptr - isl_tok(a, open).ptr) - 1, isl_tok(a, open).ptr + 1 },
               (keel_slice_char){0}, (keel_slice_char){0});
@@ -346,7 +346,7 @@ bool isl_assignment_op(const KAst *a, size_t i) {
 
 /* an operand ends before token `i`: a name, a number, or a closing bracket */
 bool isl_after_operand(const KAst *a, size_t i) {
-    return i > 0 && (isl_ident(a, i - 1) || k_token_is_number(isl_tok(a, i - 1)) || isl_punct(a, i - 1, ")") || isl_punct(a, i - 1, "]"));
+    return i > 0 && (isl_ident(a, i - 1) || token_is_number(isl_tok(a, i - 1)) || isl_punct(a, i - 1, ")") || isl_punct(a, i - 1, "]"));
 }
 
 /* the uses a constant and a `ref` do not take (spec §4.2, items 13 and 15) */

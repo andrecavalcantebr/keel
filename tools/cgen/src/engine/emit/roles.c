@@ -120,7 +120,7 @@ static void proto_edits(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *e
     bool no_alias = k_em_text_is(k_em_tok(ast, p0 + 2), ",") || k_em_text_is(k_em_tok(ast, p0 + 2), ")");
     size_t x = no_alias ? p0 + 1 : p0 + 2;
     size_t at = k_em_tok_off(ast, p0);
-    if (at < a || at >= b || !k_token_is_ident(k_em_tok(ast, x))) return;
+    if (at < a || at >= b || !token_is_ident(k_em_tok(ast, x))) return;
     keel_slice_char head = in->proto_array ? in->proto_elem : in->proto_concrete;
     char *txt = k_em_scratch(e, head.len + 2);
     if (!txt) return;
@@ -161,7 +161,7 @@ void k_em_edits_roles(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed,
 
     /* `type T`: sized and aligned */
     for (size_t i = fn->name_first + 2; i + 1 < close + 1; i++) {
-        if (!k_em_text_is(k_em_tok(ast, i), "type") || !k_token_is_ident(k_em_tok(ast, i + 1))) continue;
+        if (!k_em_text_is(k_em_tok(ast, i), "type") || !token_is_ident(k_em_tok(ast, i + 1))) continue;
         KToken x = k_em_tok(ast, i + 1);
         size_t at = k_em_tok_off(ast, i);
         keel_slice_char sel;
@@ -250,7 +250,7 @@ static bool param_name(const KAst *ast, const KAstNode *fn, size_t k, KToken *na
                 KToken x = k_em_tok(ast, j);
                 if (k_em_text_is(x, "[")) { d++; continue; }
                 if (k_em_text_is(x, "]")) { d--; continue; }
-                if (!k_token_is_ident(x)) continue;
+                if (!token_is_ident(x)) continue;
                 if (d == 0) *name = x;
                 else if (j + 1 < i && (k_em_text_is(k_em_tok(ast, j + 1), "]") || k_em_text_is(k_em_tok(ast, j + 1), ",")) &&
                          k_em_text_is(k_em_tok(ast, start), "array") && binder->len == 0) *binder = x;

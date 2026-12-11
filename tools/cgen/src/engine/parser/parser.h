@@ -15,7 +15,7 @@
  * IDENT's last byte (trivia in between is part of the slice, not stripped).
  * Consumes exactly one token past the name and hands it back through
  * next_out/next_pp_kind_out — already read from `lexer`, so the caller uses
- * it instead of calling k_lexer_next again for it. Assumes well-formed
+ * it instead of calling lexer_next again for it. Assumes well-formed
  * input: a `.` here is always followed by another IDENT. */
 keel_slice_char k_scan_qualified_name(KLexer *lexer, KToken first,
                                        KToken *next_out, TKPpKind *next_pp_kind_out);
@@ -432,7 +432,7 @@ bool k_scan_decl_typedef(KLexer *lexer, KToken typedef_kw, KSymbolTable *symtab,
  * shared depth (keel-spec's own delimiters, §2.1 — C guarantees they
  * nest consistently regardless of which kind opened, so one counter is
  * enough), until it reads a token that both (a) one of `terminators`
- * matches (compared with k_token_is_punct) and (b) depth is 0 at that
+ * matches (compared with token_is_punct) and (b) depth is 0 at that
  * point. `first` is already read, and may itself already be a match
  * (an empty region). Sets `*terminator_index_out` to which entry of
  * `terminators` matched, and `*next_out` to that terminator token itself
@@ -544,7 +544,7 @@ bool k_scan_decl_array(KLexer *lexer, KToken array_kw, KSymbolTable *symtab,
  * Failure (`constexpr-name-missing`, keel-spec §4.2 — this function only
  * detects the condition; a diagnostic sink isn't wired in yet): a
  * top-level '=' was found but there was no token before it, or the token
- * right before it is not an `IDENT` (checked with `k_token_is_ident`).
+ * right before it is not an `IDENT` (checked with `token_is_ident`).
  * Returns `false` immediately, without registering anything and without
  * touching `*next_out` — same convention as `k_scan_known_type`'s
  * `K_SPEC_NONE` case.

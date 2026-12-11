@@ -37,8 +37,8 @@ static void modifier_case(const char *label, const char *src, const char *want_n
     keel_slice_char source = { strlen(src), (char *)src };
     KLexer lexer;
     TKPpKind pp;
-    k_lexer_init(&lexer, source, NULL);
-    KToken first = k_lexer_next(&lexer, &pp);
+    lexer_init(&lexer, source, NULL);
+    KToken first = lexer_next(&lexer, &pp);
     KSymbol storage[8];
     KSymbolTable symtab;
     fill(&symtab, storage, 8);
@@ -98,8 +98,8 @@ static void reject_case(const char *label, const char *src) {
     keel_slice_char source = { strlen(src), (char *)src };
     KLexer lexer;
     TKPpKind pp;
-    k_lexer_init(&lexer, source, NULL);
-    KToken first = k_lexer_next(&lexer, &pp);
+    lexer_init(&lexer, source, NULL);
+    KToken first = lexer_next(&lexer, &pp);
     KSymbol storage[8];
     KSymbolTable symtab;
     fill(&symtab, storage, 8);
@@ -149,8 +149,8 @@ int main(void) {
         const char *src = "arena a;";
         keel_slice_char source = { strlen(src), (char *)src };
         KLexer lexer; TKPpKind pp;
-        k_lexer_init(&lexer, source, NULL);
-        KToken first = k_lexer_next(&lexer, &pp);
+        lexer_init(&lexer, source, NULL);
+        KToken first = lexer_next(&lexer, &pp);
         KSymbol storage[8]; KSymbolTable symtab; fill(&symtab, storage, 8);
         KSpecifier sp; KToken next = { 0, NULL };
         if (!k_scan_known_type(&lexer, first, &symtab, &sp, &next, &pp) ||
@@ -164,8 +164,8 @@ int main(void) {
         const char *src = "unregistered rest";
         keel_slice_char source = { strlen(src), (char *)src };
         KLexer lexer; TKPpKind pp;
-        k_lexer_init(&lexer, source, NULL);
-        KToken first = k_lexer_next(&lexer, &pp);
+        lexer_init(&lexer, source, NULL);
+        KToken first = lexer_next(&lexer, &pp);
         KSymbol storage[8]; KSymbolTable symtab; fill(&symtab, storage, 8);
         KSpecifier sp; KToken next = { 0, NULL };
         if (!k_scan_known_type(&lexer, first, &symtab, &sp, &next, &pp) ||
@@ -198,8 +198,8 @@ int main(void) {
         for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
             keel_slice_char source = { strlen(cases[i].src), (char *)cases[i].src };
             KLexer lexer; TKPpKind pp;
-            k_lexer_init(&lexer, source, NULL);
-            KToken first = k_lexer_next(&lexer, &pp);
+            lexer_init(&lexer, source, NULL);
+            KToken first = lexer_next(&lexer, &pp);
             KSymbol storage[8]; KSymbolTable symtab; fill(&symtab, storage, 8);
             keel_slice_char arg; KToken next = { 0, NULL };
             if (!k_scan_argument(&lexer, first, &symtab, &arg, &next, &pp)) {

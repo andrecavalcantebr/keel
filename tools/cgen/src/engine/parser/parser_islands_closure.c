@@ -821,7 +821,7 @@ void isl_check_modifiers(Ctx *c) {
         const KAstNode *n = isl_node_at(a, i);
         if (n->kind != K_AST_MODIFIER) continue;
         KToken name = isl_tok(a, n->name_first);
-        if (k_token_spelled(name, "instance")) isl_diag3(c, K_DIAG_MODIFIER_NAMED_INSTANCE, name, name, none, none);
+        if (token_spelled(name, "instance")) isl_diag3(c, K_DIAG_MODIFIER_NAMED_INSTANCE, name, name, none, none);
         if (!isl_generic(a)) isl_diag3(c, K_DIAG_MODIFIER_OUTSIDE_GENERIC, name, name, none, none);
     }
 }

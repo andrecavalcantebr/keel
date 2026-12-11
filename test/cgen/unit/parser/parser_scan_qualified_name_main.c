@@ -12,10 +12,10 @@ static void check(const char *label, const char *src,
                    int want_next_len) {
     keel_slice_char source = { strlen(src), (char *)src };
     KLexer lexer;
-    k_lexer_init(&lexer, source, NULL);
+    lexer_init(&lexer, source, NULL);
 
     TKPpKind pp;
-    KToken first = k_lexer_next(&lexer, &pp);
+    KToken first = lexer_next(&lexer, &pp);
 
     KToken next;
     TKPpKind next_pp;

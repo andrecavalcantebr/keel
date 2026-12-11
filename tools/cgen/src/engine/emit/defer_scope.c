@@ -48,7 +48,7 @@ const KAstNode *k_em_fn_of(const KAst *ast, size_t tok) {
 
 /* an identifier token (a label's name) */
 static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && k_token_is_ident(k_em_tok(ast, i));
+    return i < ast->tokens.len && token_is_ident(k_em_tok(ast, i));
 }
 
 /* The `{` that opens the block holding token `from`, searched back from from-1
@@ -63,13 +63,13 @@ static bool ident(const KAst *ast, size_t i) {
 #define K_DEFER_BRACE_STACK_MAX 256
 size_t k_em_block_open(const KAst *ast, size_t from, size_t lo) {
     KGroupDepth gd;
-    k_group_depth_init(&gd, K_GROUP_KIND_BRACE);
+    group_depth_init(&gd, K_GROUP_KIND_BRACE);
     size_t stack[K_DEFER_BRACE_STACK_MAX];
     int top = 0;
     for (size_t j = lo; j < from; j++) {
         const KLexeme *l = keel_buffer_KLexeme_ptr(&ast->tokens, j);
         int before = gd.depth;
-        k_group_depth_feed(&gd, l->token, l->pp_kind);
+        group_depth_feed(&gd, l->token, l->pp_kind);
         while (gd.depth > before && top < K_DEFER_BRACE_STACK_MAX) { stack[top++] = j; before++; }
         while (gd.depth < before && top > 0) { top--; before--; }
     }
@@ -79,10 +79,10 @@ size_t k_em_block_open(const KAst *ast, size_t from, size_t lo) {
 /* The `}` that closes the block opened at `open`, or NO_TOKEN. */
 size_t k_em_block_close(const KAst *ast, size_t open) {
     KGroupDepth gd;
-    k_group_depth_init(&gd, K_GROUP_KIND_BRACE);
+    group_depth_init(&gd, K_GROUP_KIND_BRACE);
     for (size_t j = open; j < ast->tokens.len; j++) {
         const KLexeme *l = keel_buffer_KLexeme_ptr(&ast->tokens, j);
-        k_group_depth_feed(&gd, l->token, l->pp_kind);
+        group_depth_feed(&gd, l->token, l->pp_kind);
         if (gd.depth == 0 && word(ast, j, "}")) return j;
     }
     return NO_TOKEN;

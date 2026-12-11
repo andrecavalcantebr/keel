@@ -16,7 +16,7 @@ static const char *const severity_name[K_SEVERITY_COUNT] = {
 static void put_arg(keel_slice_char a) {
     size_t pos = 0, w;
     int c;
-    while ((c = k_lexer_peek_at(a, pos, &w)) >= 0) {
+    while ((c = lexer_peek_at(a, pos, &w)) >= 0) {
         fputc(c, stderr);
         pos += w;
     }

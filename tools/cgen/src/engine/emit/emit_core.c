@@ -26,8 +26,8 @@ size_t k_em_last_end(const Emit *e, const KAstNode *n) { return k_em_tok_end(e->
 bool k_em_text_is(KToken t, const char *s) {
     size_t n = strlen(s);
     /* `..` asks for the dots of a range, with or without the marker of its bound (`..<`, `..=`; spec §4.5);
-       a site that treats the marker differently asks k_token_is_inclusive_dots */
-    if (n == 2 && s[0] == '.' && s[1] == '.') return k_token_is_dots(t);
+       a site that treats the marker differently asks token_is_inclusive_dots */
+    if (n == 2 && s[0] == '.' && s[1] == '.') return token_is_dots(t);
     return t.len == n && memcmp(t.ptr, s, n) == 0;
 }
 bool k_em_is_visibility(KToken t) { return k_em_text_is(t, "pub") || k_em_text_is(t, "priv"); }
@@ -253,7 +253,7 @@ void k_em_put_range(Emit *e, size_t tok_a, size_t tok_b) {
         const KAstNode *d;
         keel_slice_char arg;
         bool member = i > 0 && (k_em_text_is(k_em_tok(ast, i - 1), ".") || k_em_text_is(k_em_tok(ast, i - 1), "->"));
-        if (e->inst && !member && k_token_is_ident(k_em_tok(ast, i)) && k_em_binder_arg(e, k_em_tok(ast, i), &arg))
+        if (e->inst && !member && token_is_ident(k_em_tok(ast, i)) && k_em_binder_arg(e, k_em_tok(ast, i), &arg))
             k_em_put_bytes(e, arg.ptr, arg.len);   /* the instance's argument (instance mode) */
         else if (k_em_constblock_rename(e, i, name, sizeof name, &len)) k_em_put_bytes(e, name, len);
         else if ((d = k_em_declared_at(e, i)) != NULL)

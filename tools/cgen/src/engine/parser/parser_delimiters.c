@@ -17,9 +17,9 @@ typedef struct {
 } Group;
 
 static char kind_of(KToken t) {
-    if (k_token_is_punct(t, "(") || k_token_is_punct(t, ")")) return '(';
-    if (k_token_is_punct(t, "[") || k_token_is_punct(t, "]")) return '[';
-    if (k_token_is_punct(t, "{") || k_token_is_punct(t, "}")) return '{';
+    if (token_is_punct(t, "(") || token_is_punct(t, ")")) return '(';
+    if (token_is_punct(t, "[") || token_is_punct(t, "]")) return '[';
+    if (token_is_punct(t, "{") || token_is_punct(t, "}")) return '{';
     return 0;
 }
 
@@ -64,7 +64,7 @@ bool k_check_delimiters(const KAst *a, KDiagnosticSink *diag) {
         if (l->pp_kind == TK_PP_ELSE && ng) {
             Group *g = &groups[ng - 1];
             finish(a, g, open, n, diag);
-            if (k_token_is_plain_else(l->token)) g->has_else = true;
+            if (token_is_plain_else(l->token)) g->has_else = true;
             memcpy(open, g->entry, g->entry_n * sizeof *open);
             n = g->entry_n;
             continue;
@@ -82,7 +82,7 @@ bool k_check_delimiters(const KAst *a, KDiagnosticSink *diag) {
         if (l->directive) continue;
         char k = kind_of(l->token);
         if (!k) continue;
-        if (k_token_is_punct(l->token, "(") || k_token_is_punct(l->token, "[") || k_token_is_punct(l->token, "{")) {
+        if (token_is_punct(l->token, "(") || token_is_punct(l->token, "[") || token_is_punct(l->token, "{")) {
             if (n == K_OPEN_MAX) {
                 /* dropping the opening would make its closing look unpaired: say the limit instead, once */
                 diag_emit(diag, K_DIAG_CAPACITY, l->token, (KDiagArgs){{ diag_text("delimiters nested deeper than 256: the cgen holds 256 open delimiters at once; flatten the nesting") }});

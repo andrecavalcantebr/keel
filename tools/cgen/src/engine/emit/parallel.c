@@ -61,7 +61,7 @@ static bool word(const KAst *ast, size_t i, const char *s) {
 }
 
 static bool ident(const KAst *ast, size_t i) {
-    return i < ast->tokens.len && k_token_is_ident(k_em_tok(ast, i));
+    return i < ast->tokens.len && token_is_ident(k_em_tok(ast, i));
 }
 
 static size_t line_start(const KAst *ast, size_t off) {
@@ -115,7 +115,7 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     else if (decimal(pol)) for (size_t i = 0; i < pol.len; i++) p->target = p->target * 10 + (size_t)(pol.ptr[i] - '0');
     else {
         long v = 0;
-        if (!k_token_is_ident(pol) || !k_em_constexpr_value(ast, fn, p->kw, p->policy, &v) || v < 0) return false;
+        if (!token_is_ident(pol) || !k_em_constexpr_value(ast, fn, p->kw, p->policy, &v) || v < 0) return false;
         p->target = (size_t)v;
     }
 
@@ -135,7 +135,7 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     } else if (!ident(ast, p->count) || !k_em_constexpr_value(ast, fn, p->kw, p->count, &k) || k < 0) {
         return false;   /* the workers are a decimal, or a constexpr whose initializer is one */
     }
-    if (k_token_is_inclusive_dots(k_em_tok(ast, p->dots))) k++;   /* `0..=3` is four workers (spec §4.5) */
+    if (token_is_inclusive_dots(k_em_tok(ast, p->dots))) k++;   /* `0..=3` is four workers (spec §4.5) */
     p->workers = (size_t)k;
 
     /* `T part : C` */

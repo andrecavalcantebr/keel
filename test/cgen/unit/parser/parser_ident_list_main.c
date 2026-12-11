@@ -16,8 +16,8 @@ int main(void) {
     const char *s = "a, b, c ok";
     src.len = strlen(s); src.ptr = (char *)s;
     KLexer lexer; TKPpKind pp;
-    k_lexer_init(&lexer, src, NULL);
-    KToken first = k_lexer_next(&lexer, &pp);
+    lexer_init(&lexer, src, NULL);
+    KToken first = lexer_next(&lexer, &pp);
 
     KToken out[8]; size_t count; KToken next; TKPpKind npp;
     bool ok = k_scan_ident_list(&lexer, first, out, 8, &count, &next, &npp);

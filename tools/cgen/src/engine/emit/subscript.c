@@ -132,7 +132,7 @@ static bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
     /* the bracket follows the name, or the field of it (`b->v[1..4]`: an array's field, see below) */
     bool field = word(ast, t + 1, "->") || word(ast, t + 1, ".");
     size_t lb = field ? t + 3 : t + 1;
-    if (field && !(t + 2 < ast->tokens.len && k_token_is_ident(k_em_tok(ast, t + 2)))) return false;
+    if (field && !(t + 2 < ast->tokens.len && token_is_ident(k_em_tok(ast, t + 2)))) return false;
     if (!word(ast, lb, "[") || (t > 0 && word(ast, t - 1, "&"))) return false;
     const KAstNode *fn = enclosing_fn(ast, t);
     if (!fn) return false;
@@ -287,7 +287,7 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
         size_t dots = k_em_tok_off(ast, s.dots), dots_end = k_em_tok_end(ast, s.dots);
         /* the dots may carry the marker of the bound (`..<`, `..=`): the token is what is replaced; `..=` with an
            upper bound closes the bound with `keel_inclusive(...)` (spec §4.5), and with an open end is `..` */
-        bool inclusive = s.high && k_token_is_inclusive_dots(k_em_tok(ast, s.dots));
+        bool inclusive = s.high && token_is_inclusive_dots(k_em_tok(ast, s.dots));
         put_text(e, ed, cnt, a, b, dots, dots_end - dots, ", ", 2);
         if (inclusive) put_text(e, ed, cnt, a, b, dots_end, 0, "keel_inclusive(", 15);
         if (!s.high) {

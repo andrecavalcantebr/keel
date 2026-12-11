@@ -62,12 +62,12 @@ static const char *token_class(KToken t, bool directive, TKPpKind kind) {
             default:          return "pp-other";
         }
     }
-    if (k_token_is_c_word(t)) return "cword";
-    if (k_token_is_ident(t))  return "ident";
-    if (k_token_is_number(t)) return "number";
-    if (k_token_is_string(t)) return "string";
-    if (k_token_is_char(t))   return "char";
-    if (is_punct_byte(k_lexer_peek_at(t, 0, NULL))) return "punct";
+    if (token_is_c_word(t)) return "cword";
+    if (token_is_ident(t))  return "ident";
+    if (token_is_number(t)) return "number";
+    if (token_is_string(t)) return "string";
+    if (token_is_char(t))   return "char";
+    if (is_punct_byte(lexer_peek_at(t, 0, NULL))) return "punct";
     return "other";
 }
 
@@ -75,12 +75,12 @@ size_t k_parser_keel(keel_slice_char input, keel_slice_char output,
                      KDiagnosticSink *diagnostics) {
     KOut o = { output, 0 };
     KLexer lexer;
-    k_lexer_init(&lexer, input, diagnostics);
+    lexer_init(&lexer, input, diagnostics);
 
     size_t line = 1, col = 1, at = 0;
     for (;;) {
         TKPpKind kind;
-        KToken t = k_lexer_next(&lexer, &kind);
+        KToken t = lexer_next(&lexer, &kind);
         size_t off = input.len == 0 ? 0 : (size_t)(t.ptr - input.ptr);
 
         /* physical position: CRLF and a lone CR are one line break */

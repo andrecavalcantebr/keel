@@ -322,7 +322,7 @@ static bool instance_site(const KAst *ast, const KClosure *c, size_t *line, size
     }
     for (size_t i = 0; i + 1 < ast->tokens.len && at == SIZE_MAX; i++) {
         KToken t = keel_buffer_KLexeme_ptr(&ast->tokens, i)->token;
-        if (!k_token_is_ident(t) || !k_token_is_punct(keel_buffer_KLexeme_ptr(&ast->tokens, i + 1)->token, ".")) continue;
+        if (!token_is_ident(t) || !token_is_punct(keel_buffer_KLexeme_ptr(&ast->tokens, i + 1)->token, ".")) continue;
         if (k_module_qualifier(ast->symbols, t, false) == c->module) at = i;
     }
     if (at == SIZE_MAX) return false;

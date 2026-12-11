@@ -3,12 +3,12 @@
 #include <stdint.h>
 
 size_t k_name_normalize(keel_slice_char source, keel_slice_char out) {
-    KLexer lexer; k_lexer_init(&lexer,source,NULL); TKPpKind pp;
+    KLexer lexer; lexer_init(&lexer,source,NULL); TKPpKind pp;
     bool identifier=true; size_t size=0;
     for(;;) {
-        KToken token=k_lexer_next(&lexer,&pp);
+        KToken token=lexer_next(&lexer,&pp);
         if(!token.len)break;
-        if(identifier ? !k_token_is_ident(token) : !k_token_is_punct(token,"."))return SIZE_MAX;
+        if(identifier ? !token_is_ident(token) : !token_is_punct(token,"."))return SIZE_MAX;
         if(token.len>out.len-size)return SIZE_MAX;
         memcpy(out.ptr+size,token.ptr,token.len);size+=token.len;identifier=!identifier;
     }
@@ -31,7 +31,7 @@ const char *k_primitive_name(keel_slice_char name) {
 }
 bool k_c_arith_word(KToken t) {
     static const char *const words[]={"signed","unsigned","short","long","int","float","double"};
-    for(size_t i=0;i<sizeof words/sizeof *words;i++)if(k_token_is_c_word_named(t,words[i]))return true;
+    for(size_t i=0;i<sizeof words/sizeof *words;i++)if(token_is_c_word_named(t,words[i]))return true;
     return false;
 }
 /* `unsigned char`, `long long`, ... as the keel type they stand for (spec §4.2, rule 3). `long`, alone or
@@ -39,14 +39,14 @@ bool k_c_arith_word(KToken t) {
 const char *k_c_words_primitive(const KToken *w,size_t n) {
     int sg=0,un=0,sh=0,lg=0,in=0,ch=0,fl=0,db=0;
     for(size_t i=0;i<n;i++) {
-        if(k_token_is_c_word_named(w[i],"signed"))sg++;
-        else if(k_token_is_c_word_named(w[i],"unsigned"))un++;
-        else if(k_token_is_c_word_named(w[i],"short"))sh++;
-        else if(k_token_is_c_word_named(w[i],"long"))lg++;
-        else if(k_token_is_c_word_named(w[i],"int"))in++;
-        else if(k_token_is_c_word_named(w[i],"char"))ch++;
-        else if(k_token_is_c_word_named(w[i],"float"))fl++;
-        else if(k_token_is_c_word_named(w[i],"double"))db++;
+        if(token_is_c_word_named(w[i],"signed"))sg++;
+        else if(token_is_c_word_named(w[i],"unsigned"))un++;
+        else if(token_is_c_word_named(w[i],"short"))sh++;
+        else if(token_is_c_word_named(w[i],"long"))lg++;
+        else if(token_is_c_word_named(w[i],"int"))in++;
+        else if(token_is_c_word_named(w[i],"char"))ch++;
+        else if(token_is_c_word_named(w[i],"float"))fl++;
+        else if(token_is_c_word_named(w[i],"double"))db++;
         else return NULL;
     }
     if(n==1&&ch)return "char";

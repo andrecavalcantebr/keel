@@ -756,13 +756,19 @@ bool k_em_places_instances(const KAst *ast) {
     return any;
 }
 
-bool k_em_supported_placement(const KAst *ast) {
+/* a module that only places: nothing in it but `module`, `import` and `instance` */
+bool k_em_only_places(const KAst *ast) {
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         if (n->is_draft) continue;
         KAstKind k = n->kind;
         if (k != K_AST_MODULE && k != K_AST_IMPORT && k != K_AST_INSTANCE) return false;
     }
+    return true;
+}
+
+/* each instance the module places is one instance.c writes */
+bool k_em_placed_supported(const KAst *ast) {
     for (size_t i = 0; i < ast->closure.len; i++) {
         const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
         if (!placed(c)) continue;
@@ -774,24 +780,41 @@ bool k_em_supported_placement(const KAst *ast) {
     return true;
 }
 
+bool k_em_supported_placement(const KAst *ast) {
+    return k_em_only_places(ast) && k_em_placed_supported(ast);
+}
+
+/* The .h of closure entry `i` when this module places it, for the include of its .c: its length,
+ * 0 when the entry is not placed here, SIZE_MAX when the name does not fit `cap`. */
+size_t k_em_placed_header(const KAst *ast, size_t i, char *path, size_t cap) {
+    const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
+    if (!placed(c)) return 0;
+    char unit[NAME_CAP];
+    keel_slice_char file_symbol = k_em_closure_file_symbol(ast, c, unit, sizeof unit);
+    size_t pl = k_mangle_instance_path(c->module->name, file_symbol, ".h", (keel_slice_char){ cap, path });
+    return pl > cap ? SIZE_MAX : pl;
+}
+
 /* The .c of a module that places instances (backend §4.4; linguagem §4.9): the
  * .h of each instance, then the bodies of its `pub` functions without `inline`,
  * each mapped to the generic source. The module's own lines have no C. */
 void k_em_placement_c(Emit *e) {
     const KAst *ast = e->ast;
     for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
-        const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
-        if (!placed(c)) continue;
         char path[NAME_CAP];
-        char unit[NAME_CAP];
-        keel_slice_char file_symbol = k_em_closure_file_symbol(ast, c, unit, sizeof unit);
-        size_t pl = k_mangle_instance_path(c->module->name, file_symbol, ".h",
-                                           (keel_slice_char){ sizeof path, path });
-        if (pl > sizeof path) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+        size_t pl = k_em_placed_header(ast, i, path, sizeof path);
+        if (pl == 0) continue;
+        if (pl == SIZE_MAX) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
         raw(e, "#include \"");
         raw_slice(e, (keel_slice_char){ pl, path });
         raw(e, "\"\n");
     }
+    k_em_placement_bodies(e);
+}
+
+/* the bodies of the instances this module places, after the module's own code when it has any */
+void k_em_placement_bodies(Emit *e) {
+    const KAst *ast = e->ast;
     for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
         const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
         if (!placed(c)) continue;

@@ -53,6 +53,16 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   com `incompatible type for argument` (achado `matrix/swapped_source` da
   keel_libs).
 
+- Um módulo que coloca uma instância (`instance`, spec §4.9) e também declara
+  coisas suas deixa de ser recusado com `implementation-limit` sem posição: o
+  emissor só aceitava módulo de pura colocação (`module`, `import` e `instance`
+  e nada mais), embora a spec peça apenas que algum módulo do programa
+  coloque os corpos. O `.c` do módulo traz o código próprio e, depois, os
+  corpos `pub` sem `inline` colocados; os `.h` das instâncias colocadas
+  entram nos `#include` mesmo que o código próprio não as use (golden 101;
+  achado A do porte do cgen, ver `design/cgen-em-keel-logbook.md`). Sem
+  mudança normativa.
+
 ## 0.5.0 (2026-11-29)
 
 **Linguagem** (`keel-spec.md`)

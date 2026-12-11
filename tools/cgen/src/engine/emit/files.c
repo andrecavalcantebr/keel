@@ -262,7 +262,11 @@ static void emit_c(Emit *e) {
     raw_slice(e, e->src_path);
     raw(e, e->opt.c23 ? " by cgen, C23 profile. */\n" : " by cgen, C11 profile. */\n");
     raw(e, "#include \""); raw_slice(e, h_path); raw(e, "\"\n");
-    if (k_em_places_instances(e->ast)) { k_em_placement_c(e); return; }
+    /* a module that only places has no code of its own; one that also declares things emits them
+       like any module, and its placed bodies follow (§4.9 asks for a module of the program that
+       places, not for one that does nothing else) */
+    bool places = k_em_places_instances(e->ast);
+    if (places && k_em_only_places(e->ast)) { k_em_placement_c(e); return; }
     k_em_use_includes(e);
 
     size_t len = e->ast->source.len;
@@ -323,6 +327,7 @@ static void emit_c(Emit *e) {
         }
         a = b;
     }
+    if (places && e->ok) k_em_placement_bodies(e);
 }
 
 /* whether the module's `main` takes (argc, argv); `main()` and `main(void)` do not

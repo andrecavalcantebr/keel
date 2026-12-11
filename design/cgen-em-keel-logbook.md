@@ -88,6 +88,15 @@ apontar para lá.
   rápido; e a paralelização só foi segura porque cada teste já usava `mktemp`, ou seja,
   a disciplina de isolamento já estava paga. Para o porte, isso importa: cada módulo
   portado vai pedir uma rodada da suíte.
+- 2026-12-10 · emit · achado A (instância sobre `typedef struct` do próprio módulo): o
+  hand-written expected do golden 101 errou numa linha (omiti o `#include "stock.type.h"`
+  do `.h` da instância; o backend §4.3.2 regra 3 manda incluir o `.type.h` de todo tipo por
+  valor nas assinaturas) e o gerador estava certo: **a divergência entre o esperado e a
+  saída nem sempre é bug do gerador**, e foi a spec, não o `cgen`, que decidiu. Também
+  acusou um vício: `k_em_supported_declaration` é compartilhada com instâncias, então o nó
+  `instance` foi tratado no laço do módulo e não na função comum, para não mudar o que
+  uma instância aceita. · *lição:* num porte, o oráculo escrito antes continua sendo
+  falível; a spec é a instância de recurso, e vale anotar qual regra decidiu.
 
 ---
 
@@ -170,14 +179,18 @@ Foi testado com o `cgen` da `ef23a34c` (o estágio 0 de hoje):
 3. **A instância nasce por uso, não por declaração, para tipo C:** `pub int f(buffer.buffer
    CLex *b)` compila e gera os cabeçalhos; `instance buffer.buffer CLex;` não. Um módulo
    `cgen_storage.k` que *use* cada contêiner é a via provável.
-4. **Achado A (aberto, repro mínimo):**
+4. **Achado A (fechado em 2026-12-10, golden 101):**
    ```
    module m;
    import keel.buffer as buffer;
    typedef struct { int a; } KLex;
    instance buffer.buffer KLex;      // implementation-limit, sem posição
    ```
-   a mesma `KLex` usada numa assinatura compila. Está no registro (`achados/README.md`).
+   a mesma `KLex` usada numa assinatura compila. Causa: `k_em_supported_placement` só
+   aceitava módulo com `module`/`import`/`instance` e nada mais, e a spec §4.9 não pede
+   isso (o `instances.k` por projeto é idioma, não regra). Conserto: o módulo misto segue
+   o caminho comum, com os `.h` das instâncias colocadas no mesmo conjunto de includes e os
+   corpos colocados depois do código próprio. Está no registro (`achados/README.md`).
 5. **O bloqueio de fundo é de ordem:** `engine/lexer/lexer.h` inclui
    `keel/keel_slice_char.type.h`, ou seja, o motor em C depende da base *gerada* já para
    declarar `KToken`, e `KToken` é o elemento de `KLexeme`. Gerar a base real exige duas
@@ -187,8 +200,10 @@ Foi testado com o `cgen` da `ef23a34c` (o estágio 0 de hoje):
 6. **Não se testou** a troca nas 308 chamadas de `ptr` com a checagem ligada (a medida
    que o plano pede): fica para quando o passo 5 existir.
 
-**Próximo passo exato do item 4:** (i) conferir o achado A (fix ou fronteira); (ii)
+**Próximo passo exato do item 4:** (i) ~~conferir o achado A~~ feito, era bug do emissor; (ii)
 `cgen_storage.k` com o uso de cada contêiner e a ordem em duas etapas no `Makefile`;
 (iii) com isso gerando `gen/`, rodar a suíte inteira contra a base real e tratar cada
 escrita entre `len` e `cap` como achado; (iv) só então aposentar `tools/transform`.
-Se a conferência do (i) mostrar fronteira, o `cgen_storage.k` usa uma função-âncora.
+Como o achado A era bug e não fronteira, `instance` sobre um tipo declarado no próprio
+módulo já funciona; para os tipos C do motor (`import_c`) continua valendo a instância por
+uso, numa função-âncora.

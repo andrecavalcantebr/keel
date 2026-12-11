@@ -1,0 +1,14 @@
+Notas do caso.
+
+Um módulo que coloca uma instância (`instance`, linguagem §4.9) e também declara e usa
+coisas suas. A spec não exige que o módulo de colocação seja só colocação (o idioma de
+um `instances.k` por projeto é documentação, não regra: cgen-tool-spec §4.3); o emissor
+recusava (`implementation-limit` sem posição) qualquer módulo com `instance` e outro nó.
+Achado A do porte do cgen (logbook, Fase 0, item 4).
+
+Aqui o argumento da instância é um tipo do próprio módulo (`Item`), o caso que expôs o
+limite: o `.type.h` da instância inclui o `stock.type.h`.
+
+O `.c` do módulo tem o código próprio primeiro e, depois dele, os corpos `pub` sem
+`inline` que a instância coloca (aqui, `push`), cada um sob o `#line` do genérico.
+O `.h` e o `.type.h` do módulo não carregam nada da colocação.

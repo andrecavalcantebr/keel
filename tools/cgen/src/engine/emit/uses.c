@@ -803,6 +803,14 @@ void k_em_use_includes(Emit *e) {
     /* the control symbol of a `parallel` block is a type of keel.parallel */
     for (size_t i = 0; i < ast->islands.len && e->ok; i++)
         if (k_em_handles_parallel(e, keel_buffer_KIsland_ptr(&ast->islands, i)) && !k_em_add_include(&s, "keel/keel_parallel.h", 20)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+    /* a module that also places instances: their .h come with it, whether or not its own code uses them */
+    for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
+        char path[NAME_CAP];
+        size_t pl = k_em_placed_header(ast, i, path, sizeof path);
+        if (pl == 0) continue;
+        if (pl == SIZE_MAX) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+        if (!k_em_add_include(&s, path, pl)) { k_em_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+    }
     /* the order of the path: an insertion sort, few includes */
     for (size_t i = 1; i < s.n; i++)
         for (size_t j = i; j > 0; j--) {

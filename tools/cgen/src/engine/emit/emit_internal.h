@@ -414,8 +414,12 @@ bool k_em_supported_constblock(const Emit *e, const KAstNode *fn);
  * else, and each instance it places is one instance.c writes; placement_c:
  * the rest of its .c, after the own include. */
 bool k_em_places_instances(const KAst *ast);
-bool k_em_supported_placement(const KAst *ast);
-void k_em_placement_c(Emit *e);
+bool k_em_only_places(const KAst *ast);          /* nothing but module, import and instance */
+bool k_em_placed_supported(const KAst *ast);     /* each placed instance is one instance.c writes */
+bool k_em_supported_placement(const KAst *ast);  /* a module that only places, all of it supported */
+size_t k_em_placed_header(const KAst *ast, size_t closure_index, char *path, size_t cap);
+void k_em_placement_c(Emit *e);                  /* the whole .c of a module that only places */
+void k_em_placement_bodies(Emit *e);             /* the bodies placed, after the module's own code */
 
 /* uses.c: the uses of another module's names (backend §4.3.2, rule 4).
  * foreign_island: a type, name or call island whose name this module does not

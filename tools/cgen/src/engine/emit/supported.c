@@ -104,12 +104,18 @@ bool k_em_supported(Emit *e) {
     (void)k_em_take_cap(e);
     const KAst *ast = e->ast;
     if (!islands_supported(e)) return false;
-    if (k_em_places_instances(ast)) return k_em_supported_placement(ast);
+    if (k_em_places_instances(ast)) {
+        if (!k_em_placed_supported(ast)) return false;
+        if (k_em_only_places(ast)) return true;
+        /* it also declares things of its own (§4.9 does not ask for a module that only places):
+         * they are checked like any module's, and its `instance` lines carry no C */
+    }
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, i);
         if (n->is_draft) continue;
         if (n->first >= n->end) return refuse_node(e, n);
         if (k_em_generic_out(ast, n)) continue;
+        if (n->kind == K_AST_INSTANCE) continue;   /* places bodies (k_em_placement_bodies), carries no C of its own */
         const KAstNode *prev = i > 0 ? keel_buffer_KAstNode_ptr(&ast->nodes, i - 1) : NULL;
         if (!k_em_supported_declaration(e, n, prev)) return refuse_node(e, n);
     }

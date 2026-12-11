@@ -1,4 +1,9 @@
 #!/usr/bin/env sh
+# FILE: install-vscode.sh
+# DESC: Installs the VSCode extension as a development extension
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 # Installs the VSCode extension as a development extension.
 #
 # VSCode loads any directory under `extensions/` that has a valid

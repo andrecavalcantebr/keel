@@ -1,4 +1,9 @@
 #!/usr/bin/env sh
+# FILE: install-zed.sh
+# DESC: Publishes the Zed extension into its OWN directory, with `git init`
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 # Publishes the Zed extension into its OWN directory, with `git init`.
 #
 # This is required: Zed demands that an extension be a Git repository, and

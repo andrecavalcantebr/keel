@@ -1,3 +1,11 @@
+<!--
+   FILE: README.md
+   DESC: depuração pelo nome keel com o GDB
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Nov, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # gdb — depuração pelo nome keel
 
 **Estado: esqueleto, não funcional.** `keel_gdb.py` só carrega o

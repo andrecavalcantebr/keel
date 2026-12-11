@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: generate.py
+# DESC: Generates the syntax highlighting from keel-spec.md
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 """Generates the syntax highlighting from keel-spec.md.
 
 The word list is §2.2's, read from the document — not typed here. If the spec

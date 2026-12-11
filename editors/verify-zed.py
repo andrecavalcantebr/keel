@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: verify-zed.py
+# DESC: Checks the Zed queries against the real C parser
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Sep, 2026
+# LICENSE: GPL v3
 """Checks the Zed queries against the real C parser.
 
 Test dependencies: tree-sitter==0.25.2 and tree-sitter-c==0.24.2.

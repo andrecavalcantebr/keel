@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# FILE: keel_gdb.py
+# DESC: GDB companion for keel's .keelsyms (cgen-tool-spec 4.11)
+# AUTHOR: Andre Cavalcante with AI Partner
+# DATE: Nov, 2026
+# LICENSE: GPL v3
 """keel_gdb — GDB companion for keel's .keelsyms (cgen-tool-spec.md §4.11).
 
 Shows the keel name of a symbol next to its mangled C name. Status:

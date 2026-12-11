@@ -1,3 +1,10 @@
+/*
+   FILE: verify.mjs
+   DESC: Asserts that every keel word comes out with a keel scope
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: GPL v3
+ */
 // editors/verify.mjs — asserts that every keel word comes out with a keel scope.
 //
 //   cd /tmp && mkdir -p tm && cd tm && npm init -y

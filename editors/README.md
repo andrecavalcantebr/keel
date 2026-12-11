@@ -1,3 +1,11 @@
+<!--
+   FILE: README.md
+   DESC: realce de sintaxe dos editores
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # editors — realce de sintaxe
 
 Duas extensões, com o vocabulário keel gerado a partir de `keel-spec.md`:

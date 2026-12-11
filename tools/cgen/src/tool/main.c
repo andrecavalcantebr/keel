@@ -9,17 +9,6 @@
 #include "engine/diag.h"
 
 extern const char cgen_build_commit[], cgen_build_date[], cgen_build_cc[];
-bool cgen_match_long_option(const char *arg, const char *name, bool *has_value, const char **value);
-bool cgen_source_under_root(const char *source, const char *root);
-bool cgen_source_in_multiple_roots(const char *source, const char *const *roots, int root_count);
-void cgen_output_force(bool on);
-extern char *cgen_resolve_base_dir(keel_arena *, const char *explicit_base_dir);
-int cgen_stop_after_lex(keel_arena *, const char *path, const char *out);
-int cgen_stop_after_parse(keel_arena *, const char *path,const char *const *roots,int n,const char *base,const char *out);
-int cgen_stop_after_instance(keel_arena *, const char *use, const char *const *roots, int n, const char *base, const char *dest_dir, const char *profile, const char *const *pass, int pass_n, bool line_on, const char *lowering, CgenUnits *units);
-int cgen_gen_depfile(const char *const *pass, int pass_n, const CgenUnits *units);
-int cgen_run_cc(const char *cc, const char *const *pass, int pass_n, const char *dest, bool checks_off, const CgenUnits *units);
-int cgen_stop_after_gen(keel_arena *, const char *path, const char *const *roots, int n, const char *base, const char *dest_dir, const char *profile, const char *const *pass, int pass_n, bool line_on, const char *main_module, const char *lowering, CgenUnits *units);
 
 static void fatal(const char *diagnostic_id, const char *message) {
     fprintf(stderr, "cgen: error: %s [%s]\n", message, diagnostic_id);

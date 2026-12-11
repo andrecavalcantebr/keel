@@ -43,6 +43,21 @@ apontar para lá.
   mesmo arquivo. Resolvido passando o `Emit` aos dois `k_em_handles_*`. · *lição:* estado
   global quase sempre é parâmetro que faltou numa assinatura, e o porte o torna visível,
   porque em keel o `Emit *e` tem de ser escrito.
+- 2026-12-10 · tool, lexer · Q9: ligar `-Wshadow -Wmissing-prototypes` deu 45 avisos, 38
+  deles protótipos. Causa única: cada `.c` repetia à mão o `extern` da função de outro `.c`
+  (`k_lexer_peek_at` em 8 arquivos, 12 `cgen_*` em `main.c`), em vez de incluir o cabeçalho.
+  A assinatura podia divergir sem o compilador notar. Ao incluir o cabeçalho certo apareceu
+  de graça o Q5 (`enum TKPpKind` definido duas vezes). · *lição:* em C, `-Wmissing-prototypes`
+  é o primeiro filtro de um porte: o que ele acusa é exatamente a fronteira de módulo que o
+  `.k` vai exigir declarada (`pub`). Dois testes unitários compilam um `.c` sozinho, sem `-I`;
+  por isso `match_option.c` e `roots.c` ganharam um `args.h` sem dependências: o desenho que
+  o porte pede (módulo pequeno, sem tirar o mundo junto) já era o que o teste cobrava.
+- 2026-12-10 · tool · M3: `cgen_stop_after_instance` tinha 240 linhas e fazia duas coisas, ler
+  o texto do `--instance` (módulos, família de verbos, função sobre protocolo) e emitir. A
+  leitura virou `instance_use.c` (151 linhas), que não escreve nada e devolve uma estrutura;
+  `stop_gen.c` caiu de 759 para 622. O erro antes destruía o `loader` em cada `return`;
+  agora quem chama destrói uma vez (`defer` no `.k`). · *lição:* o porte para `outcome` e
+  `defer` rende onde há `cleanup` espalhado; extrair a função antes mostra onde ele está.
 
 ---
 

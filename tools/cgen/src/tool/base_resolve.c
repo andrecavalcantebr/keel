@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include "tool/memory.h"
+#include "tool/tool.h"
 
 char *cgen_resolve_base_dir(keel_arena *arena, const char *explicit_base_dir) {
     char *candidate = NULL;

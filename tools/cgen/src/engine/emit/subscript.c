@@ -294,12 +294,12 @@ void k_em_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit 
             /* the open end: `length(x)`, with the container's name copied as written */
             if (s.dim) {
                 /* keel.array's length: the prefix of the as_slice, and `_length` */
-                size_t k = length_prefix(s.verb);
-                char *L = k_em_scratch(e, k + 7);
+                size_t pre = length_prefix(s.verb);
+                char *L = k_em_scratch(e, pre + 7);
                 if (!L) { e->ok = false; return; }
-                memcpy(L, s.verb.p, k);
-                memcpy(L + k, "_length", 7);
-                put_text(e, ed, cnt, a, b, dots_end, 0, L, k + 7);
+                memcpy(L, s.verb.p, pre);
+                memcpy(L + pre, "_length", 7);
+                put_text(e, ed, cnt, a, b, dots_end, 0, L, pre + 7);
             } else put_text(e, ed, cnt, a, b, dots_end, 0, s.length.p, s.length.n);
             put_text(e, ed, cnt, a, b, dots_end, 0, "(", 1);
             if (s.addr) put_text(e, ed, cnt, a, b, dots_end, 0, "&", 1);

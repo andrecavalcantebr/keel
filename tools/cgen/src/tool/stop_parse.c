@@ -13,7 +13,6 @@ static bool absolute(const char *path,char *out,size_t cap) {
     int n=snprintf(joined,sizeof joined,"%s/%s",cwd,path);
     return n>=0&&(size_t)n<sizeof joined&&cgen_path_normalize(joined,out,cap);
 }
-int cgen_write_output(const char *path, const char *data, size_t n);
 
 /* `out` is the file of `-o`, or NULL for stdout (cgen-tool-spec §4.2) */
 int cgen_stop_after_parse(keel_arena *arena,const char *path,const char *const *roots,int n,const char *base,const char *out) {

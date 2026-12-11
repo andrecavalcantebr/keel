@@ -182,7 +182,7 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;
     static const char ARROW[] = "\xE2\x86\x92";
-    for (size_t k = 0; k + 3 <= len; k++) if (memcmp(t + k, ARROW, 3) == 0) { arrow = k; break; }
+    for (size_t q = 0; q + 3 <= len; q++) if (memcmp(t + q, ARROW, 3) == 0) { arrow = q; break; }
     if (arrow == len) return false;
     size_t s = arrow + 3;
     while (s < len && t[s] == ' ') s++;
@@ -219,8 +219,8 @@ static bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode 
     }
     if (!found) return false;
     /* each capture must be declared too */
-    for (size_t k = 0; k < p->ncaps; k++) {
-        KToken x = k_em_tok(ast, p->caps[k]);
+    for (size_t ci = 0; ci < p->ncaps; ci++) {
+        KToken x = k_em_tok(ast, p->caps[ci]);
         bool d = false;
         for (size_t i = fn->first + 1; i < p->kw && !d; i++) {
             KToken y = k_em_tok(ast, i);

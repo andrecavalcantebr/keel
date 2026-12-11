@@ -15,8 +15,6 @@
 #include "engine/parser/parser.h"
 #include "keel/keel_buffer_char.type.h"
 
-bool cgen_read_source(keel_arena *, const char *, keel_buffer_char *);
-void cgen_report(const char *, keel_slice_char, const KDiagnosticSink *);
 
 typedef enum { CGEN_PENDING, CGEN_DONE, CGEN_FAILED } CgenModState;
 typedef struct CgenModuleEntry {

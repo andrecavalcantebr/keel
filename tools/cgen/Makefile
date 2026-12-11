@@ -12,7 +12,7 @@ OBJDIR:=./obj
 GENDIR:=./gen
 
 CC := gcc
-CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -Wall -Wextra -g -O0 -DDEBUG -MMD -MP
+CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O0 -DDEBUG -MMD -MP
 LDLIBS := -lm
 
 sources := $(shell find $(SRCDIR) -name '*.c')
@@ -96,7 +96,7 @@ base:
 
 # o executável da distribuição (`make dist`, na raiz): -O2, sem -g nem -DDEBUG, em obj-release/
 # para não misturar objetos com os do build de desenvolvimento
-RELEASE_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -Wall -Wextra -O2 -DNDEBUG -MMD -MP
+RELEASE_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -O2 -DNDEBUG -MMD -MP
 
 release: base boundary
 	@$(MAKE) --no-print-directory PRJ=cgen-release OBJDIR=./obj-release CFLAGS="$(RELEASE_CFLAGS)" cgen-release
@@ -108,7 +108,7 @@ cgen-release: $(objects)
 # arena (-DCGEN_ASAN_REDZONE, memory.h) e índices checados nos buffers do bootstrap
 # (-DCGEN_CHECKED_BUFFERS). `make asan` o constrói e roda a suíte do cgen com ele (CGEN_BIN); fora do
 # pre-push, que roda a suíte com o executável normal. Para uma entrada só: `make cgen-asan`.
-ASAN_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -Wall -Wextra -g -O1 -DDEBUG -DCGEN_ASAN_REDZONE \
+ASAN_CFLAGS := -std=c2x -I $(SRCDIR) -I $(GENDIR) -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O1 -DDEBUG -DCGEN_ASAN_REDZONE \
   -DCGEN_CHECKED_BUFFERS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP
 
 cgen-asan-build: base boundary

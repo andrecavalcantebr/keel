@@ -1,5 +1,6 @@
 #include <stdbool.h>
 #include <string.h>
+#include "args.h"
 
 bool cgen_match_long_option(const char *arg, const char *name, bool *has_value, const char **value) {
     // Check if arg starts with "--"

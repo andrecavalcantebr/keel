@@ -1,10 +1,10 @@
 #include <stdbool.h>
 #include <string.h>
 #include "keel/keel_slice_char.type.h"
+#include "engine/lexer/lexer.h"
 
 typedef keel_slice_char KToken;
 
-extern int k_lexer_peek_at(keel_slice_char source, size_t pos, size_t *width_out);
 
 /* The predicates read the logical spelling: splices are skipped (lexer-design
    §5, [D7]). `c` is the n-th logical byte of t, or -1 past the end. */

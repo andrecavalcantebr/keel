@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "tool/tool.h"
 
 static bool force_write;   /* -f: write even when the content is the same (cgen-tool-spec §4.1) */
 

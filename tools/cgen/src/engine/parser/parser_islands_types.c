@@ -1366,9 +1366,9 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
             }
             if (!target) {
                 if (sig.found) {
-                    Text written = { .ok = true };
-                    isl_put(&written, isl_tok(a, callee).ptr, (size_t)(isl_tok(a, verb).ptr + isl_tok(a, verb).len - isl_tok(a, callee).ptr));
-                    isl_diag3(c, K_DIAG_FROM_WITHOUT_TARGET, isl_tok(a, callee), isl_keep(c, &written), (keel_slice_char){0},
+                    Text spelled = { .ok = true };
+                    isl_put(&spelled, isl_tok(a, callee).ptr, (size_t)(isl_tok(a, verb).ptr + isl_tok(a, verb).len - isl_tok(a, callee).ptr));
+                    isl_diag3(c, K_DIAG_FROM_WITHOUT_TARGET, isl_tok(a, callee), isl_keep(c, &spelled), (keel_slice_char){0},
                           (keel_slice_char){0});
                 }
                 return -1;
@@ -1434,12 +1434,12 @@ static int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KMod
         /* a verb the instance does not keep (spec §4.3, rule 13) */
         const char *cause = NULL;
         if (!proto_of && sig.found && !c->quiet && !isl_verb_available(c, home, sig.fn, inst, &cause)) {
-            Text written = { .ok = true };
-            isl_put(&written, isl_tok(a, callee).ptr, (size_t)(isl_tok(a, verb).ptr + isl_tok(a, verb).len - isl_tok(a, callee).ptr));
+            Text spelled = { .ok = true };
+            isl_put(&spelled, isl_tok(a, callee).ptr, (size_t)(isl_tok(a, verb).ptr + isl_tok(a, verb).len - isl_tok(a, callee).ptr));
             Text where = { .ok = true }, why = { .ok = true };
             isl_put_str(&where, isl_kt(c, inst)->symbol);
             isl_put_str(&why, cause);
-            isl_diag3(c, K_DIAG_VERB_NOT_IN_INSTANCE, isl_tok(a, callee), isl_keep(c, &written), isl_keep(c, &where), isl_keep(c, &why));
+            isl_diag3(c, K_DIAG_VERB_NOT_IN_INSTANCE, isl_tok(a, callee), isl_keep(c, &spelled), isl_keep(c, &where), isl_keep(c, &why));
         }
     } else if (proto_of) {
         /* a type of a module that is not generic: its canonical name is its symbol */

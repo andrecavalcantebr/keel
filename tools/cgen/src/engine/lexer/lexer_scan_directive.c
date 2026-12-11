@@ -2,15 +2,8 @@
 #include <stdbool.h>
 #include <string.h>
 #include "keel/keel_slice_char.type.h"
+#include "engine/lexer/lexer.h"
 
-extern int k_lexer_peek_at(keel_slice_char source, size_t pos, size_t *width_out);
-
-typedef enum {
-    TK_PP_OTHER,
-    TK_PP_IF,     /* #if, #ifdef, #ifndef */
-    TK_PP_ELSE,   /* #elif, #elifdef, #elifndef, #else */
-    TK_PP_ENDIF   /* #endif */
-} TKPpKind;
 
 static const struct { const char *word; TKPpKind kind; } k_pp_words[] = {
     { "if",       TK_PP_IF    },

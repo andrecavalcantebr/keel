@@ -1,8 +1,8 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include "keel/keel_slice_char.type.h"
+#include "engine/lexer/lexer.h"
 
-extern int k_lexer_peek_at(keel_slice_char source, size_t pos, size_t *width_out);
 
 size_t k_lexer_scan_identifier(keel_slice_char source, size_t pos) {
     while (true) {

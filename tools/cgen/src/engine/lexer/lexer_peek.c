@@ -1,6 +1,7 @@
 #include "keel/keel_slice_char.type.h"
 #include <stddef.h>
 #include <stdbool.h>
+#include "engine/lexer/lexer.h"
 
 size_t k_lexer_splice_width(keel_slice_char source, size_t pos) {
     if (pos >= source.len) return 0;

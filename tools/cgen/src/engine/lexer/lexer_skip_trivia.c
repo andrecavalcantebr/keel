@@ -1,7 +1,7 @@
 #include <stddef.h>
 #include "keel/keel_slice_char.type.h"
+#include "engine/lexer/lexer.h"
 
-extern int k_lexer_peek_at(keel_slice_char source, size_t pos, size_t *width_out);
 
 /* Spaces, tabs and comments (lexer-design §4). Newlines are the caller's,
    because they make the line clean. Every byte is peeked with its own width:

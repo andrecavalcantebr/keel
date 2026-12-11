@@ -18,8 +18,6 @@
 #include "engine/islands.h"
 #include "engine/names.h"
 
-int cgen_write_output(const char *path, const char *data, size_t n);
-void cgen_report(const char *path, keel_slice_char source, const KDiagnosticSink *sink);
 
 static bool absolute(const char *path, char *out, size_t cap) {
     if (path[0] == '/') return cgen_path_normalize(path, out, cap);
@@ -506,19 +504,6 @@ int cgen_stop_after_gen(keel_arena *arena, const char *path, const char *const *
  * and instance the closure reaches (the base's too: this is how the base is
  * built), and the instance's .c, with the bodies of its non-inline functions. */
 
-#define USE_CAP 4096
-
-/* appends s[0..n) to buf at *w; false when it does not fit */
-static bool put(char *buf, size_t *w, const char *s, size_t n) {
-    if (*w + n >= USE_CAP) return false;
-    memcpy(buf + *w, s, n);
-    *w += n;
-    buf[*w] = '\0';
-    return true;
-}
-
-static bool ident_char(char c) { return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); }
-
 int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *const *roots, int n,
                              const char *base, const char *dest_dir, const char *profile,
                              const char *const *pass, int pass_n, bool line_on, const char *lowering, CgenUnits *units) {
@@ -538,139 +523,18 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
     cgen_loader_init(tool, arena, search, n, &sink, &loader);
     cgen_loader_for_generation(tool);
 
-    /* every dotted name of the use: its module is imported under an alias of
-       its own, and the name is written through it */
-    char imports[USE_CAP] = "", body[USE_CAP] = "";
-    size_t iw = 0, bw = 0, aliases = 0;
-    const char *generic_name = NULL;
-    size_t generic_len = 0;
-    /* a generic without a modifier, named whole (`keel.array i32`): its instance
-       is the family of verbs of the arguments, reached by a call of one of them
-       over an `array` of the arguments (backend §5.2, rule 8) */
-    const char *start = use;
-    while (*start == ' ') start++;
-    const char *wend = start;
-    while (*wend && (ident_char(*wend) || *wend == '.')) wend++;
-    KModule *family = NULL;
-    keel_slice_char verb = {0};
-    if (memchr(start, '.', (size_t)(wend - start))) {
-        KModule *m = NULL;
-        KLoadResult r = cgen_load(tool, (keel_slice_char){ (size_t)(wend - start), (char *)start }, &m);
-        if ((r == K_LOAD_OK || r == K_LOAD_ALREADY) && m && m->ast && k_emit_generic_without_modifier(m->ast, &verb)) {
-            family = m;
-            generic_name = start;
-            generic_len = (size_t)(wend - start);
-            if (!put(imports, &iw, "import ", 7) || !put(imports, &iw, start, generic_len) ||
-                !put(imports, &iw, " as cgen_m0;\n", 13)) return 2;
-            aliases = 1;
-        }
-    }
-    /* a function over a protocol, then the concrete type (`keel.slice.of
-       keel.buffer.buffer i32`, backend §5.19): reached by a call of it over a
-       variable of that type */
-    keel_slice_char proto_fn = {0};
-    bool proto_array = false;
-    const char *concrete = wend;
-    if (!family) {
-        const char *dot = NULL;
-        for (const char *q = start; q < wend; q++) if (*q == '.') dot = q;
-        KModule *m = NULL;
-        if (dot && cgen_load(tool, (keel_slice_char){ (size_t)(dot - start), (char *)start }, &m) != K_LOAD_NOT_FOUND && m && m->ast &&
-            k_emit_protocol_function(m->ast, (keel_slice_char){ (size_t)(wend - dot - 1), (char *)dot + 1 })) {
-            proto_fn = (keel_slice_char){ (size_t)(wend - dot - 1), (char *)dot + 1 };
-            generic_name = start;
-            generic_len = (size_t)(dot - start);
-            if (!put(imports, &iw, "import ", 7) || !put(imports, &iw, start, generic_len) ||
-                !put(imports, &iw, " as cgen_mp;\n", 13)) return 2;
-            /* the concrete type: `keel.array T` is an `array` of T */
-            while (*concrete == ' ') concrete++;
-            const char *ce = concrete;
-            while (*ce && (ident_char(*ce) || *ce == '.')) ce++;
-            KModule *cm = NULL;
-            keel_slice_char unused;
-            if (memchr(concrete, '.', (size_t)(ce - concrete)) &&
-                cgen_load(tool, (keel_slice_char){ (size_t)(ce - concrete), (char *)concrete }, &cm) != K_LOAD_NOT_FOUND &&
-                cm && cm->ast && k_emit_generic_without_modifier(cm->ast, &unused)) {
-                proto_array = true;
-                if (!put(imports, &iw, "import ", 7) || !put(imports, &iw, concrete, (size_t)(ce - concrete)) ||
-                    !put(imports, &iw, " as cgen_ma;\n", 13)) return 2;
-                concrete = ce;
-            }
-        }
-    }
-    /* §2.8, step 3: the first name is <module>.<modifier> of a generic module */
-    if (!family && !proto_fn.len) {
-        const char *dot = NULL;
-        for (const char *q = start; q < wend; q++) if (*q == '.') dot = q;
-        int wl = (int)(wend - start);
-        if (!dot) {
-            fprintf(stderr, "cgen: error: '%.*s' does not name a modifier in full [invalid-instance]\n", wl, start);
-            cgen_loader_destroy(tool);
-            return 2;
-        }
-        KModule *m = NULL;
-        KLoadResult r = cgen_load(tool, (keel_slice_char){ (size_t)(dot - start), (char *)start }, &m);
-        if (r == K_LOAD_NOT_FOUND) {
-            fprintf(stderr, "cgen: error: module '%.*s' not found [module-not-found]\n", (int)(dot - start), start);
-            cgen_loader_destroy(tool);
-            return 2;
-        }
-        if ((r != K_LOAD_OK && r != K_LOAD_ALREADY) || !m || !m->ast) { cgen_loader_report(tool, &sink); cgen_loader_destroy(tool); return 1; }
-        bool declares = false;
-        keel_slice_char mod = { (size_t)(wend - dot - 1), (char *)dot + 1 };
-        for (size_t k = 0; k < m->symbol_count; k++)
-            if (m->symbols[k].kind == K_SYM_MODIFIER && m->symbols[k].name.len == mod.len &&
-                memcmp(m->symbols[k].name.ptr, mod.ptr, mod.len) == 0) declares = true;
-        if (!k_emit_module_is_generic(m->ast) || !declares) {
-            fprintf(stderr, "cgen: error: '%.*s' does not name a modifier in full; module '%.*s' %s [invalid-instance]\n",
-                    wl, start, (int)(dot - start), start,
-                    !k_emit_module_is_generic(m->ast) ? "is not generic" : "declares no such modifier");
-            cgen_loader_destroy(tool);
-            return 2;
-        }
-    }
-    for (const char *p = family ? wend : proto_fn.len ? concrete : use; *p; ) {
-        if (!ident_char(*p)) { if (!put(body, &bw, p, 1)) return 2; p++; continue; }
-        const char *q = p, *last_dot = NULL;
-        while (*q && (ident_char(*q) || (*q == '.' && ident_char(q[1])))) { if (*q == '.') last_dot = q; q++; }
-        if (!last_dot) { if (!put(body, &bw, p, (size_t)(q - p))) return 2; p = q; continue; }
-        size_t ml = (size_t)(last_dot - p);
-        KModule *m = NULL;
-        KLoadResult r = cgen_load(tool, (keel_slice_char){ ml, (char *)p }, &m);
-        if (r == K_LOAD_NOT_FOUND) {
-            fprintf(stderr, "cgen: error: module '%.*s' not found [module-not-found]\n", (int)ml, p);
-            cgen_loader_destroy(tool);
-            return 2;
-        }
-        if ((r != K_LOAD_OK && r != K_LOAD_ALREADY) || !m) { cgen_loader_report(tool, &sink); cgen_loader_destroy(tool); return 1; }
-        if (!generic_name) { generic_name = p; generic_len = ml; }
-        char alias[32];
-        int al = snprintf(alias, sizeof alias, "cgen_m%zu", aliases++);
-        if (!put(imports, &iw, "import ", 7) || !put(imports, &iw, p, ml) || !put(imports, &iw, " as ", 4) ||
-            !put(imports, &iw, alias, (size_t)al) || !put(imports, &iw, ";\n", 2) ||
-            !put(body, &bw, alias, (size_t)al) || !put(body, &bw, last_dot, (size_t)(q - last_dot))) return 2;
-        p = q;
-    }
-    if (!generic_name) {
-        fprintf(stderr, "cgen: error: '%s' does not name a modifier in full [invalid-instance]\n", use);
-        cgen_loader_destroy(tool);
-        return 2;
-    }
-    char text[3 * USE_CAP];
-    int tl = proto_fn.len
-        ? snprintf(text, sizeof text, "module cgen_instance;\n%spriv %s%s cgen_x%s;\npriv void cgen_use(void) { (void)cgen_mp.%.*s(cgen_x); }\n",
-                   imports, proto_array ? "array " : "", body, proto_array ? "[1]" : "", (int)proto_fn.len, proto_fn.ptr)
-        : family
-        ? snprintf(text, sizeof text, "module cgen_instance;\n%spriv array%s cgen_v[1];\npriv void cgen_use(void) { (void)cgen_m0.%.*s(cgen_v); }\n",
-                   imports, body, (int)verb.len, verb.ptr)
-        : snprintf(text, sizeof text, "module cgen_instance;\n%sinstance %s;\n", imports, body);
-    if (tl < 0 || (size_t)tl >= sizeof text) return 2;
-    char *saved = cgen_alloc(arena, (size_t)tl + 1, 1, 1, false, "instance source");
+    CgenInstanceUse parsed;
+    int prc = cgen_instance_use_parse(tool, &sink, use, &parsed);
+    if (prc) { cgen_loader_destroy(tool); return prc; }
+    KModule *family = parsed.family;
+    keel_slice_char proto_fn = parsed.proto_fn;
+    size_t tl = parsed.len;
+    char *saved = cgen_alloc(arena, tl + 1, 1, 1, false, "instance source");
     if (!saved) return 2;
-    memcpy(saved, text, (size_t)tl + 1);
+    memcpy(saved, parsed.text, tl + 1);
 
     KModule *module = NULL;
-    KLoadResult result = cgen_load_text(tool, "<instance>", "cgen_instance", (keel_slice_char){ (size_t)tl, saved }, &module);
+    KLoadResult result = cgen_load_text(tool, "<instance>", "cgen_instance", (keel_slice_char){ tl, saved }, &module);
     /* the synthetic module's own redundant-instance would name its aliases: the
        invocation reports it below, in the words of the use */
     size_t kept = 0;
@@ -752,7 +616,6 @@ int cgen_stop_after_instance(keel_arena *arena, const char *use, const char *con
             }
         }
     }
-    (void)generic_len;
     if (!rc && units) units->source_count = cgen_loader_sources(tool, units->sources, CGEN_SOURCES_CAP);
     cgen_loader_destroy(tool);
     return rc;

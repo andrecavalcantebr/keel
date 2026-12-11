@@ -1,5 +1,6 @@
 #include <stdbool.h>
 #include <string.h>
+#include "args.h"
 
 bool cgen_source_under_root(const char *source, const char *root) {
     if (strcmp(root, ".") == 0) {

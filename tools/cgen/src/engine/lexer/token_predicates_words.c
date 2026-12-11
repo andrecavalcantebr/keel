@@ -1,10 +1,10 @@
 #include <stdbool.h>
 #include <string.h>
 #include "keel/keel_slice_char.type.h"
+#include "engine/lexer/lexer.h"
 
 typedef keel_slice_char KToken;
 
-extern int k_lexer_peek_at(keel_slice_char source, size_t pos, size_t *width_out);
 
 static const char *const k_c_words[] = {
     "_Alignas", "_Alignof", "_Atomic", "_BitInt", "_Bool", "_Complex",

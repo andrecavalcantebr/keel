@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <stdbool.h>
 #include "tool/memory.h"
+#include "tool/tool.h"
 
 bool cgen_read_source(keel_arena *arena, const char *path, keel_buffer_char *out) {
     FILE *file = fopen(path, "rb");

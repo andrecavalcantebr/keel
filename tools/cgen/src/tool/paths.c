@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
+#include "tool/tool.h"
 
 /* Normaliza lexicalmente, como o §3.3 item 4 manda: remove `./`, colapsa
    `//`, resolve `..`. Lexical de propósito — não segue symlink e não

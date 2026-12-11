@@ -83,7 +83,7 @@ static void check_inverted(Ctx *c, KToken name, size_t open, size_t range, size_
 
 /* `<type symbol>_<verb><suffix>` for a container and a call of `arity` arguments,
    object included; `adapt` says the object takes an `&`. */
-bool isl_container_verb_in(const char *prefix, const KType *k, const KAst *home, keel_slice_char verb, size_t arity, Text *tx,
+static bool isl_container_verb_in(const char *prefix, const KType *k, const KAst *home, keel_slice_char verb, size_t arity, Text *tx,
                            bool *adapt) {
     Sig sig = isl_find_verb(home, verb, arity);
     if (!sig.found || !*prefix) return false;

@@ -633,19 +633,19 @@ static void emit_type_header(Emit *e) {
                 if (pass == 0 && e->inst->user && k >= pre) {
                     int bu = binder_use_in_fields(e, k - pre);
                     if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {
-                        char path[NAME_CAP];
-                        size_t pl = k_em_header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", path, sizeof path);
-                        if (pl) { raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n"); }
+                        char inc[NAME_CAP];
+                        size_t pl = k_em_header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", inc, sizeof inc);
+                        if (pl) { raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, inc }); raw(e, "\"\n"); }
                     }
                 }
                 continue;
             }
             int use = binder_use_in_fields(e, k);
             if (use == 2 && pass == 0) {
-                char path[NAME_CAP];
-                size_t pl = k_mangle_instance_path(e->inst->arg_module[k], k_emit_arg_file(e->inst, k), ".type.h", (keel_slice_char){ sizeof path, path });
-                if (pl > sizeof path) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
-                raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, path }); raw(e, "\"\n");
+                char inc[NAME_CAP];
+                size_t pl = k_mangle_instance_path(e->inst->arg_module[k], k_emit_arg_file(e->inst, k), ".type.h", (keel_slice_char){ sizeof inc, inc });
+                if (pl > sizeof inc) { k_em_limit(e, K_EMIT_LIMIT_NAME); return; }
+                raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, inc }); raw(e, "\"\n");
             } else if (use == 1 && pass == 1) {
                 /* after the includes and a blank (E6, R1); the declarations that follow take no blank (R6) */
                 if (!ahead) raw(e, "\n");

@@ -7,11 +7,9 @@
 #include <string.h>
 #include "tool/memory.h"
 #include "engine/lexer/lexer.h"
+#include "tool/tool.h"
 
-bool cgen_read_source(keel_arena *arena, const char *path, keel_buffer_char *out);
-void cgen_report(const char *path, keel_slice_char source, const KDiagnosticSink *sink);
 
-int cgen_write_output(const char *path, const char *data, size_t n);
 
 /* `out` is the file of `-o`, or NULL for stdout (cgen-tool-spec §4.2). The
    file is written only without an `error`, as §6 asks; stdout always gets the

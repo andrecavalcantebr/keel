@@ -97,6 +97,17 @@ apontar para lá.
   `instance` foi tratado no laço do módulo e não na função comum, para não mudar o que
   uma instância aceita. · *lição:* num porte, o oráculo escrito antes continua sendo
   falível; a spec é a instância de recurso, e vale anotar qual regra decidiu.
+- 2026-12-10 · engine/emit · **achado B (aberto)**, saído da sondagem do item 4: o motor
+  guarda seus oito tipos de elemento (`KLexeme`, `KAstNode`, ...) em cabeçalhos C
+  (`engine/storage_types.h`), e em keel o `buffer.buffer KAstNode` só forma instância se o
+  tipo for conhecido do keel. Um tipo de `import_c` não é: não forma instância e sai
+  `keel_buffer KAstNode *b` com a chamada passada verbatim, sem diagnóstico (registro em
+  `achados/README.md`). **Consequência para o porte:** esses oito tipos têm de virar
+  `typedef struct` em keel antes de o primeiro contêiner deles ser instanciado; é o
+  caminho natural do nível 1 (C legal em keel), mas muda a ordem do plano: o primeiro
+  módulo a portar não é `diag` nem o léxico, são os tipos de armazenamento. · *lição:*
+  uma dependência de dados (quem define o tipo) manda mais na ordem do porte que a
+  hierarquia de módulos do plano.
 
 ---
 
@@ -201,7 +212,8 @@ Foi testado com o `cgen` da `ef23a34c` (o estágio 0 de hoje):
    que o plano pede): fica para quando o passo 5 existir.
 
 **Próximo passo exato do item 4:** (i) ~~conferir o achado A~~ feito, era bug do emissor; (ii)
-`cgen_storage.k` com o uso de cada contêiner e a ordem em duas etapas no `Makefile`;
+os oito tipos de armazenamento declarados em keel (achado B) e a ordem em duas etapas no
+`Makefile`;
 (iii) com isso gerando `gen/`, rodar a suíte inteira contra a base real e tratar cada
 escrita entre `len` e `cap` como achado; (iv) só então aposentar `tools/transform`.
 Como o achado A era bug e não fronteira, `instance` sobre um tipo declarado no próprio

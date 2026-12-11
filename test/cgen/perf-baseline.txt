@@ -1,0 +1,11 @@
+# Baseline of test/cgen/perf.sh (plan cgen-em-keel §6.4, D6). Regenerate with: test/cgen/perf.sh --write
+# Time varies with the machine; compare only on the same one.
+commit=v0.5.0-38-ga41e6a53
+date=2026-12-10
+cc=cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+machine=x86_64, 16 cpu, AMD Ryzen 7 5825U with Radeon Graphics
+cases=110
+gen_golden_ms=21377
+cgen_only_ms=16571
+arena_max_bytes=3272014
+arena_total_bytes=299731396

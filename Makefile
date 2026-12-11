@@ -3,19 +3,19 @@
 # AUTHOR: Andre Cavalcante with AI Partner
 # DATE: Sep, 2026
 # LICENSE: GPL v3
-# keel — a raiz do repositório.
+# keel — the repository root.
 #
-#   make dist    monta dist/: a árvore relocável (cgen-tool-spec §8), com o cgen em -O2
-#   make check   os dois oráculos: tools/cgen (unitários, CLI) e golden/ (test/run.sh)
-#   make clean   apaga dist/ e os objetos do cgen
+#   make dist    builds dist/: the relocatable tree (cgen-tool-spec §8), with the cgen at -O2
+#   make check   the two oracles: tools/cgen (unit, CLI) and golden/ (test/run.sh)
+#   make clean   removes dist/ and the cgen's objects
 #
-# dist/ não vai para o git (.gitignore): é gerado.
+# dist/ does not go to git (.gitignore): it is generated.
 #
-#   make release VERSION=x.y.z   dist/ + release/keel-x.y.z.tar.gz (+ .sha256); publicar: tools/dist/release.sh
+#   make release VERSION=x.y.z   dist/ + release/keel-x.y.z.tar.gz (+ .sha256); to publish: tools/dist/release.sh
 
 DIST     := dist
 REPO     := https://github.com/andrecavalcantebr/keel
-# o ref a que os links do README para fora da dist apontam: a tag, numa release
+# the ref that the README's links out of the dist point to: the tag, in a release
 REF      ?= master
 VERSION  ?=
 DOCS     := keel-spec.md keel-rationale.md keel-c-backend.md cgen-tool-spec.md keel-manual.md

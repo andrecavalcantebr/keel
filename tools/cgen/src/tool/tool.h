@@ -5,9 +5,9 @@
    DATE: Sep, 2026
    LICENSE: GPL v3
  */
-/* tool/tool.h — fachada da ferramenta. Os tipos estão em tool_types.h; as funções são
-   os módulos keel de src/tool, e seus cabeçalhos gerados vêm de gen-k/tool (-I gen-k/tool).
-   Um `.k` não inclui esta fachada (ciclo de inclusão): importa tool/tool_types.h. */
+/* tool/tool.h — the tool's facade. The types are in tool_types.h; the functions are
+   the keel modules of src/tool, and their generated headers come from gen-k/tool (-I gen-k/tool).
+   A `.k` does not include this facade (include cycle): it imports tool/tool_types.h. */
 #ifndef CGEN_TOOL_H
 #define CGEN_TOOL_H
 #include "tool/tool_types.h"

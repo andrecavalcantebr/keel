@@ -35,7 +35,7 @@ priv void raw_slice(Emit *e, keel_slice_char s) { emit.writer.raw(&e->w, s); }
  * shared by two constructions (two typedefs) is written once. */
 /* an K_AST_OPAQUE node that is a run of preprocessor directive lines (engine/ast.k):
  * a file-level directive goes to the .type.h, in its place among the types and
- * preserved (linguagem §4.1, rule 13; backend §4.1, row "diretiva de topo"): it
+ * preserved (keel-spec §4.1, rule 13; backend §4.1, row "diretiva de topo"): it
  * precedes the types that use it, and the .type.h is the one layer an instance of
  * a generic reaches. An unrecognized top-level C declaration (the same AST kind, a
  * different source) is written here too, "o conteúdo, intacto". */
@@ -317,7 +317,7 @@ priv void emit_c(Emit *e) {
             else if (n->kind == K_AST_FUNCTION || n->kind == K_AST_VARIABLE) fn = true;
             else if (n->kind == K_AST_EXTERN_C && emit.decls.extern_c_priv(e->ast, n)) {
                 /* a priv extern_c: its text is the .c's (backend §4.3.2, rule 10); its braces are not.
-                   Its content is opaque: no comment stripped, no name renamed (linguagem §2.1). */
+                   Its content is opaque: no comment stripped, no name renamed (keel-spec §2.1). */
                 if (emit.decls.extern_c_inline(e->ast, n)) { inl = n; continue; }
                 size_t ba, bb;
                 emit.decls.extern_c_lines(e, n, &ba, &bb);

@@ -4,12 +4,12 @@
 # AUTHOR: Andre Cavalcante with AI Partner
 # DATE: Nov, 2026
 # LICENSE: GPL v3
-# Publica uma release da distribuição: tag vX.Y.Z + GitHub Release com o
-# tarball e o SHA256. A dist é um instantâneo congelado; o master segue evoluindo.
+# Publishes a release of the distribution: tag vX.Y.Z + GitHub Release with the
+# tarball and the SHA256. The dist is a frozen snapshot; master keeps evolving.
 #
 #   tools/dist/release.sh 0.1.0
 #
-# Pré-condições (o script confere): árvore limpa, em master, oráculos verdes.
+# Preconditions (the script checks them): clean tree, on master, oracles green.
 set -eu
 ver=${1:?uso: release.sh X.Y.Z}
 cd "$(dirname "$0")/../.."

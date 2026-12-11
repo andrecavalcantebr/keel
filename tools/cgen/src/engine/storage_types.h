@@ -10,15 +10,15 @@
 #include "engine/lexer/lexer.h"
 #include <stdint.h>
 typedef enum {
-    K_SYM_TYPE,        /* typedef, struct/union/enum nomeado, tipo de módulo */
-    K_SYM_MODIFIER,    /* aridade e espécie de cada parâmetro                */
-    K_SYM_FUNCTION,    /* retorno declarado e aridades                       */
+    K_SYM_TYPE,        /* typedef, named struct/union/enum, module type                    */
+    K_SYM_MODIFIER,    /* arity and kind of each parameter                                 */
+    K_SYM_FUNCTION,    /* declared return and arities                                      */
     K_SYM_VARIABLE,
-    K_SYM_CONSTANT,    /* constexpr, constante de enum                       */
-    K_SYM_TAGS,        /* conjunto fechado e seus valores                    */
-    K_SYM_MODULE,      /* alias ativo de import                              */
-    K_SYM_EXTERN_C,    /* nome de extern_c: só a distinção variável/função   */
-    K_SYM_PROTOCOL     /* contrato nomeado (keel-spec §5.1); não emite C      */
+    K_SYM_CONSTANT,    /* constexpr, enum constant                                         */
+    K_SYM_TAGS,        /* closed set and its values                                        */
+    K_SYM_MODULE,      /* active import alias                                              */
+    K_SYM_EXTERN_C,    /* extern_c name: only the variable/function distinction            */
+    K_SYM_PROTOCOL     /* named contract (keel-spec §5.1); emits no C                      */
 } KSymKind;
 
 struct KModule;

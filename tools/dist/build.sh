@@ -4,16 +4,16 @@
 # AUTHOR: Andre Cavalcante with AI Partner
 # DATE: Nov, 2026
 # LICENSE: GPL v3
-# Reconstrói o cgen a partir de lib/src (o fonte do cgen, com a base de apoio
-# dele já gerada, e o C que o cgen gerou dos módulos escritos em keel, em gen-k/). Escreve ./cgen.
+# Rebuilds the cgen from lib/src (the cgen's source, with its support base
+# already generated, and the C that cgen generated from the modules written in keel, in gen-k/). Writes ./cgen.
 #
-#   ./build.sh [compilador]    (padrão: cc)
+#   ./build.sh [compiler]    (default: cc)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 cc=${1:-cc}
 srcs=$(find "$here/src" "$here/gen-k" -name '*.c' | sort)
-# Procedência para `cgen --cgen-version`: o commit vem do VERSION da
-# distribuição (sem git aqui); a data e o compilador são os desta reconstrução.
+# Provenance for `cgen --cgen-version`: the commit comes from the VERSION of the
+# distribution (no git here); the date and the compiler are those of this rebuild.
 commit=$(sed -n 's/^commit //p' "$here/../../VERSION" 2>/dev/null || true)
 date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ccid=$("$cc" --version 2>/dev/null | head -n1 | sed 's/"//g')

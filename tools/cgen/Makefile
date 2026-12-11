@@ -3,12 +3,12 @@
 # AUTHOR: Andre Cavalcante with AI Partner
 # DATE: Sep, 2026
 # LICENSE: GPL v3
-# cgen — um executável, dois diretórios de fonte (desenho do cgen §3.1, D8)
+# cgen — one executable, two source directories (cgen design §3.1, D8)
 #
-#   src/tool/     depende da invocação e do sistema de arquivos
-#   src/engine/   depende só do fonte: não abre arquivo, não escreve, não sai
+#   src/tool/     depends on the invocation and on the file system
+#   src/engine/   depends only on the source: does not open a file, write, or exit
 #
-# A fronteira é verificada pelo alvo `boundary`, que roda junto com `all`.
+# The boundary is verified by the `boundary` target, which runs together with `all`.
 
 PRJ:=$(shell basename "$(CURDIR)")
 
@@ -42,10 +42,10 @@ deps    := $(objects:.o=.d)
 
 all: base kgen boundary $(PRJ)
 
-# Procedência do binário, impressa por `--cgen-version` (cgen-tool-spec §4.1).
-# Só o build_info.o a carrega, e ele é refeito a cada `make` (FORCE): o commit
-# e a data nunca ficam velhos em relação ao que foi ligado. `dirty` no commit
-# marca árvore com alterações não commitadas.
+# Provenance of the binary, printed by `--cgen-version` (cgen-tool-spec §4.1).
+# Only build_info.o carries it, and it is rebuilt on every `make` (FORCE): the commit
+# and the date never go stale relative to what was linked. `dirty` in the commit
+# marks a tree with uncommitted changes.
 BUILD_COMMIT := $(shell git describe --tags --always --dirty 2>/dev/null || echo unknown)
 BUILD_DATE   := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 BUILD_CC     := $(shell $(CC) --version 2>/dev/null | head -n1 | sed 's/"//g')
@@ -59,7 +59,7 @@ vars:
 	@echo "sources=$(sources)"
 	@echo "objects=$(objects)"
 
-# o obj/ espelha a árvore do src/, então cada .o precisa do seu diretório
+# obj/ mirrors the src/ tree, so each .o needs its own directory
 $(OBJDIR)/%.o: $(SRCDIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -115,10 +115,10 @@ run:
 check: all
 	@sh ../../test/cgen/run.sh
 
-# A fronteira do motor, verificada sem compilar nada. Mesma espécie de
-# invariante estrutural que o runner do golden aplica ao gerado (I1, I2), e
-# pela mesma razão: regra que só se verifica lendo o código é regra que se
-# perde.
+# The engine boundary, verified without compiling anything. The same kind of
+# structural invariant that the golden runner applies to the generated code (I1, I2), and
+# for the same reason: a rule that is only checked by reading the code is a rule that is
+# lost.
 FORBIDDEN := stdio\.h|stdlib\.h|unistd\.h|fcntl\.h|sys/
 
 boundary:
@@ -154,8 +154,8 @@ base:
 	done
 	@rm -rf $(GENDIR).new
 
-# o executável da distribuição (`make dist`, na raiz): -O2, sem -g nem -DDEBUG, em obj-release/
-# para não misturar objetos com os do build de desenvolvimento
+# the distribution's executable (`make dist`, at the root): -O2, without -g or -DDEBUG, in obj-release/
+# so as not to mix objects with those of the development build
 RELEASE_CFLAGS := -std=c2x -D_POSIX_C_SOURCE=200809L -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -I $(GENKDIR)/tool -Wall -Wextra -Wshadow -Wmissing-prototypes -O2 -DNDEBUG -MMD -MP
 
 release: base kgen boundary
@@ -164,10 +164,10 @@ release: base kgen boundary
 cgen-release: $(objects)
 	$(CC) $(objects) $(LDLIBS) -o cgen-release
 
-# O executável de verificação (achados 2026-11-25, S1): ASan + UBSan, redzones entre as alocações da
-# arena (-DCGEN_ASAN_REDZONE, memory.h) e índices checados nos buffers do bootstrap
-# (-DCGEN_CHECKED_BUFFERS). `make asan` o constrói e roda a suíte do cgen com ele (CGEN_BIN); fora do
-# pre-push, que roda a suíte com o executável normal. Para uma entrada só: `make cgen-asan`.
+# The verification executable (findings 2026-11-25, S1): ASan + UBSan, redzones between the allocations of the
+# arena (-DCGEN_ASAN_REDZONE, memory.h) and checked indices in the bootstrap buffers
+# (-DCGEN_CHECKED_BUFFERS). `make asan` builds it and runs the cgen suite with it (CGEN_BIN); outside the
+# pre-push, which runs the suite with the normal executable. For a single entry: `make cgen-asan`.
 ASAN_CFLAGS := -std=c2x -D_POSIX_C_SOURCE=200809L -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -I $(GENKDIR)/tool -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O1 -DDEBUG -DCGEN_ASAN_REDZONE \
   -DCGEN_CHECKED_BUFFERS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP
 

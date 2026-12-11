@@ -4,12 +4,12 @@
 # AUTHOR: Andre Cavalcante with AI Partner
 # DATE: Nov, 2026
 # LICENSE: GPL v3
-# Instala o cgen: um symlink de bin/cgen em um diretório do PATH. Nada é copiado
-# nem escrito fora do prefixo; a base é achada a partir do executável real
-# (<executável>/../lib/base), então mover esta árvore não quebra nada.
+# Installs the cgen: a symlink from bin/cgen into a directory of the PATH. Nothing is copied
+# nor written outside the prefix; the base is found from the real executable
+# (<executable>/../lib/base), so moving this tree breaks nothing.
 #
-#   ./install.sh                 symlink em ~/.local/bin
-#   ./install.sh /usr/local/bin  symlink no diretório dado
+#   ./install.sh                 symlink in ~/.local/bin
+#   ./install.sh /usr/local/bin  symlink in the given directory
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 bin=${1:-$HOME/.local/bin}

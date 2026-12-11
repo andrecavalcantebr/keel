@@ -4,21 +4,21 @@
 # AUTHOR: Andre Cavalcante with AI Partner
 # DATE: Oct, 2026
 # LICENSE: GPL v3
-"""Auditoria do #line nos arquivos esperados do golden (backend §6).
+"""Audit of the #line directives in the golden's expected files (backend §6).
 
-Simula o contador de linhas do compilador C (C11 §6.10.4) em cada .c/.h
-esperado e classifica cada #line:
+Simulates the C compiler's line counter (C11 §6.10.4) over each expected
+.c/.h and classifies each #line:
 
-  REQUIRED first  primeiro #line do arquivo;
-  REQUIRED file   muda o .k de origem;
-  REQUIRED jump   o contador valeria M != N (salto N-M);
-  REDUNDANT       mesmo .k, e o contador já valeria N sem a diretiva.
+  REQUIRED first  the file's first #line;
+  REQUIRED file   changes the source .k;
+  REQUIRED jump   the counter would be M != N (a jump of N-M);
+  REDUNDANT       same .k, and the counter would already be N without the directive.
 
-Depois confere cada linha de código mapeada: o texto C precisa corresponder
-a alguma palavra da linha do .k para onde ela aponta (MISSING). Não roda
-cgen, make, verify.sh nem golden/run.sh; só lê os arquivos.
+Then checks each mapped line of code: the C text must match some word of the
+.k line it points to (MISSING). Does not run cgen, make, verify.sh or
+golden/run.sh; it only reads the files.
 
-Uso, a partir da raiz do repositório:
+Usage, from the repository root:
 
     python3 golden/line-check.py [--verbose]
 """
@@ -41,8 +41,8 @@ INC_RE = re.compile(r'#\s*include\s*<([^>]+)>')
 
 
 def code_only(lines):
-    """Texto de código de cada linha: sem comentários (também os de várias
-    linhas) e com literais de string/char trocados por aspas vazias."""
+    """Code text of each line: without comments (including multi-line ones)
+    and with string/char literals replaced by empty quotes."""
     out = []
     incom = False
     for line in lines:
@@ -84,8 +84,8 @@ def idents(code):
 
 
 def c_idents(code):
-    # Como golden/line-audit.py: o prefixo de mangling keel__ e a macro KEEL_
-    # não contam para o casamento.
+    # As in golden/line-audit.py: the keel__ mangling prefix and the KEEL_
+    # macro do not count for the match.
     return [t for t in idents(code) if not t.startswith(('keel__', 'KEEL_'))]
 
 
@@ -94,8 +94,8 @@ def match(ct, kt):
 
 
 def classify(lines):
-    """Uma entrada por linha física: line (#line N "f"), inc (#include <x>),
-    dir (outra diretiva, inclusive as continuações com \\), code, comment,
+    """One entry per physical line: line (#line N "f"), inc (#include <x>),
+    dir (another directive, including the continuations with \\), code, comment,
     blank."""
     codes = code_only(lines)
     kinds = []
@@ -124,10 +124,10 @@ def classify(lines):
 
 
 def simulate(kinds):
-    """Percorre as linhas como o compilador: a linha seguinte a um #line N
-    recebe N; cada linha física depois soma 1. Devolve as classificações dos
-    #line e o mapa índice -> (arquivo .k, linha .k) das linhas que ocupam
-    posição na saída (código, include, outras diretivas, comentários)."""
+    """Walks the lines as the compiler does: the line after a #line N gets N;
+    each later physical line adds 1. Returns the classifications of the #line
+    directives and the map index -> (.k file, .k line) of the lines that take
+    a position in the output (code, include, other directives, comments)."""
     events = []
     mapped = {}
     cur_file = None
@@ -166,7 +166,7 @@ _kcache = {}
 
 
 def read_lines(path):
-    """Linhas do arquivo; a quebra final não abre uma linha nova."""
+    """Lines of the file; the final line break does not open a new line."""
     text = open(path).read()
     lines = text.split('\n')
     if text.endswith('\n'):
@@ -206,7 +206,7 @@ def audit(path, case_dir, profile, rep):
             rep['counts'][profile]['MISSING'] += 1
             continue
         if kind == 'inc':
-            # import_c <x.h>; no .k, or raw C #include <x.h> (keel.k, bloco de C cru)
+            # import_c <x.h>; no .k, or raw C #include <x.h> (keel.k, raw C block)
             ok = re.search(r'(import_c\s*|#\s*include\s*)<' + re.escape(data) + r'>', kcode)
             if not ok:
                 rep['missing'].append((profile, rel, item, 'include'))

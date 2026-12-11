@@ -6,20 +6,20 @@
    LICENSE: GPL v3
  */
 module paths;
-/* tool/paths.k — caminho ↔ módulo (cgen-tool §2.7, §3.3). Só texto:
-   nenhuma destas funções abre arquivo nem consulta o sistema. É por isso
-   que elas ficam separadas do `loading.k`, que faz as duas coisas. */
+/* tool/paths.k — path ↔ module (cgen-tool §2.7, §3.3). Text only:
+   none of these functions opens a file or queries the system. That is why
+   they are kept apart from `loading.k`, which does both. */
 import_c <stdbool.h>;
 import_c <stddef.h>;
 import_c <string.h>;
 import_c "tool/tool_types.h";
 
-/* Normaliza lexicalmente, como o §3.3 item 4 manda: remove `./`, colapsa
-   `//`, resolve `..`. Lexical de propósito — não segue symlink e não
-   toca no disco, então `a/b/../c` é `a/c` mesmo que `a/b` não exista.
-   Um `..` que sobe além do começo de um caminho relativo é preservado,
-   porque `../x` é um caminho legítimo; num caminho absoluto ele é
-   descartado, porque `/..` é `/`. Devolve false se não couber. */
+/* Normalizes lexically, as §3.3 item 4 requires: removes `./`, collapses
+   `//`, resolves `..`. Lexical on purpose: it does not follow symlinks and
+   does not touch the disk, so `a/b/../c` is `a/c` even if `a/b` does not
+   exist. A `..` that climbs above the start of a relative path is kept,
+   because `../x` is a legitimate path; in an absolute path it is
+   discarded, because `/..` is `/`. Returns false if it does not fit. */
 pub bool normalize(const char *path, char *out, size_t cap) {
     if (path == NULL || out == NULL || cap == 0) return false;
     bool absolute = path[0] == '/';
@@ -28,7 +28,7 @@ pub bool normalize(const char *path, char *out, size_t cap) {
         if (cap < 2) return false;
         out[len++] = '/';
     }
-    size_t kept = len;   /* onde começa a parte que `..` pode comer */
+    size_t kept = len;   /* where the part that `..` may eat begins */
 
     const char *p = path;
     while (*p) {
@@ -40,7 +40,7 @@ pub bool normalize(const char *path, char *out, size_t cap) {
         if (seg_len == 1 && seg[0] == '.') continue;
         if (seg_len == 2 && seg[0] == '.' && seg[1] == '.') {
             if (len > kept) {
-                /* volta um segmento */
+                /* step back one segment */
                 size_t back = len - 1;
                 if (out[back] == '/') back--;
                 while (back > kept && out[back - 1] != '/') back--;
@@ -48,8 +48,8 @@ pub bool normalize(const char *path, char *out, size_t cap) {
                 if (len > kept && out[len - 1] == '/') len--;
                 continue;
             }
-            if (absolute) continue;   /* `/..` é `/` */
-            /* relativo: `..` acima da raiz do caminho é parte do caminho */
+            if (absolute) continue;   /* `/..` is `/` */
+            /* relative: a `..` above the root of the path is part of the path */
         }
         if (len > 0 && out[len - 1] != '/') {
             if (len + 1 >= cap) return false;
@@ -68,10 +68,10 @@ pub bool normalize(const char *path, char *out, size_t cap) {
     return true;
 }
 
-/* O nome de módulo esperado de um fonte: o caminho relativo à raiz, sem
-   o `.k`, com `/` virando `.` (§3.3 item 4). `source` e `root` já
-   normalizados. Devolve false se o fonte não estiver sob a raiz, se não
-   terminar em `.k`, ou se não couber. */
+/* The expected module name of a source: the path relative to the root, without
+   the `.k`, with `/` becoming `.` (§3.3 item 4). `source` and `root` are
+   already normalized. Returns false if the source is not under the root, if it
+   does not end in `.k`, or if it does not fit. */
 pub bool module_name_of(const char *source, const char *root,
                          char *out, size_t cap) {
     if (source == NULL || root == NULL || out == NULL) return false;
@@ -101,9 +101,9 @@ pub bool module_name_of(const char *source, const char *root,
     return true;
 }
 
-/* O caminho candidato de um módulo sob uma raiz: `<raiz>/<a>/<b>.k`,
-   com `.` virando `/` (§3.3 item 6). Quem percorre as raízes na ordem,
-   base por último, e decide qual existe, é o `loading.k`. */
+/* The candidate path of a module under a root: `<root>/<a>/<b>.k`,
+   with `.` becoming `/` (§3.3 item 6). Whoever walks the roots in order,
+   base last, and decides which one exists, is `loading.k`. */
 pub bool module_path(const char *module_name, size_t name_len,
                       const char *root, char *out, size_t cap) {
     if (module_name == NULL || root == NULL || out == NULL) return false;

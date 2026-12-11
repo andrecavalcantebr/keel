@@ -10,11 +10,11 @@ set -u
 SRC="tools/cgen/gen-k/tool/loading.c tools/cgen/gen-k/tool/paths.c tools/cgen/gen-k/tool/read_source.c tools/cgen/gen-k/tool/report.c tools/cgen/src/tool/memory.c"
 TESTMAIN=test/cgen/unit/tool/tool_load_main.c
 DEPS=$(find tools/cgen/src/engine tools/cgen/gen-k/engine -name '*.c')
-# O carregador não libera nada, de propósito: as fatias de nome dos
-# símbolos apontam para os fontes lidos, que têm de sobreviver enquanto
-# o módulo existir (cgen-tool §3.2, "nada é liberado antes do fim do
-# processo"). Para o LeakSanitizer isso é vazamento; para o desenho é a
-# regra. As outras checagens do ASan e o UBSan seguem ligados.
+# The loader frees nothing, on purpose: the name slices of the symbols
+# point into the sources read, which must survive for as long as the
+# module exists (cgen-tool §3.2, "nada é liberado antes do fim do
+# processo"). For LeakSanitizer that is a leak; for the design it is the
+# rule. The other ASan checks and UBSan stay on.
 export ASAN_OPTIONS=detect_leaks=0
 BIN=$(mktemp); trap 'rm -f "$BIN"' EXIT
 gcc -std=c2x -D_POSIX_C_SOURCE=200809L -I tools/cgen/src -I tools/cgen/gen -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -I tools/cgen/gen-k/tool -Wall -Wextra \

@@ -52,7 +52,7 @@ if [ "$code" != 0 ]; then
 elif [ "$(printf '%s\n' "$out" | sed -n 1p)" != "cgen 0.5.0" ]; then
     fail_with_output "--cgen-version first line: got '$out'" ""
 else
-    # procedência do binário (§4.1): uma linha `chave valor` para cada chave
+    # provenance of the binary (§4.1): one `key value` line for each key
     for key in commit date cc; do
         printf '%s\n' "$out" | grep -Eq "^$key ." \
             || fail_with_output "--cgen-version: missing key '$key'" "$out"

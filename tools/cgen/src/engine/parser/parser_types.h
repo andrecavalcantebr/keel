@@ -278,7 +278,7 @@ typedef struct {
     bool has_function_suffix;    /* some outermost suffix is '(' ... ')' */
 } KDeclarator;
 
-/* decl-typedef (keel-spec §2.2, lista por vírgula desde 2026-09-27):
+/* decl-typedef (keel-spec §2.2, comma-separated list since 2026-09-27):
  *   'typedef' ( specifier | struct-spec | <opaque-no-parens> )
  *   declarator { ',' declarator } ';'
  * `typedef_kw` is the already-consumed 'typedef' token. The specifier is

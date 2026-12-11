@@ -12,7 +12,7 @@ de lá (`import diag;`), e os cabeçalhos gerados são achados por `-I gen-k/eng
 Portar, **sem mudar o comportamento**, um `.k` por `.c` (os nomes dos módulos são os dos arquivos,
 exceto onde a tabela diz):
 
-| `.c` hoje (`engine`... não: `tool/`) | vira | módulo |
+| `.c` hoje (`tool/`) | vira | módulo |
 | :-- | :-- | :-- |
 | `paths.c` (118) | `paths.k` | `paths` |
 | `output.c` (75) | `output.k` | `output` |
@@ -48,11 +48,11 @@ os cabeçalhos de tipos (`args.h`, `cli_limits.h`).
 
 `tool.h` → `tool_types.h` (`git mv`): os tipos (`CgenUnits`, `CgenInstanceUse`, as macros
 `CGEN_SOURCES_CAP`, `CGEN_USE_CAP`) e os `#include`, sem os protótipos que viram módulo. Novo
-`tool/tool.h` fachada: inclui `tool_types.h` e os cabeçalhos gerados **por caminho**
-(`#include "paths.h"` não: use `"tool/paths.h"`? **não existe**: o gerado está em `gen-k/tool/paths.h`
-e se acha por `-I gen-k/tool` como `"paths.h"`; para não confundir com outro `paths.h`, inclua
-`"paths.h"` só se for único no `-I`, senão renomeie o módulo; veja o L9 para o que funcionou). Em cada
-`.k`: `import_c "tool/tool_types.h";`, **nunca** a fachada (ciclo de inclusão).
+`tool/tool.h`, fachada: inclui `tool_types.h` e os cabeçalhos gerados, **pelo nome que eles têm sob
+`-I gen-k/tool`** (`#include "paths.h"`, `"output.h"`, `"loading.h"`...; o único nome que colidiria,
+`tool.h`, foi evitado chamando o módulo de `tool.c` de `loading`). Se algum nome gerado colidir com
+um cabeçalho do sistema ou do projeto, renomeie o módulo e registre. Em cada `.k`:
+`import_c "tool/tool_types.h";`, **nunca** a fachada (ciclo de inclusão).
 
 ## Testes
 

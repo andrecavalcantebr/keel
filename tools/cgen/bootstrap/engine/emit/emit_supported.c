@@ -113,6 +113,30 @@ static bool emit_supported_refuse_node(Emit *e, const KAstNode *n) {
 }
 
 
+
+
+
+static bool emit_supported_anonymous_aggregate_type(const KAst *ast, const KAstNode *n) {
+    for (size_t i = n->first; i + 1 < n->name_first; i++) {
+        KToken t = emit_shared_tok(ast, i);
+        if ((emit_shared_text_is(t, "struct") || emit_shared_text_is(t, "union")) &&
+            emit_shared_text_is(emit_shared_tok(ast, i + 1), "{")) return true;
+    }
+    if (n->first == 0 || !emit_shared_text_is(emit_shared_tok(ast, n->first - 1), "}")) return false;
+    size_t depth = 0;
+    for (size_t i = n->first; i-- > 0; ) {
+        KToken t = emit_shared_tok(ast, i);
+        if (emit_shared_text_is(t, "}")) depth++;
+        else if (emit_shared_text_is(t, "{") && --depth == 0) {
+            if (i == 0) return false;
+            KToken kw = emit_shared_tok(ast, i - 1);
+            return emit_shared_text_is(kw, "struct") || emit_shared_text_is(kw, "union");
+        }
+    }
+    return false;
+}
+
+
 bool emit_supported_supported_declaration(const Emit *e, const KAstNode *n, const KAstNode *prev) {
     const KAst *ast = e->ast;
     switch (n->kind) {
@@ -158,6 +182,10 @@ bool emit_supported_supported(Emit *e) {
         if (emit_generic_generic_out(ast, n)) continue;
         if (n->kind == K_AST_INSTANCE) continue;
         const KAstNode *prev = i > 0 ? keel_buffer_KAstNode_ptr(&ast->nodes, i - 1) : NULL;
+        if (n->kind == K_AST_VARIABLE && emit_supported_anonymous_aggregate_type(ast, n)) {
+            emit_shared_refuse(e, n->name_first < n->end ? n->name_first : n->first, "a variable of an anonymous struct or union type");
+            return false;
+        }
         if (!emit_supported_supported_declaration(e, n, prev)) return emit_supported_refuse_node(e, n);
     }
     return true;

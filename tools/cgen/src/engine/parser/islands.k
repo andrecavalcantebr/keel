@@ -2368,7 +2368,13 @@ priv int scan_fields(Ctx *c, const KAst *ast, size_t first, size_t last, keel_sl
                     if (!parser_declarator_scan(&lexer, d, &decl, &after, &pp) || !decl.name.len) break;
                     if (k_symtab_same_name(decl.name, field)) {
                         int t = isl_kt_from_text(c, ast->symbols, spec.text);
-                        if (t >= 0) { isl_kt(c, t)->pointers = decl.pointer_depth; isl_kt(c, t)->lvalue = true; }
+                        if (t >= 0) {
+                            isl_kt(c, t)->pointers = decl.pointer_depth;
+                            isl_kt(c, t)->lvalue = true;
+                            /* a C array member (`Sp dim[4];`) decays to a pointer at a call: it is no lvalue
+                               whose address is taken (achados 2026-12-11, E) */
+                            if (decl.has_array_suffix) { isl_kt(c, t)->pointers++; isl_kt(c, t)->lvalue = false; }
+                        }
                         return t;
                     }
                     if (!token_is_punct(after, ",")) break;

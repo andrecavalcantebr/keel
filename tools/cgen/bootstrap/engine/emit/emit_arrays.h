@@ -6,11 +6,11 @@
 
 #line 250 "emit/arrays.k"
 void emit_arrays_edits_array(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-#line 263 "emit/arrays.k"
+#line 270 "emit/arrays.k"
 void emit_arrays_edits_struct_arrays(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
-#line 272 "emit/arrays.k"
+#line 279 "emit/arrays.k"
 bool emit_arrays_supported_struct_arrays(const KAst *ast, const KAstNode *n);
-#line 281 "emit/arrays.k"
+#line 288 "emit/arrays.k"
 bool emit_arrays_handles_array(const KAst *ast, const KIsland *is);
 
 #endif /* EMIT_EMIT_ARRAYS_H */

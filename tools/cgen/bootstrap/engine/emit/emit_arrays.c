@@ -264,10 +264,17 @@ void emit_arrays_edits_array(Emit *e, const KAstNode *fn, size_t a, size_t b, Ed
 
 
 
+static bool emit_arrays_member_marker(const KAst *ast, const KAstNode *n, size_t i) {
+    if (i == n->first) return true;
+    return emit_arrays_tok_is(ast, i - 1, "{") || emit_arrays_tok_is(ast, i - 1, ";") || emit_arrays_tok_is(ast, i - 1, "pub") || emit_arrays_tok_is(ast, i - 1, "priv");
+}
+
+
+
 void emit_arrays_edits_struct_arrays(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     for (size_t i = n->first; i < n->end; i++) {
-        if (!emit_arrays_tok_is(ast, i, "array")) continue;
+        if (!emit_arrays_tok_is(ast, i, "array") || !emit_arrays_member_marker(ast, n, i)) continue;
         emit_arrays_ArrayDecl d;
         if (emit_arrays_array_decl(ast, i, &d) && !d.in_function) emit_arrays_declarator_edits(e, &d, a, b, ed, cnt);
     }
@@ -275,7 +282,7 @@ void emit_arrays_edits_struct_arrays(Emit *e, const KAstNode *n, size_t a, size_
 
 bool emit_arrays_supported_struct_arrays(const KAst *ast, const KAstNode *n) {
     for (size_t i = n->first; i < n->end; i++) {
-        if (!emit_arrays_tok_is(ast, i, "array")) continue;
+        if (!emit_arrays_tok_is(ast, i, "array") || !emit_arrays_member_marker(ast, n, i)) continue;
         emit_arrays_ArrayDecl d;
         if (!emit_arrays_array_decl(ast, i, &d) || d.in_function) return false;
     }

@@ -258,12 +258,19 @@ void edits_array(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size
     }
 }
 
+/* Whether the word `array` at token i of the type n opens a member, so it is the marker (spec
+ * §4.5) and not a C name: `bool array;` and `int array[3];` name a field, `array int x[3];` marks one. */
+priv bool member_marker(const KAst *ast, const KAstNode *n, size_t i) {
+    if (i == n->first) return true;
+    return tok_is(ast, i - 1, "{") || tok_is(ast, i - 1, ";") || tok_is(ast, i - 1, "pub") || tok_is(ast, i - 1, "priv");
+}
+
 /* The `array` fields of the struct (or other type) n: they have no island, so the
  * word is found in the tokens of the type. */
 void edits_struct_arrays(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     for (size_t i = n->first; i < n->end; i++) {
-        if (!tok_is(ast, i, "array")) continue;
+        if (!tok_is(ast, i, "array") || !member_marker(ast, n, i)) continue;
         ArrayDecl d;
         if (array_decl(ast, i, &d) && !d.in_function) declarator_edits(e, &d, a, b, ed, cnt);
     }
@@ -271,7 +278,7 @@ void edits_struct_arrays(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *e
 
 bool supported_struct_arrays(const KAst *ast, const KAstNode *n) {
     for (size_t i = n->first; i < n->end; i++) {
-        if (!tok_is(ast, i, "array")) continue;
+        if (!tok_is(ast, i, "array") || !member_marker(ast, n, i)) continue;
         ArrayDecl d;
         if (!array_decl(ast, i, &d) || d.in_function) return false;
     }

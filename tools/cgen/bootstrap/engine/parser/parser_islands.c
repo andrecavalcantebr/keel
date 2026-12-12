@@ -2371,7 +2371,13 @@ static int parser_islands_scan_fields(Ctx *c, const KAst *ast, size_t first, siz
                     if (!parser_declarator_scan(&lexer, d, &decl, &after, &pp) || !decl.name.len) break;
                     if (k_symtab_same_name(decl.name, field)) {
                         int t = parser_islands_isl_kt_from_text(c, ast->symbols, spec.text);
-                        if (t >= 0) { parser_islands_isl_kt(c, t)->pointers = decl.pointer_depth; parser_islands_isl_kt(c, t)->lvalue = true; }
+                        if (t >= 0) {
+                            parser_islands_isl_kt(c, t)->pointers = decl.pointer_depth;
+                            parser_islands_isl_kt(c, t)->lvalue = true;
+
+
+                            if (decl.has_array_suffix) { parser_islands_isl_kt(c, t)->pointers++; parser_islands_isl_kt(c, t)->lvalue = false; }
+                        }
                         return t;
                     }
                     if (!token_is_punct(after, ",")) break;

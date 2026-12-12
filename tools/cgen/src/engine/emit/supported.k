@@ -94,6 +94,30 @@ priv bool refuse_node(Emit *e, const KAstNode *n) {
     return false;
 }
 
+/* Whether the variable `n` has an anonymous struct or union as its type: `priv struct { … } v;`, or the
+ * `static const struct { … } v[] = …;` whose node begins at the declarator, right after the `}`. The emitter
+ * does not write these (naming the struct with a `typedef` covers the same program), and says so at the
+ * declarator (achados 2026-12-11, C). */
+priv bool anonymous_aggregate_type(const KAst *ast, const KAstNode *n) {
+    for (size_t i = n->first; i + 1 < n->name_first; i++) {
+        KToken t = emit.shared.tok(ast, i);
+        if ((emit.shared.text_is(t, "struct") || emit.shared.text_is(t, "union")) &&
+            emit.shared.text_is(emit.shared.tok(ast, i + 1), "{")) return true;
+    }
+    if (n->first == 0 || !emit.shared.text_is(emit.shared.tok(ast, n->first - 1), "}")) return false;
+    size_t depth = 0;
+    for (size_t i = n->first; i-- > 0; ) {
+        KToken t = emit.shared.tok(ast, i);
+        if (emit.shared.text_is(t, "}")) depth++;
+        else if (emit.shared.text_is(t, "{") && --depth == 0) {
+            if (i == 0) return false;
+            KToken kw = emit.shared.tok(ast, i - 1);
+            return emit.shared.text_is(kw, "struct") || emit.shared.text_is(kw, "union");
+        }
+    }
+    return false;
+}
+
 /* The declaration shapes shared by ordinary modules and instances. */
 bool supported_declaration(const Emit *e, const KAstNode *n, const KAstNode *prev) {
     const KAst *ast = e->ast;
@@ -140,6 +164,10 @@ bool supported(Emit *e) {
         if (emit.generic.generic_out(ast, n)) continue;
         if (n->kind == K_AST_INSTANCE) continue;   /* places bodies (emit_instances_placement_bodies), carries no C of its own */
         const KAstNode *prev = i > 0 ? keel_buffer_KAstNode_ptr(&ast->nodes, i - 1) : NULL;
+        if (n->kind == K_AST_VARIABLE && anonymous_aggregate_type(ast, n)) {
+            emit.shared.refuse(e, n->name_first < n->end ? n->name_first : n->first, "a variable of an anonymous struct or union type");
+            return false;
+        }
         if (!supported_declaration(e, n, prev)) return refuse_node(e, n);
     }
     return true;

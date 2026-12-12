@@ -48,7 +48,7 @@ class KeelLoad(gdb.Command):
         global mangled_to_pretty, pretty_to_mangled
         root = arg.strip()
         mangled_to_pretty, pretty_to_mangled = load_keelsyms(root)
-        print(f"keel: {len(mangled_to_pretty)} símbolos carregados de {root}")
+        print(f"keel: {len(mangled_to_pretty)} symbols loaded from {root}")
 
 
 KeelLoad()

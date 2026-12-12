@@ -78,6 +78,15 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   achado A do porte do cgen, ver `design/cgen-em-keel-logbook.md`). Sem
   mudança normativa.
 
+- Três correções do emissor, achadas no porte do cgen (achados C, E e F em
+  `achados/README.md`; teste `test/cgen/cli/findings_c_e_f.sh`), sem mudança
+  normativa: uma variável de tipo `struct` ou `union` anônimo é recusada com
+  posição e nome (`implementation-limit` no declarador), em vez de sem
+  posição; um membro vetor de `struct` C passado a um parâmetro ponteiro
+  decai (`f(d->dim)`), em vez de sair com `&` (`f(&d->dim)`), que o
+  compilador C recusava; e um campo chamado `array` (`bool array;`) deixa de
+  ser lido como o marcador, que só vale no começo de um membro.
+
 ## 0.5.0 (2026-11-29)
 
 **Linguagem** (`keel-spec.md`)

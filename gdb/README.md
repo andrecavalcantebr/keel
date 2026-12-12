@@ -29,7 +29,7 @@ spec sem ser ele mesmo normativo (`editors/README.md`).
 ```
 (gdb) source gdb/keel_gdb.py
 (gdb) keel-load <diretório de --dest-dir>
-keel: 3 símbolos carregados de gen/
+keel: 3 symbols loaded from gen/
 (gdb) bt
 #0  coll.stack(i32)::push (keel_coll_stack_i32_push) (coll.c:42)
 (gdb) keel-break coll.stack(i32)::push

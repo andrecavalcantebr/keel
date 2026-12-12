@@ -183,7 +183,7 @@ bool emit_supported_supported(Emit *e) {
         if (n->kind == K_AST_INSTANCE) continue;
         const KAstNode *prev = i > 0 ? keel_buffer_KAstNode_ptr(&ast->nodes, i - 1) : NULL;
         if (n->kind == K_AST_VARIABLE && emit_supported_anonymous_aggregate_type(ast, n)) {
-            emit_shared_refuse(e, n->name_first < n->end ? n->name_first : n->first, "a variable of an anonymous struct or union type");
+            emit_shared_refuse(e, n->name_first < n->end ? n->name_first : n->first, "!a variable of an anonymous struct or union type is not a form keel reads; write it inside `priv extern_c { }`, where C passes verbatim, or name the struct with `typedef`");
             return false;
         }
         if (!emit_supported_supported_declaration(e, n, prev)) return emit_supported_refuse_node(e, n);

@@ -4,8 +4,8 @@
 # AUTHOR: Andre Cavalcante with AI Partner
 # DATE: Dec, 2026
 # LICENSE: GPL v3
-# C: a variable of an anonymous struct type is refused WITH a position (the declarator) and a name;
-#    naming the struct with a typedef covers the same program.
+# C: a variable of an anonymous struct type outside extern_c is refused WITH a position (the declarator) and a
+#    hint; verbatim C belongs in `priv extern_c { }`, and naming the struct with a typedef covers it too.
 # E: a C array member passed to a pointer parameter decays: `f(d->dim)`, never `f(&d->dim)`;
 #    a plain struct member still takes the `&` (`f(d->one)` -> `f(&d->one)`).
 # F: a field named `array` is a C name, not the marker (spec 4.5); `array int xs[4];` still marks one.
@@ -32,6 +32,16 @@ priv const Word words[] = {{"if", 1}};
 pub int first_kind(void) { return words[0].kind; }
 K
 out=$(gen c2.k) || bad "C: the typedef form was refused [$out]"
+out=$(gen c.k); case $out in *extern_c*typedef*) ;; *) bad "C: the refusal has no hint [$out]" ;; esac
+cat > "$tmp/c3.k" <<'K'
+module c3;
+priv extern_c {
+static const struct { const char *word; int kind; } words[] = {{"if", 1}};
+}
+pub int first_kind(void) { return words[0].kind; }
+K
+out=$(gen c3.k) || bad "C: the extern_c form was refused [$out]"
+grep -q 'static const struct { const char \*word; int kind; } words\[\]' "$tmp/out/c3.c" || bad "C: the extern_c text did not pass verbatim"
 
 # E
 cat > "$tmp/e.k" <<'K'

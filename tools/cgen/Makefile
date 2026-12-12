@@ -125,7 +125,7 @@ boundary:
 	@bad=$$(grep -rnE '^[[:space:]]*#[[:space:]]*include[[:space:]]*<($(FORBIDDEN))' \
 	          $(SRCDIR)/engine 2>/dev/null); \
 	if [ -n "$$bad" ]; then \
-	  echo "engine/ não pode fazer E/S (desenho do cgen §3.1):"; \
+	  echo "engine/ must not do I/O (cgen design §3.1):"; \
 	  echo "$$bad" | sed 's/^/  /'; \
 	  exit 1; \
 	fi; \

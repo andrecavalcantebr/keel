@@ -81,7 +81,7 @@ wip=0
 while read -r c src covers; do
     [ -n "$c" ] || continue
     if [ -n "${covers:-}" ] && [ "$(rank "$covers")" -lt "$WANT" ]; then
-        echo "wip    $c — .parse cobre até '$covers', pedido '$LEVEL'"
+        echo "wip    $c — .parse covers up to '$covers', asked '$LEVEL'"
         wip=$((wip + 1))
         continue
     fi

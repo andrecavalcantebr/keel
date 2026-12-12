@@ -15,5 +15,5 @@ if [ -L "$bin/cgen" ] && [ "$(readlink "$bin/cgen")" = "$here/bin/cgen" ]; then
     rm "$bin/cgen"
     echo "removido: $bin/cgen"
 else
-    echo "uninstall.sh: $bin/cgen não é um link para $here/bin/cgen; nada a fazer" >&2
+    echo "uninstall.sh: $bin/cgen is not a link to $here/bin/cgen; nothing to do" >&2
 fi

@@ -215,7 +215,7 @@ def audit(path, case_dir, profile, rep):
         if kind != 'code':
             continue
         if not kcode:
-            rep['missing'].append((profile, rel, item, 'k-vazio'))
+            rep['missing'].append((profile, rel, item, 'k-empty'))
             rep['counts'][profile]['MISSING'] += 1
             continue
         ct = c_idents(codes[i])

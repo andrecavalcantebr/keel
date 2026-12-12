@@ -68,7 +68,7 @@ for t in test/cgen/unit/*/*.sh; do
     name="unit/$(basename "$(dirname "$t")")/$(basename "$t" .sh)"
     src=$(sed -n 's/^SRC=//p' "$t" | head -1)
     if [ -n "$src" ] && [ -f "$src" ] && [ ! -s "$src" ]; then
-        printf 'wip    %-16s %s\n' "$name" "— $src ainda vazio (tarefa não aceita)"
+        printf 'wip    %-16s %s\n' "$name" "— $src still empty (task not accepted)"
         continue
     fi
     live="$live $t"

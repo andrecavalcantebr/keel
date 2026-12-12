@@ -13,8 +13,8 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 bin=${1:-$HOME/.local/bin}
-[ -x "$here/bin/cgen" ] || { echo "install.sh: $here/bin/cgen não existe" >&2; exit 1; }
+[ -x "$here/bin/cgen" ] || { echo "install.sh: $here/bin/cgen does not exist" >&2; exit 1; }
 mkdir -p "$bin"
 ln -sf "$here/bin/cgen" "$bin/cgen"
 echo "cgen instalado: $bin/cgen -> $here/bin/cgen"
-case ":$PATH:" in *":$bin:"*) ;; *) echo "atenção: $bin não está no PATH" ;; esac
+case ":$PATH:" in *":$bin:"*) ;; *) echo "warning: $bin is not in the PATH" ;; esac

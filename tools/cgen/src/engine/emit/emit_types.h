@@ -184,7 +184,7 @@ void emit_defers_edits_defer(Emit *e, const KAstNode *fn, size_t a, size_t b, Ed
  * [a, b) (emit_lines_emit_range); the comments left out (emit_lines_comment_edits); the edits a rewrite
  * swallowed (emit_lines_drop_nested). emit_lines_spanned_end is the offset the last emit_lines_copy_edited
  * consumed up to, past a line break an edit spans. emit_lines_emit_opaque_range is [a, b) with no
- * edits at all, comments included (extern_c content, linguagem §2.1: "atravessa intacto"). */
+ * edits at all, comments included (extern_c content, keel-spec §2.1: "passes through intact"). */
 
 /* emit.decls (decls.k): the module-level declarations, each as its file form (emit_decls_emit_import,
  * emit_decls_emit_proto, emit_decls_emit_extern, emit_decls_emit_constexpr_c11), a `pub inline` function
@@ -283,7 +283,7 @@ typedef struct {
  * a block constexpr (or the profile is C23, which takes it verbatim). */
 /* false when `fn` has a block constexpr this profile cannot emit yet */
 
-/* emit/instances.k: a module that places instances with `instance` (linguagem §4.9).
+/* emit/instances.k: a module that places instances with `instance` (keel-spec §4.9).
  * places_instances: it has an `instance`; supported_placement: it has nothing
  * else, and each instance it places is one emit/instances.k writes; placement_c:
  * the rest of its .c, after the own include. */

@@ -259,7 +259,7 @@ pub void emit_split(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file) {
 
 /* the whole lines [a, b), each with its own .k number, byte for byte: no comment
  * stripping and no node edit — the content of extern_c (backend §4.3.2, rules 9, 10),
- * where keel does not look inside (linguagem §2.1) */
+ * where keel does not look inside (keel-spec §2.1) */
 pub void emit_opaque_range(Emit *e, size_t a, size_t b) {
     const char *s = e->ast->source.ptr;
     for (size_t ln = emit.shared.line_at(e, a); a < b && e->ok; ln++) {

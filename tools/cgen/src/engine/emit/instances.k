@@ -808,7 +808,7 @@ pub size_t placed_header(const KAst *ast, size_t i, char *path, size_t cap) {
     return pl > cap ? SIZE_MAX : pl;
 }
 
-/* The .c of a module that places instances (backend §4.4; linguagem §4.9): the
+/* The .c of a module that places instances (backend §4.4; keel-spec §4.9): the
  * .h of each instance, then the bodies of its `pub` functions without `inline`,
  * each mapped to the generic source. The module's own lines have no C. */
 pub void placement_c(Emit *e) {

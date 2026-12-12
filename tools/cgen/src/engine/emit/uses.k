@@ -6,7 +6,7 @@
    LICENSE: GPL v3
  */
 /* engine/emit/uses.k — the uses of another module's names (backend §4.3.2,
- * rules 4 and 7; linguagem §4.4). The parser resolved every use into an
+ * rules 4 and 7; keel-spec §4.4). The parser resolved every use into an
  * island whose detail is `<written> → <symbol> [marks]`:
  *
  *   type  `stack i32 → coll_stack_i32`             the type, by the instance's name

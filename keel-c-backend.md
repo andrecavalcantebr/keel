@@ -1,3 +1,11 @@
+<!--
+   FILE: keel-c-backend.md
+   DESC: O backend C da keel: o que se emite e como (normativo)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — Backend C
 
 > © 2026 Faculdade de Engenharia Elétrica e de Computação, Universidade

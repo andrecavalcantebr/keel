@@ -1,3 +1,11 @@
+<!--
+   FILE: keel-spec.md
+   DESC: A especificação da linguagem keel (normativo)
+   AUTHOR: Andre Cavalcante with AI Partner
+   DATE: Sep, 2026
+   LICENSE: CC BY-SA 4.0
+-->
+
 # keel — Pré-processador de C - Especificação
 
 > © 2026 Faculdade de Engenharia Elétrica e de Computação, Universidade

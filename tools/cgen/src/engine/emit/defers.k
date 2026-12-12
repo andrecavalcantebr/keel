@@ -29,7 +29,7 @@
  *     target they jump to — the innermost loop (or switch, for `break`) for a
  *     `break`/`continue`, the block holding the label for a `goto` (§5.5, rule
  *     1; §5.5.2, rules 1 and 2). A `goto` into a scope is refused before the
- *     emitter runs (`jump-over-defer`, linguagem §4.6); a `goto` out of one
+ *     emitter runs (`jump-over-defer`, keel-spec §4.6); a `goto` out of one
  *     always has somewhere to land, because the label it names is the walk's
  *     own evidence that the jump leaves to an enclosing block.
  *

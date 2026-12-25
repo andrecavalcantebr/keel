@@ -60,6 +60,12 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
 **Ferramenta** (`cgen`)
 
+- O cgen passa a ser compilado contra a base que distribui (`base/keel`), gerada
+  por ele mesmo, e `tools/transform`, que gerava uma base de apoio à parte, sai
+  do repositório. Os índices do motor são checados pela base também no release.
+  Em `lib/src` da distribuição não há mais `gen/`: a base vem em `gen-k/`. Sem
+  mudança normativa.
+
 - A chamada a um verbo cujo parâmetro `parent` escreve os `dim` do próprio
   módulo em parênteses, em alguma ordem (`parent mat(C,R) T fonte`), seleciona
   a instância cuja permutação desses binders coincide com os do argumento, e

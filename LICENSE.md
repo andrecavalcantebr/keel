@@ -15,7 +15,7 @@ Aqui:
 
 | Caminho | Licença |
 | --- | --- |
-| `tools/transform/` e `tools/cgen/` (o parser/backend de `cgen`) | GPLv3, sem exceção |
+| `tools/cgen/` (o parser/backend de `cgen`) | GPLv3, sem exceção |
 | `golden/` (fixtures compiladas e executadas, não geradas da Base), salvo as duas linhas abaixo | GPLv3, sem exceção |
 | `golden/c11/` e `golden/c23/` — a emissão esperada da Base, escrita à mão como fixture | GPLv3 **+ a exceção abaixo** |
 | `golden/cases/022-linux-list-import-c/`, `023-linux-list-extern-c/`, `024-linux-list-module/` — os casos que embutem o `list.h` do Linux | GPLv2 somente (`GPL-2.0-only`) |

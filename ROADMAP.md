@@ -121,7 +121,7 @@ está em [`design/cgen-em-keel.md`](design/cgen-em-keel.md). Aqui, só o resumo.
   a troca do bootstrap pela base real, o léxico e `diag`. O porte então
   avança por símbolos, AST, declarações, ilhas do parser e emissor.
 - **0.9.0:** `tool/`, o estágio 2 (o `cgen` em keel compilando a si mesmo) e o
-  congelamento. Aqui o `transform` já saiu, ou sai.
+  congelamento. O `transform` já saiu (2026-12-25).
 - **1.0.0:** o lançamento: site em `github.io`, a documentação inteira em inglês, o
   `cgen` todo em keel. Plano próprio, fora deste.
 

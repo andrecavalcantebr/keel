@@ -169,12 +169,16 @@ gerados acima dos 255 caracteres permitidos pelo backend.
 `KAst.tokens`, `KAst.nodes` e `KAst.instances` são instâncias geradas de
 `buffer KLexeme`, `buffer KAstNode` e `buffer KInstanceUse`. `KSymbolTable`
 é um alias de `buffer KSymbol`, preservando as operações de busca/inserção.
-Os elementos são declarados em `storage_types.h`, sem dependência dos buffers,
-e instanciados por `tools/transform/base/Makefile`.
+Os elementos são tipos keel, declarados em `storage.k`; `KAst` e `KSymbolTable`,
+que os contêm, ficam em `tree.k`, e é o uso ali que forma as instâncias de
+`base/keel/buffer.k`. Os enums e os limites deles continuam em C
+(`storage_kinds.h`). Um elemento novo entra em `storage.k`, com o seu `buffer` em
+`tree.k` e uma linha em `storage_types.h`.
 
-O acesso indexado usa `keel_buffer_T_ptr(&b, i)`; `data(&b)` fornece o endereço
-inicial. A base de bootstrap adotou esses nomes no lugar de `ptr_1` e do
-antigo `ptr` sem índice. Não há crescimento automático: a ferramenta continua
+`storage_types.h` é a ponte: dá aos corpos em C os nomes curtos (`KLexeme`,
+`keel_buffer_KLexeme_ptr`). O acesso indexado `keel_buffer_T_ptr(&b, i)` é o
+`ptr(b, i)` da base, e para em `KEEL_CHECK` quando `i` não está abaixo de `len`,
+também no release: escrever no espaço entre `len` e `cap` pede `push`. Não há crescimento automático: a ferramenta continua
 alocando as mesmas capacidades na arena. Arrays embutidos permanecem arrays.
 As funções `k_parse_ast`, `k_parse_headers`, `k_collect_ast` e
 `k_collect_instances` usam o armazenamento do próprio `KAst`, sem repetir

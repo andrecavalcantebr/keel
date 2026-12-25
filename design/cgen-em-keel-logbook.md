@@ -157,7 +157,7 @@ aprendidas **usando** a linguagem em código de verdade, não testando-a.
   byte. *Lição:* um porte sem oráculo externo ao código portado só mede se o
   porte concorda consigo mesmo.
 
-## Fase 0 — arrumar a casa (0.6.0, 2026-12-10; item 4 aberto)
+## Fase 0 — arrumar a casa (0.6.0, 2026-12-10; item 4 em 2026-12-25)
 
 A Fase 0 do plano (§4) estava com tudo por fazer em 2026-11-27 (a 0.5.0 foi para a
 estabilidade dos achados da `hull` e saiu sem ela). Fechou-se em 2026-12-10, na branch
@@ -185,7 +185,7 @@ problema de projeto, não de execução.
   antes de otimizar; um teste que não consegue ficar vermelho (Q7) mostra que o defeito
   não existe, e isso também é achado.
 
-### Item 4 — a base real sob o `cgen` (aberto): o que a sondagem mostrou
+### Item 4 — a base real sob o `cgen`: o que a sondagem mostrou
 
 O plano (§4, item 4) supunha `cgen --instance` para `KLexeme`, `KAstNode`, `KSymbol` etc.
 Foi testado com o `cgen` da `ef23a34c` (o estágio 0 de hoje):
@@ -229,6 +229,34 @@ escrita entre `len` e `cap` como achado; (iv) só então aposentar `tools/transf
 Como o achado A era bug e não fronteira, `instance` sobre um tipo declarado no próprio
 módulo já funciona; para os tipos C do motor (`import_c`) continua valendo a instância por
 uso, numa função-âncora.
+
+### Item 4 — fechado (2026-12-25)
+
+- **O que portou.** Os oito tipos de armazenamento viraram keel (`engine/storage.k`), e `KAst` e
+  `KSymbolTable`, que os contêm, também (`engine/tree.k`). O motor é compilado contra
+  `base/keel`, e `tools/transform` saiu do repositório. Dos cabeçalhos ficam os enums e os limites
+  (`storage_kinds.h`) e uma ponte (`storage_types.h`) que mantém os nomes curtos nos ~310 pontos
+  de uso; ela sai no nível 2.
+- **O passo 5 da sondagem estava errado.** Não há duas etapas: o `cgen` não lê o que vem de
+  `import_c`, então a ordem só importa para o `cc`, que roda depois de tudo gerado. Uma passada
+  gera a base e o motor juntos.
+- **A medida que o plano pedia.** Nenhum acesso do motor caía entre `len` e `cap`: com `ptr`
+  checado, a suíte e o `asan` passaram sem um aborto (com controle negativo, para saber que a
+  checagem dispara). Cinco pontos escreviam `ptr(&b, b.len++)`, forma que a checagem não vê, porque
+  o `len` já subiu; viraram `push`. O começo de um texto no fundo de uma tabela pode ser igual a
+  `len` quando o texto é vazio, e por isso não é `ptr`: é `k_text_at`.
+- **Dificuldades.** `alloc` da base aborta em `alloc-overflow`, e o cgen quer `NULL` e o seu
+  diagnóstico: a guarda ficou em `tool/memory.h`. `from_memory` lê `generation` antes de zerar, e
+  exige a variável inicializada. Os achados H e I (`achados/README.md`) saíram daqui.
+- **Métricas.** Release, mediana de 7, mesma máquina: `parser/islands.k` 2,54 s → 2,78 s (+9,5%; +3,9%
+  com `KEEL_CHECKS=0`), `emit/traversals.k` 378 ms → 386 ms (+2,3%). Arena idêntica, byte a byte
+  (25 083 683 em `islands.k`). As checagens ficam ligadas no release: num compilador, parar é
+  melhor que ler lixo.
+- **Lições.** Uma sondagem que não testa a hipótese ("exige duas etapas") vira bloqueio de projeto;
+  um protótipo de vinte linhas a derrubou. E uma checagem só prova algo depois de vista falhando.
+- **Para o André.** O `cgen-tool-spec.md` §8 diz que `lib/src` traz "o C da sua base de apoio já
+  gerado, porque o cgen ainda não compila a si mesmo"; já não descreve o que há (normativo, não
+  editado).
 
 ## Fase 1 — o piloto: `diag` (0.6.0, 2026-12-11)
 

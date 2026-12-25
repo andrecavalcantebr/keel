@@ -394,15 +394,14 @@ acrescenta a posição do `import`, que só ele tem, e emite `circular-import`.
 
 ### 3.2 Os tipos de apoio
 
-O `cgen` é escrito em C sobre um conjunto de tipos de apoio — `keel_arena`,
-`keel_slice_char`, `keel_buffer_char`, `keel_outcome_*` —, na mesma forma que o
-backend gera, para que o código do cgen já use as técnicas de keel. Eles vêm do
-`transform` (`tools/transform`), que **não tem relação com o cgen**: é uma
-ferramenta de substituição textual (`$T`, `$N`, `$E`) sobre moldes próprios, que
-não são keel e não são a `/base`. Ela gera em `tools/cgen/gen/` só as instâncias
-de que o cgen precisa, só em headers. Uma instância nova (por exemplo `buffer
-KToken`) entra acrescentando o tipo à lista de `tools/transform/base/Makefile`,
-com `-a` apontando o header do tipo.
+O `cgen` é escrito sobre os tipos da `/base` — `keel_arena`, `keel_slice_char`,
+`keel_buffer_*`. As instâncias saem do próprio `cgen` (o estágio 0), na mesma
+passada que gera o C dos módulos do motor: `tools/cgen/kgen.sh` escreve as duas
+coisas em `gen-k/`. Os tipos de armazenamento do motor são keel
+(`engine/storage.k`), e o uso deles em `engine/tree.k` é o que forma as
+instâncias. Até 2026-12-25 esses tipos vinham do `transform` (`tools/transform`),
+uma ferramenta de substituição textual sobre moldes próprios, retirada quando a
+base real a substituiu ([logbook](cgen-em-keel-logbook.md), item 4).
 
 A memória do `cgen` inteiro vem de uma `keel_arena` por invocação; nada é liberado por nó antes do fim da invocação. Fontes, tokens e tabelas permanecem válidos enquanto houver referências a eles. A implementação usa um bloco obtido por `malloc` por invocação, com capacidade configurável por `CGEN_ARENA_CAPACITY`, e liberação conjunta ao final. Por ora, os vetores internos pequenos permanecem, com limites centralizados e configuráveis conforme parser-design §2. Substituí-los por buffers maiores apoiados na arena é uma evolução posterior, distinta da obrigação de usar arenas.
 
@@ -921,11 +920,12 @@ Cada marco termina com o seu teste passando e o anterior intacto.
 
 ## 11. Bootstrap
 
-`tools/cgen/Makefile`, alvo `base`, constrói o `transform` e gera em
-`tools/cgen/gen/` os tipos de apoio (§3.2). Na distribuição, `lib/src` leva esse
-`gen/` pronto, para que o usuário compile o cgen sem o transform (spec §8). Na
-versão 2, o cgen é escrito em keel e compila a si mesmo sobre a `/base`; o
-transform deixa de ser necessário.
+Um `cgen` já construído (o estágio 0: o do `PATH`, ou `STAGE0=<caminho>`) gera em
+`tools/cgen/gen-k/` o C dos módulos do motor e o da `/base` que eles usam (§3.2).
+Sem estágio 0, vale a cópia versionada em `tools/cgen/bootstrap/`, renovada por
+`make -C tools/cgen bootstrap` e conferida por `test/cgen/bootstrap.sh`. Na
+distribuição, `lib/src` leva o `gen-k/` pronto, para que o usuário compile o cgen
+só com um compilador C (spec §8).
 
 ---
 

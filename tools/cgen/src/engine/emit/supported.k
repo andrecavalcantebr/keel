@@ -69,7 +69,7 @@ priv bool islands_supported(Emit *e) {
             if (!emit.uses.handles_use(ast, is) && !emit.core.handles_core(ast, is)) return refuse_island(e, is);
             continue;
         }
-        const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
+        const char *d = k_text_at(&ast->island_text, is->text);
         size_t len = is->text_len, nm = 0;
         while (nm < len && d[nm] != '/' && d[nm] != ' ') nm++;
         bool arrow = false;

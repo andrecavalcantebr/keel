@@ -312,7 +312,7 @@ priv int break_owner(const KAst *ast, size_t open, size_t close, size_t target) 
  *   - a type whose module declares `tag` (`corot`): the call of the verb, `keel_corot_tag(x)`,
  *     its set the one `tag` returns. */
 priv bool resolve_operand(const KAst *ast, const KIsland *is, Match *m, KToken name) {
-    const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
+    const char *t = k_text_at(&ast->island_text, is->text);
     size_t len = is->text_len, p = 0;
     while (p < len && t[p] != '(') p++;
     size_t ts = p + 1, te = ts;

@@ -257,7 +257,7 @@ static bool emit_traversals_analyze_call_over(const KAst *ast, size_t a, size_t 
 
 
 static const char *emit_traversals_trav_text(const KAst *ast, size_t off) {
-    return keel_buffer_char_ptr(&ast->island_text, off);
+    return k_text_at(&ast->island_text, off);
 }
 
 

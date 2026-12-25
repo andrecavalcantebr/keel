@@ -50,7 +50,7 @@
 
 
 static bool emit_elses_read_parts(const KAst *ast, const KIsland *is, emit_elses_ElseParts *x) {
-    const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
+    const char *t = k_text_at(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;
     for (size_t k = 0; k + 3 <= len; k++)
         if (memcmp(t + k, EMIT_ARROW, 3) == 0) { arrow = k; break; }

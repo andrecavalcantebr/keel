@@ -14,16 +14,18 @@ PRJ:=$(shell basename "$(CURDIR)")
 
 SRCDIR:=./src
 OBJDIR:=./obj
-GENDIR:=./gen
 # the C of the modules written in keel (cgen-em-keel D7): generated from src/**/*.k by the stage 0
 # (STAGE0, a cgen already built) into GENKDIR, which git ignores; BOOTDIR is its committed copy,
 # which a build with no stage 0 uses, so `git clone && make` needs only a C compiler
 GENKDIR:=./gen-k
 BOOTDIR:=./bootstrap
 STAGE0 ?= cgen
+# the base the engine is built against is the real one, of this tree (kgen.sh): the instances of
+# keel.buffer, keel.slice and keel.arena come out of the same generation, beside the engine's modules
+BASEDIR := ../../base
 
 CC := gcc
-CFLAGS := -std=c2x -D_POSIX_C_SOURCE=200809L -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -I $(GENKDIR)/tool -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O0 -DDEBUG -MMD -MP
+CFLAGS := -std=c2x -D_POSIX_C_SOURCE=200809L -I $(SRCDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -I $(GENKDIR)/tool -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O0 -DDEBUG -MMD -MP
 LDLIBS := -lm
 
 # The modules written in keel live under src/engine and src/tool, the two -I roots (a source cannot be
@@ -40,7 +42,7 @@ objects := $(patsubst $(SRCDIR)/%.c, $(OBJDIR)/%.o, $(filter $(SRCDIR)/%, $(sour
            $(patsubst $(GENKDIR)/%.c, $(OBJDIR)/%.o, $(kgen_c))
 deps    := $(objects:.o=.d)
 
-all: base kgen boundary $(PRJ)
+all: kgen boundary $(PRJ)
 
 # Provenance of the binary, printed by `--cgen-version` (cgen-tool-spec §4.1).
 # Only build_info.o carries it, and it is rebuilt on every `make` (FORCE): the commit
@@ -68,7 +70,7 @@ $(OBJDIR)/%.o: $(GENKDIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(objects): | base kgen
+$(objects): | kgen
 
 # The modules written in keel. With a stage 0 (`cgen` in the PATH, or STAGE0=<path>) each is generated
 # from its .k; without one, the committed copy in bootstrap/ stands in. `make bootstrap` renews it.
@@ -81,16 +83,8 @@ kgen: $(GENKDIR)/.stamp
 # objects of a module the stage 0 just rewrote are not rebuilt until the next `make`
 $(kgen_c): $(GENKDIR)/.stamp ;
 ifeq ($(HAVE_STAGE0),yes)
-$(GENKDIR)/.stamp: $(ksources)
-	@mkdir -p $(GENKDIR)/engine $(GENKDIR)/tool
-	@for k in $(ksources); do \
-	  r=$$(echo $$k | cut -d/ -f3); \
-	  echo "$(STAGE0) $$k"; \
-	  $(STAGE0) -I $(SRCDIR)/engine -I $(SRCDIR)/tool --dest-dir $(GENKDIR)/$$r --stop-after=gen --line=on $$k || exit 1; \
-	done
-	@# the prelude the stage 0 writes beside the modules would shadow the one of gen/ (the base the engine
-	@# is built against); it goes away when the real base replaces the bootstrap one (plan, Phase 0, item 4)
-	@rm -f $(GENKDIR)/engine/keel.h $(GENKDIR)/engine/keel.type.h $(GENKDIR)/tool/keel.h $(GENKDIR)/tool/keel.type.h
+$(GENKDIR)/.stamp: kgen.sh $(ksources) $(shell find $(BASEDIR) -name '*.k')
+	sh kgen.sh $(STAGE0) $(GENKDIR)
 	@touch $@
 else
 $(GENKDIR)/.stamp: $(wildcard $(BOOTDIR)/engine/* $(BOOTDIR)/tool/*)
@@ -135,44 +129,24 @@ boundary:
 ccjson:
 	@../../gen-ccjson.sh
 
-# the bootstrap base: source in tools/transform/base (the $T meta-language,
-# not real keel — /base, at the root, is the final target), generated here in
-# gen/ by the transform. The same source also generates tools/transform/gen/,
-# for the tool's own validation; see tools/transform/base/Makefile.
-TRANSFORM := ../transform
-
-# The transform rewrites every file it generates, and the -MMD dependencies make
-# every object depend on gen/: written in place, each `make` would recompile all.
-# So it generates into gen.new/ and only the files whose content differs replace
-# the ones in gen/ (an unchanged file keeps its mtime).
-base:
-	@$(MAKE) -C $(TRANSFORM)
-	@rm -rf $(GENDIR).new
-	@$(MAKE) -C $(TRANSFORM)/base DEST=$(abspath $(GENDIR).new)
-	@cd $(GENDIR).new && find . -type f | while read -r f; do \
-	  cmp -s "$$f" "../$(notdir $(GENDIR))/$$f" || { mkdir -p "$$(dirname "../$(notdir $(GENDIR))/$$f")"; cp "$$f" "../$(notdir $(GENDIR))/$$f"; }; \
-	done
-	@rm -rf $(GENDIR).new
-
 # the distribution's executable (`make dist`, at the root): -O2, without -g or -DDEBUG, in obj-release/
 # so as not to mix objects with those of the development build
-RELEASE_CFLAGS := -std=c2x -D_POSIX_C_SOURCE=200809L -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -I $(GENKDIR)/tool -Wall -Wextra -Wshadow -Wmissing-prototypes -O2 -DNDEBUG -MMD -MP
+RELEASE_CFLAGS := -std=c2x -D_POSIX_C_SOURCE=200809L -I $(SRCDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -I $(GENKDIR)/tool -Wall -Wextra -Wshadow -Wmissing-prototypes -O2 -DNDEBUG -MMD -MP
 
-release: base kgen boundary
+release: kgen boundary
 	@$(MAKE) --no-print-directory PRJ=cgen-release OBJDIR=./obj-release CFLAGS="$(RELEASE_CFLAGS)" cgen-release
 
 cgen-release: $(objects)
 	$(CC) $(objects) $(LDLIBS) -o cgen-release
 
 # The verification executable (findings 2026-11-25, S1): ASan + UBSan, redzones between the allocations of the
-# arena (-DCGEN_ASAN_REDZONE, memory.h) and checked indices in the bootstrap buffers
-# (-DCGEN_CHECKED_BUFFERS). `make asan` builds it and runs the cgen suite with it (CGEN_BIN); outside the
+# arena (-DCGEN_ASAN_REDZONE, memory.h). The indices are checked by the base (KEEL_CHECK). `make asan` builds it and runs the cgen suite with it (CGEN_BIN); outside the
 # pre-push, which runs the suite with the normal executable. For a single entry: `make cgen-asan`.
-ASAN_CFLAGS := -std=c2x -D_POSIX_C_SOURCE=200809L -I $(SRCDIR) -I $(GENDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -I $(GENKDIR)/tool -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O1 -DDEBUG -DCGEN_ASAN_REDZONE \
-  -DCGEN_CHECKED_BUFFERS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP
+ASAN_CFLAGS := -std=c2x -D_POSIX_C_SOURCE=200809L -I $(SRCDIR) -I $(GENKDIR) -I $(GENKDIR)/engine -I $(GENKDIR)/tool -Wall -Wextra -Wshadow -Wmissing-prototypes -g -O1 -DDEBUG -DCGEN_ASAN_REDZONE \
+  -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP
 
-cgen-asan-build: base kgen boundary
-	@$(MAKE) --no-print-directory -o base -o kgen -o boundary PRJ=cgen-asan OBJDIR=./obj-asan CFLAGS="$(ASAN_CFLAGS)" cgen-asan
+cgen-asan-build: kgen boundary
+	@$(MAKE) --no-print-directory -o kgen -o boundary PRJ=cgen-asan OBJDIR=./obj-asan CFLAGS="$(ASAN_CFLAGS)" cgen-asan
 
 cgen-asan: $(objects)
 	$(CC) -fsanitize=address,undefined $(objects) $(LDLIBS) -o cgen-asan
@@ -180,7 +154,7 @@ cgen-asan: $(objects)
 asan: cgen-asan-build
 	@CGEN_BIN=$(abspath cgen-asan) sh ../../test/cgen/run.sh
 
-.PHONY: FORCE all kgen bootstrap clean ccjson base boundary run vars release cgen-release asan cgen-asan cgen-asan-build
+.PHONY: FORCE all kgen bootstrap clean ccjson boundary run vars release cgen-release asan cgen-asan cgen-asan-build
 
 clean:
 	@rm -rf $(OBJDIR) $(GENKDIR) $(PRJ) obj-release cgen-release obj-asan cgen-asan

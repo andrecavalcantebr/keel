@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as directory:
     files=[f for d in ('.','lexer','parser','emit') for f in (engine/d).glob('*.c')]   # emit: the keel modules of emit.* call its C
     files += list(Path('tools/cgen/gen-k/engine').rglob('*.c'))
     files += [Path('tools/cgen/gen-k/tool')/x for x in ['loading.c','paths.c','read_source.c','report.c']] + [Path('tools/cgen/src/tool/memory.c')]
-    subprocess.run(['gcc','-std=c2x', '-D_POSIX_C_SOURCE=200809L','-Itools/cgen/src','-Itools/cgen/gen','-Itools/cgen/gen-k','-Itools/cgen/gen-k/engine','-Itools/cgen/gen-k/tool',
+    subprocess.run(['gcc','-std=c2x', '-D_POSIX_C_SOURCE=200809L','-Itools/cgen/src','-Itools/cgen/gen-k','-Itools/cgen/gen-k/engine','-Itools/cgen/gen-k/tool',
                     '-fsanitize=address,undefined','-fno-sanitize-recover=all','-g',
                     str(source),*map(str,files),'-o',str(binary)],check=True)
     modules={'keel':'module keel;', 'new':'module new;', 'old':'module old;',

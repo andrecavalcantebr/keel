@@ -14,6 +14,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "keel/keel_slice_char.type.h"
+#include "keel/keel_slice.type.h"   /* the cursor: it belongs to the module, not to an instance (backend §5.11) */
 #include "engine/diag.h"
 
 /* a token is only a view of the source (lexer-design §1) */

@@ -13,17 +13,15 @@
  * tiny and called from all over the parser (a symtab lookup happens at
  * nearly every declaration), the same reason the generated base itself
  * keeps its own small per-instance functions inline in the header
- * (`keel_slice_i32_begin` and siblings, in gen/keel/keel_slice_i32.h) —
+ * (`keel_slice_i32_begin` and siblings, in keel/keel_slice_i32.h) —
  * this is that same convention, not a special case for symtab. */
 #ifndef CGEN_ENGINE_SYMTAB_H
 #define CGEN_ENGINE_SYMTAB_H
 
 #include <string.h>
-#include "keel/keel_buffer_KSymbol.h"
+#include "engine/storage_types.h"
 
-/* [P2] Ordered by insertion, not by hash — the emission order is the
- * declaration order (codegen §6), and iteration here is that order. */
-typedef keel_buffer_KSymbol KSymbolTable;
+typedef tree_KSymbolTable KSymbolTable;   /* tree.k */
 
 static inline void k_symtab_init(KSymbolTable *t, KSymbol *storage, size_t cap) {
     *t = keel_buffer_KSymbol_from(storage, cap);
@@ -34,7 +32,7 @@ static inline void k_symtab_init(KSymbolTable *t, KSymbol *storage, size_t cap) 
  * later concern (parser-design §7), not this data structure's job.
  * Returns false, without writing past the buffer capacity, if the table is full. */
 static inline bool k_symtab_insert(KSymbolTable *t, keel_slice_char name, KSymKind kind, int arity) {
-    return keel_buffer_KSymbol_push_1(t,
+    return keel_buffer_storage_KSymbol_push1(t,
         (KSymbol){ .name=name, .kind=kind, .arity=arity }) != NULL;
 }
 

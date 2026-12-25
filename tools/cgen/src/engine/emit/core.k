@@ -74,7 +74,7 @@ priv bool ident(const KAst *ast, size_t i) {
 /* whether the island's detail is `<verb> → core …` */
 priv bool is_core_verb(const KAst *ast, const KIsland *is, const char *verb) {
     if (is->kind != K_ISLAND_CALL) return false;
-    const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
+    const char *d = k_text_at(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;
     for (size_t k = 0; k + 3 <= len; k++)
         if (memcmp(d + k, EMIT_ARROW, 3) == 0) { arrow = k; break; }

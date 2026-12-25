@@ -498,7 +498,7 @@ static bool parser_islands_isl_emit_traversal(Ctx *c, KIslandKind kind, size_t a
     tr.sym = parser_islands_keep_text(a, sym); tr.sym_len = sym.len;
     tr.verbs = parser_islands_keep_text(a, verbs); tr.verbs_len = verbs.len;
     is->trav = (uint32_t)a->traversals.len;
-    *keel_buffer_KTraversal_push(&a->traversals) = tr;
+    *keel_buffer_storage_KTraversal_push(&a->traversals) = tr;
     return true;
 }
 
@@ -1319,10 +1319,10 @@ static void parser_islands_close_instances(Ctx *c) {
             KUnavailable u = { .verb = parser_islands_isl_tok(home, fn->name_first), .arity = np };
             if (!parser_islands_pool(c, cause ? cause : "", cause ? strlen(cause) : 0, &u.cause_text)) break;
             u.cause_len = cause ? strlen(cause) : 0;
-            *keel_buffer_KUnavailable_ptr(&a->unavailable, a->unavailable.len++) = u;
+            keel_buffer_storage_KUnavailable_push1(&a->unavailable, u);
         }
         e.unavailable_count = a->unavailable.len - e.unavailable_first;
-        *keel_buffer_KClosure_ptr(&a->closure, a->closure.len++) = e;
+        keel_buffer_storage_KClosure_push1(&a->closure, e);
     }
 
 
@@ -1340,7 +1340,7 @@ static void parser_islands_close_instances(Ctx *c) {
         if (c->seed.items[k].concrete_module) { e.argc = 1; e.arg_text[0] = c->seed.items[k].concrete_at; e.arg_len[0] = c->seed.items[k].concrete_len; }
         e.symbol_len = strlen(c->seed.items[k].symbol);
         memcpy(e.symbol, c->seed.items[k].symbol, e.symbol_len);
-        *keel_buffer_KClosure_ptr(&a->closure, a->closure.len++) = e;
+        keel_buffer_storage_KClosure_push1(&a->closure, e);
     }
     c->nest = 0;
 }

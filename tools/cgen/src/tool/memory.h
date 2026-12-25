@@ -29,12 +29,20 @@ static inline char *str_cstr(string s) { return s.ptr; }
  * redzone between two of its tables: an overflow from one into the next is invisible. A build with
  * -DCGEN_ASAN_REDZONE (make -C tools/cgen asan) puts a poisoned zone before and after each
  * allocation, so the overrun is reported where it happens (achados 2026-11-25, S1). */
+/* The base's `alloc` takes a sound request as given: an overflowing one is a debug check that aborts, and
+ * the alignment and the region are not looked at. Here a request comes from the size of the user's
+ * source, and one that cannot be met is NULL, which the caller reports. */
+static inline void *cgen_arena_raw(keel_arena *a, size_t size, size_t alignment, size_t n) {
+    if (size == 0 || alignment == 0 || (alignment & (alignment - 1)) || n > SIZE_MAX / size) return NULL;
+    if (!a->ptr || a->top > a->cap) return NULL;
+    return keel_arena_alloc3(a, n, size, alignment);
+}
 #ifdef CGEN_ASAN_REDZONE
 #include <sanitizer/asan_interface.h>
 static inline void *cgen_arena_alloc(keel_arena *a, size_t size, size_t alignment, size_t n) {
     if (size == 0 || alignment == 0 || (alignment & (alignment - 1)) || n > (SIZE_MAX - 256) / size) return NULL;
     size_t bytes = n * size;
-    void *raw = keel_arena_alloc_(a, 1, 16, 128 + 8 * alignment + bytes);
+    void *raw = cgen_arena_raw(a, 1, 16, 128 + 8 * alignment + bytes);
     if (!raw) return NULL;
     __asan_unpoison_memory_region(raw, 128 + 8 * alignment + bytes);   /* the space may have been poisoned by an earlier use */
     uintptr_t base = ((uintptr_t)raw + 64 + alignment - 1) & ~(uintptr_t)(alignment - 1);
@@ -46,7 +54,7 @@ static inline void *cgen_arena_alloc(keel_arena *a, size_t size, size_t alignmen
 }
 #else
 static inline void *cgen_arena_alloc(keel_arena *a, size_t size, size_t alignment, size_t n) {
-    return keel_arena_alloc_(a, size, alignment, n);
+    return cgen_arena_raw(a, size, alignment, n);
 }
 #endif
 /* Accepts a length-delimited source; returns an owned, terminated copy.
@@ -138,10 +146,11 @@ static inline string cgen_string_dup(keel_arena *a, const char *p, size_t n) {
     return s;
 }
 static inline bool cgen_memory_init(keel_arena *a) {
+    *a = (keel_arena){0};   /* from_memory reads `generation`, to keep it rising when a variable is reused */
     void *p = malloc(CGEN_ARENA_CAPACITY);
     if (!p) {
         fprintf(stderr,"cgen: error: cannot allocate invocation arena [out-of-memory]\n");
-        *a=(keel_arena){0}; return false;
+        return false;
     }
     return keel_arena_from_memory(a,p,CGEN_ARENA_CAPACITY);
 }

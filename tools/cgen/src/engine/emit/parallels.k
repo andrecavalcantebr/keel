@@ -191,7 +191,7 @@ priv bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode *f
     } else if (!ends_line(ast, emit.shared.tok_end(ast, p->brace)) || !starts_line(ast, emit.shared.tok_off(ast, p->close))) return false;
 
     /* the island: `NAME POLICY (w : 0..K; part : C (<type>)[; (caps)]) → <partition symbol>` */
-    const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
+    const char *t = k_text_at(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;
     static const char ARROW[] = "\xE2\x86\x92";
     for (size_t q = 0; q + 3 <= len; q++) if (memcmp(t + q, ARROW, 3) == 0) { arrow = q; break; }
@@ -537,7 +537,7 @@ void edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed
 bool parallel_interrupted(Emit *e, const KIsland *is, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     if (is->kind != K_ISLAND_CALL) return false;
-    const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
+    const char *t = k_text_at(&ast->island_text, is->text);
     if (is->text_len < 20 || memcmp(t, "parallel.interrupted", 20) != 0) return false;
     Par p;
     size_t M;

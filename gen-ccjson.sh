@@ -40,11 +40,13 @@ entry() {  # $1 = relative file, $2... = flags
 {
   printf '[\n'
 
-  # the cgen: sees the base generated in tools/cgen/gen and its own sources.
-  # No -maxdepth: the sources live in src/tool/ and src/engine/ (cgen design
-  # 3.1, D8), and emit/ is one level further down.
-  for c in $(find tools/cgen/src -name '*.c' 2>/dev/null | sort); do
-    entry "$c" "-I tools/cgen/gen -I tools/cgen/src"
+  # the cgen: its own sources, and what the stage 0 generated in gen-k/ from
+  # its modules in keel and from the base. No -maxdepth: the sources live in
+  # src/tool/ and src/engine/ (cgen design 3.1, D8), and emit/ is one level
+  # further down.
+  kgen="-I tools/cgen/src -I tools/cgen/gen-k -I tools/cgen/gen-k/engine -I tools/cgen/gen-k/tool"
+  for c in $(find tools/cgen/src tools/cgen/gen-k \( -name '*.c' -o -name '*.h' \) 2>/dev/null | sort); do
+    entry "$c" "-D_POSIX_C_SOURCE=200809L $kgen"
   done
 
   # the bootstrap tools: self-contained
@@ -55,9 +57,8 @@ entry() {  # $1 = relative file, $2... = flags
   # each generated header tree answers for its own root: that is what makes
   # `#include "keel.type.h"` find the prelude and, with it, i32 and the rest.
   # tools/transform/gen is the local copy the transform generates to validate
-  # itself (same source as tools/transform/base, a different dest-dir from
-  # tools/cgen/gen).
-  for tree in tools/cgen/gen tools/transform/gen; do
+  # itself.
+  for tree in tools/transform/gen; do
     [ -d "$tree" ] || continue
     for h in $(find "$tree" -name '*.h' | sort); do
       entry "$h" "-I $tree"

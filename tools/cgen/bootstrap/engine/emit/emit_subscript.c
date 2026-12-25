@@ -99,7 +99,7 @@ static bool emit_subscript_one_line(const KAst *ast, size_t from, size_t to) {
 
 
 static size_t emit_subscript_detail_words(const KAst *ast, const KIsland *is, emit_subscript_Word *w) {
-    const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
+    const char *d = k_text_at(&ast->island_text, is->text);
     size_t len = is->text_len, p = 0, n = 0;
     while (p + 3 <= len && memcmp(d + p, EMIT_ARROW, 3) != 0) p++;
     if (p + 3 > len) return NO_WORDS;

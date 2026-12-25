@@ -130,7 +130,7 @@ priv bool exports(CgenTool *t, CgenModuleEntry *e) {
         }
         if(!found) {
             if(e->symbols.len==e->symbols.cap)return false;
-            (*keel_buffer_KSymbol_ptr(&e->symbols, e->symbols.len++))=sym;
+            keel_buffer_storage_KSymbol_push1(&e->symbols, sym);
         }
         if(n->is_public)e->exports[e->module.symbol_count++]=sym;
     }

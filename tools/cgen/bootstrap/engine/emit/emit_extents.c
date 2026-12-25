@@ -244,7 +244,7 @@ void emit_extents_extent_bodies(Emit *e, const KAstNode *n) {
 static bool emit_extents_column_at(const KAst *ast, const KIsland *is, const char **sym, size_t *sym_len,
                       size_t *open, size_t *close) {
     if (is->kind != K_ISLAND_COLUMN) return false;
-    const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
+    const char *t = k_text_at(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;
     for (size_t k = 0; k + 3 <= len; k++)
         if (memcmp(t + k, EMIT_ARROW, 3) == 0) { arrow = k; break; }

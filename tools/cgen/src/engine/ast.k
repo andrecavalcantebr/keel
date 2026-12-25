@@ -102,7 +102,7 @@ priv size_t declaration_end(const KAst *a, size_t i, size_t *body_first,
 }
 
 priv bool append(KAst *a, KAstNode n) {
-    return keel_buffer_KAstNode_push_1(&a->nodes, n) != NULL;
+    return keel_buffer_storage_KAstNode_push1(&a->nodes, n) != NULL;
 }
 
 /* Re-enters the token stream at (*keel_buffer_KLexeme_ptr(&a->tokens, i)), through a throwaway lx, so

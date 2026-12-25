@@ -25,7 +25,7 @@
 
 
 bool emit_common_detail_of(const KAst *ast, const KIsland *is, Detail *d) {
-    const char *t = keel_buffer_char_ptr(&ast->island_text, is->text);
+    const char *t = k_text_at(&ast->island_text, is->text);
     size_t len = is->text_len, arrow = len;
     for (size_t k = 0; k + 3 <= len; k++)
         if (memcmp(t + k, "\xE2\x86\x92", 3) == 0) { arrow = k; break; }
@@ -58,7 +58,7 @@ bool emit_common_array_dim0(const KAst *ast, size_t tok, const char **p, size_t 
     for (size_t i = 0; i < ast->islands.len; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->kind != K_ISLAND_ARRAY || is->anchor > tok || (best && is->anchor < best->anchor)) continue;
-        const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
+        const char *d = k_text_at(&ast->island_text, is->text);
         if (is->text_len < t.len + 3 || memcmp(d, t.ptr, t.len) != 0 || d[t.len] != ' ' || d[t.len + 1] != '[') continue;
         bool same_fn = true;
         for (size_t k = 0; k < ast->nodes.len && same_fn; k++) {
@@ -70,7 +70,7 @@ bool emit_common_array_dim0(const KAst *ast, size_t tok, const char **p, size_t 
     if (!best) return false;
     {
         const KIsland *is = best;
-        const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
+        const char *d = k_text_at(&ast->island_text, is->text);
         size_t s = t.len + 2, e = s;
         while (e < is->text_len && d[e] >= '0' && d[e] <= '9') e++;
         if (e == s) {

@@ -112,7 +112,7 @@ static size_t ast_declaration_end(const KAst *a, size_t i, size_t *body_first,
 }
 
 static bool ast_append(KAst *a, KAstNode n) {
-    return keel_buffer_KAstNode_push_1(&a->nodes, n) != NULL;
+    return keel_buffer_storage_KAstNode_push1(&a->nodes, n) != NULL;
 }
 
 

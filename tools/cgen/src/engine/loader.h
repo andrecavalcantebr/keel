@@ -43,7 +43,7 @@ typedef struct KModule {
     const KSymbol  *symbols;      /* its exported symbols, in declaration order */
     size_t          symbol_count;
     long long       closure_mtime;
-    const struct KAst *ast; /* retained source-backed tree */
+    const struct tree_KAst *ast; /* retained source-backed tree */
 } KModule;
 
 typedef struct {

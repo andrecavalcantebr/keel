@@ -148,7 +148,7 @@ bool instances_collect(KAst *a,KDiagnosticSink *sink) {
             if(keel_buffer_KInstanceUse_ptr(&a->instances, j)->symbol_len==use.symbol_len&&!memcmp(keel_buffer_KInstanceUse_ptr(&a->instances, j)->symbol,use.symbol,use.symbol_len)){exists=true;break;}
         if(exists)continue;
         if(a->instances.len==a->instances.cap){diag_emit(sink,K_DIAG_CAPACITY,first,(KDiagArgs){{diag_text("this module writes more distinct instances than its instance table holds (one entry per token): split the module")}});return false;}
-        (*keel_buffer_KInstanceUse_ptr(&a->instances, a->instances.len++))=use;
+        keel_buffer_storage_KInstanceUse_push1(&a->instances, use);
     }
     return true;
 }

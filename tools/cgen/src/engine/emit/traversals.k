@@ -250,7 +250,7 @@ priv bool analyze_call_over(const KAst *ast, size_t a, size_t close, Over *o) {
 
 /* the bytes at `off` in island_text, `len` long: a string of a KTraversal */
 priv const char *trav_text(const KAst *ast, size_t off) {
-    return keel_buffer_char_ptr(&ast->island_text, off);
+    return k_text_at(&ast->island_text, off);
 }
 
 /* whether the traversal's container type is written `name` */

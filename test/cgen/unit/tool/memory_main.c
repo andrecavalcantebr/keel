@@ -10,7 +10,7 @@
 #include "tool/memory.h"
 int main(void) {
     unsigned char bytes[257]; memset(bytes,0xa5,sizeof bytes);
-    keel_arena a; assert(keel_arena_from_memory(&a,bytes+1,256));
+    keel_arena a={0}; assert(keel_arena_from_memory(&a,bytes+1,256));
     char original[]="abc";
     string view=str_str(original), copy=str_dup(&a,view);
     assert(view.len==3 && view.cap==4 && str_cstr(view)==original);
@@ -26,7 +26,7 @@ int main(void) {
     assert(numbers[0]==0 && numbers[1]==0 && numbers[2]==0);
     size_t mark=a.top;
     assert(!str_dup(&a,(string){.ptr=original,.len=SIZE_MAX}).ptr);
-    assert(!keel_arena_alloc_(&a,8,8,SIZE_MAX)); assert(a.top==mark);
+    assert(!cgen_arena_alloc(&a,8,8,SIZE_MAX)); assert(a.top==mark);
     assert(!cgen_alloc(&a,512,1,1,false,"test exhaustion"));
     assert(a.top==mark && strcmp(copy.ptr,"abc")==0);
     puts("ok");

@@ -94,7 +94,7 @@ priv bool one_line(const KAst *ast, size_t from, size_t to) {
 /* The words after the arrow of the island's detail, into w. Returns their
  * number, or NO_WORDS when there is no arrow or more than MAX_WORDS words. */
 priv size_t detail_words(const KAst *ast, const KIsland *is, Word *w) {
-    const char *d = keel_buffer_char_ptr(&ast->island_text, is->text);
+    const char *d = k_text_at(&ast->island_text, is->text);
     size_t len = is->text_len, p = 0, n = 0;
     while (p + 3 <= len && memcmp(d + p, EMIT_ARROW, 3) != 0) p++;
     if (p + 3 > len) return NO_WORDS;

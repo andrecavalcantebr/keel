@@ -59,6 +59,42 @@ normativo, vale a regra de sempre: discussão, texto proposto, "sim" do André, 
 a marca *(desde X.Y.Z)* com a linha no `CHANGELOG.md`. O registro guarda o caso
 do golden ou o commit, e a versão em que saiu.
 
+## Abertos, à espera de decisão
+
+### H. Um tipo e um contêiner dele por valor no mesmo módulo
+
+2026-12-25, porte do cgen. O C gerado não compila, e o cgen não avisa:
+
+```keel
+module st;
+import keel.buffer as buffer;
+pub typedef struct { int a; } KLex;
+pub typedef struct KTree { buffer.buffer KLex toks; int n; } KTree;
+```
+
+```plain
+keel/buffer.k:19:55: error: unknown type name 'st_KLex'
+```
+
+- **Causa.** `st.type.h` inclui `keel_buffer_st_KLex.type.h`, que inclui de volta
+  o `st.type.h`, já guardado. Não é `layout-cycle`: `buffer` guarda um `T *`.
+- **O que decidir.** O backend (§4.4, regra 3; §4.3.2, regra 2) manda escrever só
+  a declaração adiantada do tipo que aparece por ponteiro. O cgen inclui o
+  `.type.h` dele, e o `expected/` do golden 101 também
+  (`coll_stack_stock_Item.type.h`). Seguir a regra muda o emissor e o golden.
+- **Contorno.** O tipo em um módulo e o contêiner em outro.
+
+### I. Os verbos de leitura de `keel.buffer` não aceitam contêiner `const`
+
+2026-12-25, porte do cgen.
+
+- **O que acontece.** `length`, `get`, `ptr` e os outros recebem `buffer *`. Quem
+  chega ao contêiner por um caminho `const` (`const KAst *a`, `a->tokens`) não os
+  chama sem perder o qualificador. `keel.arena` já escreve `const arena *a` em
+  `mark`, `length` e `capacity`.
+- **O que decidir.** É escolha da base (`base/keel/buffer.k`), e não bug do cgen.
+- **Contorno.** O motor faz um cast na ponte `engine/storage_types.h`.
+
 ## Registro
 
 | Data | Origem | Achado | Veredito | Resultado |
@@ -116,7 +152,6 @@ do golden ou o commit, e a versão em que saiu.
 | 2026-11-25 | `keel_libs` (`keel_achados.md`) | A7: `dim` de dez dígitos é recusado por `[nonconstant-dim]` com o texto "write a decimal literal", que é exatamente o que se escreveu; nove dígitos passam, e o limite não está na tabela do manual | bug (mensagem e/ou limite) | aberto; `keel_libs/keel_achados.md` §A7 |
 | 2026-11-25 | `keel_libs` (`keel_achados.md`) | A8: `implementation-limit` de instância ("the emitter does not cover this instance yet") chega sem posição no `.k`, ao contrário dos demais `implementation-limit` desta versão | bug (diagnóstico incompleto) | aberto; `keel_libs/keel_achados.md` §A8 |
 | 2026-11-25 | `keel_libs` (`keel_achados.md`, observação 2) | a gramática registrada (`keel-llm-context.md`) diz que o segundo binder do `walk` é opcional (`binder [ ',' binder ]`), mas o compilador recusa com `[walk-without-cursor]` quando só um é escrito | lacuna entre gramática documentada e implementação (a confirmar qual lado está certo) | aberto; `keel_libs/keel_achados.md`, observação 2 |
-
 | 2026-11-29 | `xprk` (`keel-achados.md`, item 4) | chamada comum a função chamada `match` saía sem o prefixo do módulo e falhava na ligação | bug reproduzido na 0.4.3 | corrigido na branch `0.5.0`; `test/cgen/cli/keel_word_as_name.sh` |
 | 2026-11-29 | `keel_libs` (`Achados/coll/typedef_generic/`) | `strview` usado como argumento genérico perdia o nome do alias, inclusive na chave de `coll.map` | bug | corrigido na branch `0.5.0`; preserva o argumento escrito na instância |
 | 2026-11-29 | `keel_libs` (`Achados/coll/array_param_instance/`) | um parâmetro `array` de elemento concreto selecionava a instância no lugar do alvo em módulo com `dim` | bug | corrigido na branch `0.5.0`; a seleção pelo elemento exige um parâmetro de tipo do módulo |
@@ -137,8 +172,6 @@ do golden ou o commit, e a versão em que saiu.
 | 2026-12-11 | porte do cgen (emissor) | **E.** Um campo-vetor de struct C passado como argumento a um parâmetro ponteiro do mesmo tipo-elemento sai com `&` na frente: `typedef struct {size_t a;} Sp; typedef struct {Sp dim[4];} Dd; priv bool f(Sp *o) {...} pub bool h(Dd *d) { return f(d->dim); }` gera `x_d_f(&d->dim)` (tipo `Sp (*)[4]`, o C recusa com `incompatible pointer type`). O `&` implícito da passagem de objeto a parâmetro ponteiro (spec §4.4) lê o campo como `Sp` e ignora o `[4]`. Escrever `d->dim[0]` contorna. Repro: o `d.k` acima | **fechado em 2026-12-11**: um membro vetor C (`Sp dim[4];`) deixa de ser lvalue no tipo da expressão: decai para ponteiro e não leva `&`; o membro simples segue com `&`. Teste `findings_c_e_f.sh` | — |
 | 2026-12-11 | porte do cgen (emissor) | **F.** Um campo de `typedef struct` chamado `array` (`pub typedef struct { bool array; int n; } T;`) faz o `cgen` recusar o módulo com `implementation-limit` (`the emitter does not cover this construction yet (at pub)`); com outro nome (`arr`) passa. O corpo de um agregado é opaco (spec §2.3), e a palavra `array` dentro dele é só um nome de campo C. Repro: a linha acima num módulo `t` | **fechado em 2026-12-11**: `array` num `struct` só é o marcador no começo de um membro (depois de `{`, `;`, `pub` ou `priv`); `bool array;` é nome de campo C. Teste `findings_c_e_f.sh` | — |
 | 2026-12-11 | porte do cgen (tool) | **G.** Uma macro de teste de recursos escrita num `.k` (`#define _POSIX_C_SOURCE 200809L`) sai no `.c` gerado depois de `#include "keel.type.h"`, que já inclui `<stdint.h>`; a glibc fixa as macros nesse ponto e `readlink`, `PATH_MAX`, `fdopen`, `lstat` e `fileno` ficam sem declaração. Em C a macro vai antes de qualquer `#include`. Repro: um módulo `t` com o `#define` no topo e uma chamada a `readlink` | **contornado**: `-D_POSIX_C_SOURCE=200809L` nos CFLAGS do Makefile, dos testes e do `dist` (decisão do André, 2026-12-11); **futuro (André, 2026-12-11):** o ideal é o keel repassar o `#define` na posição do C de origem, antes de qualquer `#include` quando for o caso; o emissor hoje monta dois includes (`.h` e `.type.h`) que precisam ser compostos com cuidado, então fica para estudar | — |
-| 2026-12-25 | porte do cgen (base real, item 4) | **H.** Um tipo e um contêiner dele por valor no mesmo módulo geram C que não compila, sem diagnóstico: `module st; import keel.buffer as buffer; pub typedef struct { int a; } KLex; pub typedef struct KTree { buffer.buffer KLex toks; int n; } KTree;` → `unknown type name 'st_KLex'`. O `st.type.h` inclui `keel_buffer_st_KLex.type.h`, que inclui de volta o `st.type.h`, já guardado. Não é `layout-cycle`: `buffer` guarda `T *` | **reproduzido, aberto: o normativo e o golden divergem.** O backend §4.4 (regra 3) e §4.3.2 (regra 2) mandam escrever a declaração adiantada do argumento que só aparece por ponteiro, e com ela o caso compila; o cgen inclui o `.type.h` do argumento, e o `expected/` do golden 101 também (`coll_stack_stock_Item.type.h`). Seguir a regra muda o emissor e o golden. Contorno: o tipo em um módulo e o contêiner em outro | — |
-| 2026-12-25 | porte do cgen (base real, item 4) | **I.** Os verbos de leitura de `keel.buffer` recebem `buffer *`, e não `const buffer *`: quem tem o contêiner por um caminho `const` (`const KAst *a`; `a->tokens`) não os chama sem perder o qualificador. `keel.arena` já escreve `const arena *a` nos seus (`mark`, `length`, `capacity`) | **para discutir**: é escolha da base (`base/keel/buffer.k`), não bug do cgen. O motor contorna com um cast na ponte `engine/storage_types.h` | — |
 
 Os dois probes de `keel_maths` que esperavam falha (`symbolic_shape_use`,
 `matrix_partition_protocol_call_gap`) compilam na 0.2.0: são os achados dos

@@ -1355,10 +1355,9 @@ desenvolvimento. Os testes de escala originais usaram uma arena de 64 MiB.
 
 No Windows o caminho inteiro de um arquivo gerado tem 260 caracteres por padrão (salvo com `LongPathsEnabled`), então um `--dest-dir` profundo pode estourar antes do teto de 215 do nome: prefira um destino curto.
 
-No teste de escala do build de desenvolvimento, o tempo de geração cresceu
-com o quadrado do número de linhas: 1 000 funções em 0,5 s, 4 000 em 7 s
-e 10 000 em 42 s. Um arquivo gerado por máquina deve ser
-dividido em módulos. Os estudos E01 a E03 (`achados/`) tratam das arestas acima.
+O tempo de geração cresce mais que o tamanho do módulo: num build de release
+(`-O2`), 1 000 funções de uma linha levam 0,19 s, 2 000 levam 0,45 s e 4 000
+levam 1,3 s. Convém dividir em módulos um arquivo gerado por máquina.
 
 > Referências: [cgen-tool-spec](cgen-tool-spec.md) ·
 > [backend](keel-c-backend.md) · [`tools/cgen/diag-messages.md`](tools/cgen/diag-messages.md).

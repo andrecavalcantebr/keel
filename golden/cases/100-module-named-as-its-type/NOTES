@@ -1,7 +1,7 @@
 O que este caso afirma
 ======================
 
-Achado da Fase 0 da 0.5.0 (registrado em `achados/E05`): um módulo cujo tipo tem o mesmo nome do
+Achado da Fase 0 da 0.5.0: um módulo cujo tipo tem o mesmo nome do
 módulo (`module bview;` com `pub typedef ... bview;`, o tipo é `bview.bview` e o símbolo C é `bview`,
 backend §2.1), usado de outro módulo, saía sem o `#include "bview.h"` quando o uso era só por
 subscrito. `declared_here` (emit/uses.c) contava o nó `import bview types;` como declaração do

@@ -10,7 +10,7 @@
 
 **Arquivo histórico (2026-11-12).** A matriz, as prioridades e os resultados
 de teste abaixo pertencem à segunda rodada. A terceira está em
-[`achados/analise-qualidade-codigo-compilador-03.md`](../achados/analise-qualidade-codigo-compilador-03.md);
+`achados/analise-qualidade-codigo-compilador-03.md`, no git (commit `48dfd8e9`);
 para saber se um ponto persiste, confira o código atual. Este texto não é uma
 fila aberta.
 

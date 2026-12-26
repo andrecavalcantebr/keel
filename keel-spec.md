@@ -863,6 +863,7 @@ Definir modificadores de tipos e expandir suas declarações para os argumentos 
 18. Em módulo genérico, o default é `pub inline`. Declarações fora de linha exigem que um módulo do programa coloque seus corpos por `instance`.
 19. `instance` não declara nome nem substitui o import: determina onde ficam os corpos da instância já solicitada pelos usos.
 20. Uma declaração de módulo genérico que não menciona parâmetro nem modificador pertence ao módulo e é emitida uma vez. Ela é tipo, `constexpr` ou função `inline`.
+21. *(desde 0.6.0)* Um tipo do módulo não guarda por valor uma instância que precise de outro tipo do mesmo módulo já definido: `instance-of-own-type`. Precisa a que guarda o argumento por valor (`outcome P`) e a que guarda por ponteiro um tipo que o C não declara adiante: `tags`, `enum`, vetor ou ponteiro a função. O tipo vai para um módulo próprio, ou o contêiner é guardado por ponteiro.
 
 Referências: [Rationale: modificador e tipo modificado](keel-rationale.md#modificador-e-tipo-modificado); [Rationale: substituição e aridade fixa](keel-rationale.md#substituição-e-aridade-fixa); [Backend: headers de instância](keel-c-backend.md#43-headers-de-instância), [camadas de emissão](keel-c-backend.md#431-camadas-de-emissão), [os três artefatos](keel-c-backend.md#432-os-três-artefatos) e [definição fora de linha](keel-c-backend.md#44-definição-fora-de-linha-de-instância).
 
@@ -930,7 +931,7 @@ mantendo um único parâmetro.
 
 #### 4. Erros
 
-De keel, na tradução; condições no [catálogo](#62-catálogo): `byref-assignment`, `modifier-outside-generic`, `parameter-name-reuse`, `circular-generic`, `layout-cycle`, `protocol-on-parameter`, `verb-not-in-instance`, `instance-outside-file-scope`, `instance-not-modifier`, `redundant-instance`, `nonparametric-out-of-line`, `byref-param`, `nonconstant-dim`, `undeclared-tags`, `modifier-named-instance`, `dim-below-one`, `tag-from-other-set`, `instance-depth`.
+De keel, na tradução; condições no [catálogo](#62-catálogo): `byref-assignment`, `modifier-outside-generic`, `parameter-name-reuse`, `circular-generic`, `layout-cycle`, `instance-of-own-type`, `protocol-on-parameter`, `verb-not-in-instance`, `instance-outside-file-scope`, `instance-not-modifier`, `redundant-instance`, `nonparametric-out-of-line`, `byref-param`, `nonconstant-dim`, `undeclared-tags`, `modifier-named-instance`, `dim-below-one`, `tag-from-other-set`, `instance-depth`.
 
 #### 5. Casos especiais
 
@@ -3212,6 +3213,7 @@ esse vínculo no C emitido, conforme seu contrato de mapeamento de linhas.
 | `parameter-name-reuse` | Declaração de símbolo, ou binder de dimensão, com o nome de um parâmetro do módulo | `error` | keel | §4.3 |
 | `circular-generic` | Módulo genérico que se instancia, com a cadeia na mensagem | `error` | keel | §4.3 |
 | `layout-cycle` | Cadeia de tipos que se contêm por valor atravessando instância de modificador, com a cadeia na mensagem | `error` | keel | §4.3 |
+| `instance-of-own-type` | Tipo do módulo que guarda por valor uma instância que precisa de outro tipo do mesmo módulo já definido *(desde 0.6.0)* | `error` | keel | §4.3 |
 | `protocol-on-parameter` | Construção keel aplicada a valor cujo tipo é parâmetro do módulo genérico, com a construção na mensagem | `error` | keel | §4.3 |
 | `instance-outside-file-scope` | `instance` fora de escopo de arquivo | `error` | keel | §4.3 |
 | `instance-not-modifier` | Argumento de `instance` que não é modificador de módulo genérico | `error` | keel | §4.3 |

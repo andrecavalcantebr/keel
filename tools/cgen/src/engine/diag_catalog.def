@@ -64,6 +64,7 @@
     X(PARAMETER_NAME_REUSE, "parameter-name-reuse", K_ERROR) \
     X(CIRCULAR_GENERIC, "circular-generic", K_ERROR) \
     X(LAYOUT_CYCLE, "layout-cycle", K_ERROR) \
+    X(INSTANCE_OF_OWN_TYPE, "instance-of-own-type", K_ERROR) \
     X(PROTOCOL_ON_PARAMETER, "protocol-on-parameter", K_ERROR) \
     X(INSTANCE_OUTSIDE_FILE_SCOPE, "instance-outside-file-scope", K_ERROR) \
     X(INSTANCE_NOT_MODIFIER, "instance-not-modifier", K_ERROR) \

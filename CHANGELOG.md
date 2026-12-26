@@ -28,6 +28,13 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   (achado B do porte do cgen). Para usar o tipo como argumento, declare-o em
   keel com `typedef`.
 
+- §4.3, regra 21: um tipo do módulo não guarda por valor uma instância que precise
+  de outro tipo do mesmo módulo já definido (`slice.slice kind` com `tags kind`,
+  `outcome.outcome P` com `P` um `struct`). Diagnóstico novo: `instance-of-own-type`
+  (erro). Os dois headers se incluiriam, e o C gerado não compilava, sem aviso. O hint
+  dá a saída: o tipo num módulo próprio, ou o contêiner por ponteiro (achado H do
+  porte do cgen).
+
 - §4.4, regra 3: duas declarações do mesmo verbo na mesma aridade, ambas com
   corpo, são `duplicate-verb-arity` — a aridade é o único critério de
   sobrecarga, e a segunda nunca era alcançável; antes o cgen aceitava a fonte
@@ -142,12 +149,6 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   (backend §4.3.2, regra 2; `typedef u32 s3_Id;`), no lugar do `#include` do módulo que o declara: um módulo
   pode declarar `pub typedef u32 Id;` e guardar `slice.slice Id` por valor (achado H;
   golden 091).
-
-- Diagnóstico novo da ferramenta, `instance-of-own-type`: um tipo do módulo guarda por
-  valor uma instância que precisa de outro tipo do mesmo módulo já definido
-  (`slice.slice kind` com `tags kind`, `outcome.outcome P` com `P` um `struct`). Os
-  dois headers se incluiriam, e o C gerado não compilava. O hint dá a saída: o tipo
-  num módulo próprio, ou o contêiner por ponteiro (achado H).
 
 - O argumento de um módulo com `dim` ou `tags` além de `type` chega ao `.type.h` da
   instância (`dm.s(4) geo.P`); o cgen errava a conta do parâmetro e não incluía o

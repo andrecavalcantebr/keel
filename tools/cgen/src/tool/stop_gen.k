@@ -205,16 +205,26 @@ priv int emit_imports(keel_arena *arena, void *tool, const char *dest, const KMo
 /* The instances of a function over a protocol the closure holds (backend
  * §5.19): one file pair per concrete type, `<prefix>_<name>_<concrete>`. The
  * concrete type is the closure's instance whose symbol ends the entry's. */
-/* Most instance analysis is speculative. A draft dependency, however,
-   prevents emitting the instance in the same way it prevents emitting a module. */
-priv bool report_draft_uses(const KAst *ast, char *path, size_t len, const KDiagnosticSink *sink) {
+/* The errors of a generic read as one of its instances. The generic was checked once, with its binders
+   opaque, and what only the arguments show appears here (`slice.from(s->a, n)`, with no type). Taken from
+   this reading are the diagnostics of a construction that is left with no translation, which C would refuse
+   far from its cause, and the use of a draft; the others (roles, provenance, names) belong to the first
+   reading, and this one, which sees the module from the outside, gives them where they do not hold. */
+priv bool of_the_instance(KDiagId id) {
+    static const KDiagId taken[] = { K_DIAG_USE_OF_DRAFT_FUNCTION, K_DIAG_NOT_A_CONTAINER_EXPRESSION, K_DIAG_NO_PTR_FOR_ARITY,
+        K_DIAG_PROTOCOL_NOT_SATISFIED, K_DIAG_WRONG_QUALIFIER, K_DIAG_CURSOR_TYPE_MISMATCH, K_DIAG_PARTIAL_ARRAY_INDEX };
+    for (size_t i = 0; i < sizeof taken / sizeof taken[0]; i++) if (taken[i] == id) return true;
+    return false;
+}
+
+priv bool report_instance_errors(const KAst *ast, char *path, size_t len, const KDiagnosticSink *sink) {
     if (!len) return false;
     path[len] = '\0';
     bool found = false;
     for (size_t i = 0; i < sink->len; i++) {
         KDiagnostic *item = &sink->items[i];
-        if (item->id != K_DIAG_USE_OF_DRAFT_FUNCTION) continue;
         KDiagnosticSink one = { .items = item, .len = 1 };
+        if (item->severity != K_ERROR || !of_the_instance(item->id)) continue;
         report.show(path, ast->source, &one);
         found = true;
     }
@@ -291,7 +301,7 @@ priv int emit_protocol_functions(keel_arena *arena, const char *dest, const KAst
         char src_buf[8192];
         keel_slice_char src_path = source_path(gen, src_buf, sizeof src_buf - 1);
         if (k) parser_islands_collect_instance(generic, &ii, &scratch, true);
-        bool draft_use = report_draft_uses(generic, src_buf, src_path.len, &scratch);
+        bool draft_use = report_instance_errors(generic, src_buf, src_path.len, &scratch);
         int rc = 0;
         for (int w = 0; w < 2 && !rc && !draft_use; w++) {
             KEmitFile which = w == 0 ? K_EMIT_TYPE_H : K_EMIT_H;
@@ -451,7 +461,7 @@ priv int emit_closure(keel_arena *arena, const char *dest, const KAst *root, con
         open_instance(generic, c->module, &inst, &scratch);
         char src_buf[8192];
         keel_slice_char src_path = source_path(gen, src_buf, sizeof src_buf - 1);
-        if (report_draft_uses(generic, src_buf, src_path.len, &scratch)) return 1;
+        if (report_instance_errors(generic, src_buf, src_path.len, &scratch)) return 1;
         for (int w = 0; w < 2; w++) {
             KEmitFile which = w == 0 ? K_EMIT_TYPE_H : K_EMIT_H;
             const char *ext = w == 0 ? ".type.h" : ".h";

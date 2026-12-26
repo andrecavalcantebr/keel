@@ -380,11 +380,11 @@ priv bool dim_value(const KAst *ast, const KAstNode *fn, const Decl *d, Span s, 
 
 /* Reads the use whose name is token u: the brackets that follow it, while they
  * are brackets (`v[i]`, `m[i,j]`, `m[1][j]`). False when they do not read. */
-priv bool read_use(const KAst *ast, size_t u, size_t lim, Use *x) {
+priv bool read_use(const KAst *ast, size_t u, size_t lim, size_t rank, Use *x) {
     x->count = 0;
     x->ncomma = 0;
     size_t o = u + 1;
-    while (word(ast, o, "[")) {
+    while (x->count < rank && word(ast, o, "[")) {     /* the brackets past the rank are the element's */
         size_t cl = closing_of(ast, o, lim);
         if (cl == NO_TOKEN) return false;
         Span tmp[MAX_RANK];
@@ -411,7 +411,7 @@ void edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size
         if (is->kind != K_ISLAND_ARRAY_INDEX || u < fn->first || u >= fn->end) continue;
         Use x;
         Decl d;
-        if (!read_use(ast, use_name(ast, u), fn->end, &x) || !find_decl(ast, fn, u, &d) || x.count > d.ndims) continue;
+        if (!find_decl(ast, fn, u, &d) || !read_use(ast, use_name(ast, u), fn->end, d.ndims, &x) || x.count > d.ndims) continue;
 
         /* the indices: each one passes through keel_index, unless it and its
          * dimension are both known decimals (rule 6) */
@@ -458,7 +458,7 @@ bool handles_index(const KAst *ast, const KIsland *is) {
     if (!fn) return false;
     Use x;
     Decl d;
-    return read_use(ast, use_name(ast, is->anchor), fn->end, &x) && find_decl(ast, fn, is->anchor, &d) &&
+    return find_decl(ast, fn, is->anchor, &d) && read_use(ast, use_name(ast, is->anchor), fn->end, d.ndims, &x) &&
            x.count <= d.ndims;
 }
 

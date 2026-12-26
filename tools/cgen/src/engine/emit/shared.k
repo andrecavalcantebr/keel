@@ -130,6 +130,14 @@ pub void drop_edits(Edit *ed, size_t *cnt, size_t lo, size_t hi) {
     *cnt = j;
 }
 
+/* The same, for a span whose text takes its place: what goes before it stays (`f(x)[i]` puts `*ptr(` there). */
+pub void drop_edits_within(Edit *ed, size_t *cnt, size_t lo, size_t hi) {
+    size_t j = 0;
+    for (size_t k = 0; k < *cnt; k++)
+        if (ed[k].at < lo || ed[k].at >= hi || (ed[k].at == lo && ed[k].skip == 0)) ed[j++] = ed[k];
+    *cnt = j;
+}
+
 pub bool declares_value(KAstKind k) {
     return k == K_AST_FUNCTION || k == K_AST_VARIABLE || k == K_AST_CONSTEXPR;
 }

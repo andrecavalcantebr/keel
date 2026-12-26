@@ -384,11 +384,11 @@ static bool emit_indexing_dim_value(const KAst *ast, const KAstNode *fn, const e
 
 
 
-static bool emit_indexing_read_use(const KAst *ast, size_t u, size_t lim, emit_indexing_Use *x) {
+static bool emit_indexing_read_use(const KAst *ast, size_t u, size_t lim, size_t rank, emit_indexing_Use *x) {
     x->count = 0;
     x->ncomma = 0;
     size_t o = u + 1;
-    while (emit_indexing_word(ast, o, "[")) {
+    while (x->count < rank && emit_indexing_word(ast, o, "[")) {
         size_t cl = emit_indexing_closing_of(ast, o, lim);
         if (cl == NO_TOKEN) return false;
         emit_indexing_Span tmp[MAX_RANK];
@@ -415,7 +415,7 @@ void emit_indexing_edits_index(Emit *e, const KAstNode *fn, size_t a, size_t b, 
         if (is->kind != K_ISLAND_ARRAY_INDEX || u < fn->first || u >= fn->end) continue;
         emit_indexing_Use x;
         emit_indexing_Decl d;
-        if (!emit_indexing_read_use(ast, emit_indexing_use_name(ast, u), fn->end, &x) || !emit_indexing_find_decl(ast, fn, u, &d) || x.count > d.ndims) continue;
+        if (!emit_indexing_find_decl(ast, fn, u, &d) || !emit_indexing_read_use(ast, emit_indexing_use_name(ast, u), fn->end, d.ndims, &x) || x.count > d.ndims) continue;
 
 
 
@@ -462,7 +462,7 @@ bool emit_indexing_handles_index(const KAst *ast, const KIsland *is) {
     if (!fn) return false;
     emit_indexing_Use x;
     emit_indexing_Decl d;
-    return emit_indexing_read_use(ast, emit_indexing_use_name(ast, is->anchor), fn->end, &x) && emit_indexing_find_decl(ast, fn, is->anchor, &d) &&
+    return emit_indexing_find_decl(ast, fn, is->anchor, &d) && emit_indexing_read_use(ast, emit_indexing_use_name(ast, is->anchor), fn->end, d.ndims, &x) &&
            x.count <= d.ndims;
 }
 

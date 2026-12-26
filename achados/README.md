@@ -68,11 +68,7 @@ o git. A próxima letra livre é **U**; letra usada não se repete.
 | :-- | :-- | :-- |
 | [G](G-macro-de-recursos-tarde-demais.md): macro de teste de recursos sai tarde demais | emissor | estudo futuro |
 | [N](N-tempo-de-geracao.md): tempo de geração | desempenho | perfil |
-| [P](P-genericos-diagnostico-perdido.md): erro no corpo de um genérico chega cru ao C | sem diagnóstico | conserto |
-| [Q](Q-campo-ponteiro-a-funcao.md): parâmetro de um campo ponteiro a função não é traduzido | C inválido, sem aviso | conserto |
-| [R](R-nome-nu-de-struct-sem-typedef.md): o nome nu de um `struct` sem `typedef` chega cru ao C | sem diagnóstico | conserto |
 | [S](S-travessia-de-array-em-campo.md): `foreach` sobre um `array` guardado num campo | limite do emissor | texto do backend |
-| [T](T-vetor-c-de-conteineres.md): elemento de um vetor C de contêineres | diagnóstico enganoso | conserto |
 
 ## Recusados, adiados ou não reproduzidos
 

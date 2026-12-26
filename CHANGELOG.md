@@ -67,6 +67,18 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
 **Ferramenta** (`cgen`)
 
+- Um erro no corpo de um genérico que só os argumentos da instância mostram é
+  diagnosticado, na linha do genérico: `slice.from(s->a, s->n)`, sem o tipo, dá
+  `not-a-container-expression`, como num módulo comum. Antes chegava cru ao C (achado P).
+- O índice vale sobre um elemento que é contêiner (`bb[0][1]`), sobre o resultado de uma
+  chamada (`f(x)[1]`, `f(x)->v[1]`) e sobre o elemento de um vetor C de contêineres
+  (`slice.slice i32 v[2]`, e `v[1][0]`). Os dois primeiros chegavam crus ao C, e o último
+  dava `not-a-container-expression` (achados P e T).
+- Os parâmetros de um ponteiro a função, num campo de `struct` ou de `modifier` e num
+  `typedef`, são traduzidos: `u32 (*f)(geo.P *p);` chegava cru ao C (achado Q).
+- `slice.slice Ok` com `pub struct Ok { … };` sem `typedef` escreve a tag na instância,
+  `struct m_Ok *ptr`, como o backend mostra (§4.3.2, regra 9). Antes saía o nome nu, que
+  o C não conhece (achado R).
 - `foreach` e `walk` percorrem qualquer contêiner que a spec admite (§2.2), e não só
   uma variável: um campo por qualquer caminho (`x->in.v`), um elemento, uma vista
   (`v[1..]`) e uma chamada, avaliados uma vez, no temporário da §5.7 do backend.

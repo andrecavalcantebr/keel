@@ -38,6 +38,7 @@ typedef struct {
     keel_slice_char name;
     KSpecifier spec;
     int pointers;               /* leading '*' of the declarator, or 1 for an array */
+    int c_rank;                 /* the brackets of a C array (`slice i32 v[2]`), whose indices are C's */
     int depth;                  /* brace depth of the block that declared it */
     size_t decl_at;             /* token index of the declarator's name */
     int rank;                   /* dimensions of an `array`; 0 for anything else */
@@ -83,6 +84,7 @@ typedef struct {
     int pointers;               /* stars between the type and the value */
     bool lvalue;                /* the value has an address: a name, an element, a field */
     bool is_const;              /* the declaration is `const`: the value, or what it points to when `pointers` */
+    int c_rank;                 /* a C array of the type: the brackets still to index, one of the `pointers` */
     int rank;                   /* KT_ARRAY */
     keel_slice_char dims;
     int elem;                   /* KT_ARRAY: the element */

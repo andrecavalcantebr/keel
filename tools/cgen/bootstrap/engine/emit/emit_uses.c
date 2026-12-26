@@ -400,7 +400,7 @@ void emit_uses_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *
         }
         if (at >= a && at < b) {
 
-            emit_shared_drop_edits(ed, cnt, at, emit_shared_tok_end(ast, end - 1));
+            emit_shared_drop_edits_within(ed, cnt, at, emit_shared_tok_end(ast, end - 1));
 
             for (size_t k = 1; k <= argc; k++) {
                 if (!(tyk & (1u << k))) continue;
@@ -606,6 +606,17 @@ static bool emit_uses_written_by_instance(const Emit *e, const KIsland *is, cons
     return false;
 }
 
+
+
+static bool emit_uses_in_parameters(const KAst *ast, const KAstNode *n, size_t at) {
+    size_t depth = 0;
+    for (size_t i = n->first; i < at; i++) {
+        if (emit_shared_text_is(emit_shared_tok(ast, i), "(")) depth++;
+        else if (emit_shared_text_is(emit_shared_tok(ast, i), ")") && depth) depth--;
+    }
+    return depth > 0;
+}
+
 static bool emit_uses_field_types(Emit *e, emit_uses_FieldTypes *f) {
     const KAst *ast = e->ast;
     f->s.n = 0;
@@ -613,10 +624,11 @@ static bool emit_uses_field_types(Emit *e, emit_uses_FieldTypes *f) {
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->kind != K_ISLAND_TYPE || !emit_uses_handles_use(ast, is)) continue;
-        bool field = false;
+        bool field = false, parameter = false;
         for (size_t k = 0; k < ast->nodes.len && !field; k++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
             field = is->anchor >= n->first && is->anchor < n->end && emit_uses_field_node(e, n);
+            if (field) parameter = emit_uses_in_parameters(ast, n, is->anchor);
         }
         if (!field) continue;
         Detail d;
@@ -624,7 +636,7 @@ static bool emit_uses_field_types(Emit *e, emit_uses_FieldTypes *f) {
         if (emit_uses_written_by_instance(e, is, &d)) continue;
         size_t end = emit_uses_span_end(ast, is->anchor, &d);
         char path[NAME_CAP];
-        if (end < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, end), "*")) {
+        if (parameter || (end < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, end), "*"))) {
             KToken before = is->anchor > 0 ? emit_shared_tok(ast, is->anchor - 1) : (KToken){0};
             if (emit_shared_text_is(before, "struct") || emit_shared_text_is(before, "union")) continue;
             if (emit_uses_ahead_of(e, &d, path, sizeof path)) {

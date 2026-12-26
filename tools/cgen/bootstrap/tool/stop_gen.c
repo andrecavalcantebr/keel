@@ -215,14 +215,24 @@ static int stop_gen_emit_imports(keel_arena *arena, void *tool, const char *dest
 
 
 
-static bool stop_gen_report_draft_uses(const KAst *ast, char *path, size_t len, const KDiagnosticSink *sink) {
+
+
+
+static bool stop_gen_of_the_instance(KDiagId id) {
+    static const KDiagId taken[] = { K_DIAG_USE_OF_DRAFT_FUNCTION, K_DIAG_NOT_A_CONTAINER_EXPRESSION, K_DIAG_NO_PTR_FOR_ARITY,
+        K_DIAG_PROTOCOL_NOT_SATISFIED, K_DIAG_WRONG_QUALIFIER, K_DIAG_CURSOR_TYPE_MISMATCH, K_DIAG_PARTIAL_ARRAY_INDEX };
+    for (size_t i = 0; i < sizeof taken / sizeof taken[0]; i++) if (taken[i] == id) return true;
+    return false;
+}
+
+static bool stop_gen_report_instance_errors(const KAst *ast, char *path, size_t len, const KDiagnosticSink *sink) {
     if (!len) return false;
     path[len] = '\0';
     bool found = false;
     for (size_t i = 0; i < sink->len; i++) {
         KDiagnostic *item = &sink->items[i];
-        if (item->id != K_DIAG_USE_OF_DRAFT_FUNCTION) continue;
         KDiagnosticSink one = { .items = item, .len = 1 };
+        if (item->severity != K_ERROR || !stop_gen_of_the_instance(item->id)) continue;
         report_show(path, ast->source, &one);
         found = true;
     }
@@ -299,7 +309,7 @@ static int stop_gen_emit_protocol_functions(keel_arena *arena, const char *dest,
         char src_buf[8192];
         keel_slice_char src_path = stop_gen_source_path(gen, src_buf, sizeof src_buf - 1);
         if (k) parser_islands_collect_instance(generic, &ii, &scratch, true);
-        bool draft_use = stop_gen_report_draft_uses(generic, src_buf, src_path.len, &scratch);
+        bool draft_use = stop_gen_report_instance_errors(generic, src_buf, src_path.len, &scratch);
         int rc = 0;
         for (int w = 0; w < 2 && !rc && !draft_use; w++) {
             KEmitFile which = w == 0 ? K_EMIT_TYPE_H : K_EMIT_H;
@@ -459,7 +469,7 @@ static int stop_gen_emit_closure(keel_arena *arena, const char *dest, const KAst
         stop_gen_open_instance(generic, c->module, &inst, &scratch);
         char src_buf[8192];
         keel_slice_char src_path = stop_gen_source_path(gen, src_buf, sizeof src_buf - 1);
-        if (stop_gen_report_draft_uses(generic, src_buf, src_path.len, &scratch)) return 1;
+        if (stop_gen_report_instance_errors(generic, src_buf, src_path.len, &scratch)) return 1;
         for (int w = 0; w < 2; w++) {
             KEmitFile which = w == 0 ? K_EMIT_TYPE_H : K_EMIT_H;
             const char *ext = w == 0 ? ".type.h" : ".h";

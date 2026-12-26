@@ -225,6 +225,8 @@ priv bool isl_container_verb(const KType *k, const KAst *home, keel_slice_char v
 
 priv bool isl_path_forms(Ctx *c, size_t i);
 
+priv bool path_groups(Ctx *c, size_t i, size_t j);
+
 priv bool isl_signature_of(const KAstNode *n, size_t i);
 
 priv void isl_block_constexpr(Ctx *c, size_t i);
@@ -244,6 +246,10 @@ priv const char *isl_control_before(const KAst *a, size_t from, size_t j);
 priv bool isl_tags_decl(const KAst *where, keel_slice_char name, KTagsDecl *out);
 
 priv void isl_extent_island(Ctx *c, const KAstNode *n);
+
+priv bool opens_parameters(const KAst *a, size_t i, size_t name);
+
+priv size_t parameter_type(const KAst *a, size_t i);
 
 priv void isl_struct_fields(Ctx *c, const KAstNode *n);
 
@@ -1161,6 +1167,29 @@ priv size_t modifier_instances(Ctx *c, const KAst *home, const KAstNode *m, int 
         for (e--; e > at && isl_punct(home, e - 1, "*"); e--) {}
         if (e > at) n = isl_instances_in(c, isl_kt_from_home(c, home, isl_range_text(home, (Range){ at, e }), inst), found, n, cap, 0);
     }
+    for (size_t i = open + 1; i < m->end; i++) {        /* `T (*pick)(slice.slice T v);` */
+        if (!opens_parameters(home, i, SIZE_MAX)) continue;
+        size_t close = isl_close_paren(home, i, m->end), depth = 0, from = i + 1;
+        if (close == SIZE_MAX) break;
+        for (size_t j = i + 1; j <= close; j++) {
+            if (isl_punct(home, j, "(") || isl_punct(home, j, "[")) { depth++; continue; }
+            if (depth && (isl_punct(home, j, ")") || isl_punct(home, j, "]"))) { depth--; continue; }
+            if (depth || (j < close && !isl_punct(home, j, ","))) continue;
+            size_t at = parameter_type(home, from), e = j;
+            from = j + 1;
+            int t = -1;
+            if (e > at + 1 && isl_ident(home, e - 1) && !isl_punct(home, e - 2, ".")) {   /* the parameter's name */
+                size_t w = e - 1;
+                while (w > at && isl_punct(home, w - 1, "*")) w--;
+                if (w > at) t = isl_kt_from_home(c, home, isl_range_text(home, (Range){ at, w }), inst);
+            }
+            if (t < 0 || isl_kt(c, t)->kind == KT_NONE) {
+                while (e > at && isl_punct(home, e - 1, "*")) e--;
+                t = e > at ? isl_kt_from_home(c, home, isl_range_text(home, (Range){ at, e }), inst) : -1;
+            }
+            n = isl_instances_in(c, t, found, n, cap, 0);
+        }
+    }
     return n;
 }
 
@@ -1275,6 +1304,9 @@ priv void check_own_type_instances(Ctx *c) {
         for (size_t k = 0; k < left; k++) blanks += text[k] == ' ';
         for (size_t seen = 0; seen < left - blanks && end < a->tokens.len; end++) seen += isl_tok(a, end).len;
         if (isl_punct(a, end, "*")) continue;
+        size_t parens = 0;                              /* a parameter needs no definition */
+        for (size_t k = holder->first; k < is->anchor; k++) parens += isl_punct(a, k, "(") ? 1 : isl_punct(a, k, ")") ? (size_t)-1 : 0;
+        if (parens) continue;
         for (size_t k = 0; k < a->closure.len; k++) {
             const KClosure *e = keel_buffer_KClosure_ptr(&a->closure, k);
             if (e->symbol_len != len || memcmp(e->symbol, sym, len) != 0) continue;
@@ -1285,6 +1317,24 @@ priv void check_own_type_instances(Ctx *c) {
             break;
         }
     }
+}
+
+/* the C keyword the type `k` takes when its module declares only the tag (`pub struct Val { … };`, with no
+   `typedef`): C does not know the bare name (backend §4.3.2, rule 9). NULL for any other type */
+priv const char *bare_tag(const Ctx *c, const KType *k) {
+    static const char *const words[] = { "struct", "union", "enum" };
+    const char *tag = NULL;
+    if (k->kind != KT_NAMED || !k->name.len) return NULL;
+    const KAst *home = isl_ast_of(c, k->module);
+    for (size_t i = 0; i < home->nodes.len; i++) {
+        const KAstNode *n = isl_node_at(home, i);
+        if (n->kind != K_AST_TYPE || n->name_first >= n->name_end || !k_symtab_same_name(isl_tok(home, n->name_first), k->name)) continue;
+        size_t at = n->first;
+        while (isl_word(home, at, "pub") || isl_word(home, at, "priv")) at++;
+        if (isl_word(home, at, "typedef")) return NULL;
+        for (size_t w = 0; w < sizeof words / sizeof *words; w++) if (isl_word(home, at, words[w])) tag = words[w];
+    }
+    return tag;
 }
 
 /* Parser §5, codegen §7.3: an instance comes out whole, so the instances its
@@ -1423,6 +1473,7 @@ priv void close_instances(Ctx *c) {
             /* a qualified named type or instance (`const t_use_record`): its symbol carries the qualifiers as the
                prefixes `const_`, `volatile_`, `atomic_` (instances.k, type_name), which C does not know */
             char qspell[K_SYMBOL_MAX];
+            const char *tag = ka->tag ? ka->tag : bare_tag(c, ka);
             if (ka->kind != KT_PRIM || !ka->spell.len) {
                 size_t qn = 0, skip = 0;
                 for (;;) {
@@ -1433,9 +1484,9 @@ priv void close_instances(Ctx *c) {
                     else break;
                 }
                 size_t rest = strlen(sym + skip);
-                size_t kw = ka->tag ? strlen(ka->tag) + 1 : 0;      /* `struct ` before the symbol */
+                size_t kw = tag ? strlen(tag) + 1 : 0;              /* `struct ` before the symbol */
                 if ((skip || kw) && sym[skip] && qn + kw + rest < sizeof qspell) {
-                    if (kw) { memcpy(qspell + qn, ka->tag, kw - 1); qspell[qn + kw - 1] = ' '; }
+                    if (kw) { memcpy(qspell + qn, tag, kw - 1); qspell[qn + kw - 1] = ' '; }
                     memcpy(qspell + qn + kw, sym + skip, rest);
                     sp = (keel_slice_char){ qn + kw + rest, qspell };
                 }
@@ -2007,6 +2058,7 @@ priv int kt_of_local(Ctx *c, const Local *l) {
     }
     if (t >= 0) {
         isl_kt(c, t)->pointers = l->rank > 0 ? 0 : l->pointers;
+        isl_kt(c, t)->c_rank = l->rank > 0 ? 0 : l->c_rank;
         isl_kt(c, t)->lvalue = true;
         isl_kt(c, t)->is_const = declared_const(c->ast, l->decl_at);
     }
@@ -2550,7 +2602,12 @@ priv int scan_fields(Ctx *c, const KAst *ast, size_t first, size_t last, keel_sl
                             isl_kt(c, t)->is_const = is_const;
                             /* a C array member (`Sp dim[4];`) decays to a pointer at a call: it is no lvalue
                                whose address is taken (achados 2026-12-11, E) */
-                            if (decl.has_array_suffix) { isl_kt(c, t)->pointers++; isl_kt(c, t)->lvalue = false; }
+                            if (decl.has_array_suffix) {
+                                const char *dims = decl.name.ptr + decl.name.len;
+                                isl_kt(c, t)->pointers++;
+                                isl_kt(c, t)->lvalue = false;
+                                if (!decl.parenthesized) isl_kt(c, t)->c_rank = isl_rank_of(dims, after.len ? after.ptr : dims);
+                            }
                         }
                         return t;
                     }
@@ -2589,9 +2646,17 @@ priv int field_type(Ctx *c, int t, keel_slice_char field) {
     return -1;
 }
 
+/* one step into a C array: its element, or a row of it */
+priv int c_element(Ctx *c, int t) {
+    KType *k = isl_kt(c, t);
+    if (--k->c_rank == 0) { k->pointers--; k->lvalue = true; }
+    return t;
+}
+
 /* `x[i]` with `count` indices: the element of an array, or what `ptr` points to */
 priv int index_type(Ctx *c, int t, size_t count) {
     if (t < 0) return -1;
+    if (isl_kt(c, t)->c_rank > 0) return count == 1 ? c_element(c, t) : -1;
     KType *k = isl_kt(c, t);
     if (k->kind == KT_ARRAY) {
         if (count > (size_t)k->rank) return -1;
@@ -2620,7 +2685,7 @@ priv int index_type(Ctx *c, int t, size_t count) {
 
 /* `x[a..b]`: what the `as_slice` of the container's module returns (spec §4.5, rules 5 and 7) */
 priv int view_type(Ctx *c, int t) {
-    if (t < 0) return -1;
+    if (t < 0 || isl_kt(c, t)->c_rank > 0) return -1;
     KTypeKind kind = isl_kt(c, t)->kind;
     const KModule *m = isl_kt(c, t)->module;
     if (kind == KT_ARRAY) {
@@ -2748,6 +2813,7 @@ priv int isl_type_of(Ctx *c, Range r) {
         if (t < 0) return -1;
         if (star) {
             if (isl_kt(c, t)->pointers < 1) return -1;
+            if (isl_kt(c, t)->c_rank > 0) return c_element(c, t);
             isl_kt(c, t)->pointers--;
             isl_kt(c, t)->lvalue = true;
         } else {
@@ -3443,6 +3509,9 @@ priv bool isl_call_at(Ctx *c, size_t i) {
     bool is = callee_at(c, i, &ce);
     if (is) call_core(c, i, ce.verb, ce.open, ce.module);
     isl_resolution_end(c);
+    /* `f(x)[i]`, `f(x)->v[i]`: the result is the container (spec §2.2) */
+    size_t close = is ? isl_close_paren(c->ast, ce.open, c->ast->tokens.len) : SIZE_MAX;
+    if (close != SIZE_MAX) path_groups(c, i, close + 1);
     return is;
 }
 
@@ -3773,7 +3842,9 @@ priv size_t isl_declaration(Ctx *c, size_t i, const KSpecifier *spec, KLexer *le
         if (!signature && c->depth > 0) isl_check_name(c, decl.name, false, false);
         if (!signature) isl_note_shadow(c, decl.name);
         isl_add_local(c, (Local){ .name = decl.name, .spec = *spec, .decl_at = at,
-                              .pointers = decl.pointer_depth + (decl.has_array_suffix ? 1 : 0) });
+                              .pointers = decl.pointer_depth + (decl.has_array_suffix ? 1 : 0),
+                              .c_rank = decl.has_array_suffix && !decl.parenthesized
+                                  ? isl_rank_of(decl.name.ptr + decl.name.len, after.len ? after.ptr : decl.name.ptr + decl.name.len) : 0 });
 
         bool initialized = token_is_punct(after, "=");
         if (!signature && !external && !initialized && decl.pointer_depth == 0 &&
@@ -5491,8 +5562,8 @@ priv void isl_walk(Ctx *c, const KAstNode *n) {
                                      isl_punct(a, i - 1, "}") || isl_punct(a, i - 1, ":")))
             continue;
         /* `s.len` on an instance of a modifier: the fields belong to its module
-           (instance-field-access, a warning) */
-        if (!signature && (isl_punct(a, i + 1, ".") || isl_punct(a, i + 1, "->")) && isl_ident(a, i + 2) && !isl_punct(a, i + 3, "(")) {
+           (instance-field-access, a warning); a generic read as an instance is that module, already checked */
+        if (!signature && !c->inst_mode && (isl_punct(a, i + 1, ".") || isl_punct(a, i + 1, "->")) && isl_ident(a, i + 2) && !isl_punct(a, i + 3, "(")) {
             const Local *l = isl_find_local(c, t);
             if (l && l->spec.kind == K_SPEC_MODIFIER && !l->rank)
                 isl_diag3(c, K_DIAG_INSTANCE_FIELD_ACCESS, isl_tok(a, i + 2), isl_tok(a, i + 2), t, l->spec.text);
@@ -5519,6 +5590,36 @@ priv void specifier_island(Ctx *c, size_t i) {
         isl_declaration(c, i, &spec, &lexer, next, true, false);
 }
 
+/* whether the `(` at token i opens the parameters of a declarator that starts at `from`: `(*f)(`, or the
+   `name(` of a `typedef` of a function */
+priv bool opens_parameters(const KAst *a, size_t i, size_t name) {
+    return isl_punct(a, i, "(") && i > 0 && (isl_punct(a, i - 1, ")") || i - 1 == name);
+}
+
+/* the first token of the type of the parameter that starts at i, past the qualifiers and a tag's keyword */
+priv size_t parameter_type(const KAst *a, size_t i) {
+    while (isl_word(a, i, "const") || isl_word(a, i, "volatile")) i++;
+    if (isl_word(a, i, "struct") || isl_word(a, i, "union") || isl_word(a, i, "enum")) i++;
+    return i;
+}
+
+/* the type islands of the parameters written in [first, end), of the pointers to function declared there */
+priv void parameter_islands(Ctx *c, size_t first, size_t end, size_t name) {
+    KAst *a = c->ast;
+    for (size_t i = first; i < end; i++) {
+        if (!opens_parameters(a, i, name)) continue;
+        size_t close = isl_close_paren(a, i, end), depth = 0;
+        if (close == SIZE_MAX) return;
+        for (size_t j = i; j < close; j++) {
+            if (j > i && (isl_punct(a, j, "(") || isl_punct(a, j, "["))) depth++;
+            else if (isl_punct(a, j, ")") || isl_punct(a, j, "]")) depth--;
+            if (j != i && (depth || !isl_punct(a, j, ","))) continue;
+            size_t at = parameter_type(a, j + 1);
+            if (at < close && isl_ident(a, at)) specifier_island(c, at);
+        }
+    }
+}
+
 priv void isl_struct_fields(Ctx *c, const KAstNode *n) {
     KAst *a = c->ast;
     size_t open = n->first;
@@ -5542,6 +5643,7 @@ priv void isl_struct_fields(Ctx *c, const KAstNode *n) {
         if (!isl_ident(a, at)) continue;
         specifier_island(c, at);
     }
+    parameter_islands(c, open + 1, close, SIZE_MAX);
 }
 
 /* `typedef corot (*routine)(C *ctx);` in a generic module read as an instance: the island
@@ -5553,6 +5655,9 @@ priv void isl_typedef_specifier(Ctx *c, const KAstNode *n) {
     while (isl_word(a, i + 1, "const") || isl_word(a, i + 1, "volatile")) i++;
     if (++i < n->end && isl_ident(a, i) && !isl_word(a, i, "struct") && !isl_word(a, i, "union") && !isl_word(a, i, "enum"))
         specifier_island(c, i);
+    size_t open = n->first;
+    while (open < n->end && !isl_punct(a, open, "{")) open++;
+    if (open >= n->end && i < n->end) parameter_islands(c, i, n->end, n->name_first);
 }
 
 /* ---- the closure of the instances (stage 4i) --------------------------- */
@@ -7213,6 +7318,7 @@ priv size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
     int t = isl_type_of(c, (Range){ i, open });
     if (t < 0) return close + 1;
     const KType *k = isl_kt(c, t);
+    if (k->c_rank > 0) return close + 1;         /* C's own index, over an array of containers */
     keel_slice_char path = { (size_t)(isl_tok(a, open - 1).ptr + isl_tok(a, open - 1).len - name.ptr), name.ptr };
     keel_slice_char none = {0};
 
@@ -7405,8 +7511,13 @@ priv bool isl_path_forms(Ctx *c, size_t i) {
     KAst *a = c->ast;
     const Local *head = isl_find_local(c, isl_tok(a, i));
     if (!head || head->decl_at == i) return false;      /* not ours, or the declarator's own brackets */
+    return path_groups(c, i, i + 1);
+}
+
+/* the bracket groups of the path that starts at token i, from token j on: the name, or the call, is before it */
+priv bool path_groups(Ctx *c, size_t i, size_t j) {
+    KAst *a = c->ast;
     bool any = false;
-    size_t j = i + 1;
     for (;;) {
         if ((isl_punct(a, j, ".") || isl_punct(a, j, "->")) && isl_ident(a, j + 1)) { j += 2; continue; }
         if (!isl_punct(a, j, "[")) break;

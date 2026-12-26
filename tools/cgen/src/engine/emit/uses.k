@@ -388,7 +388,7 @@ pub void edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
         }
         if (at >= a && at < b) {
             /* the written name is replaced whole: a rename inside it (`grid(DIM) f32`) goes */
-            emit.shared.drop_edits(ed, cnt, at, emit.shared.tok_end(ast, end - 1));
+            emit.shared.drop_edits_within(ed, cnt, at, emit.shared.tok_end(ast, end - 1));
             /* the cast of a `X *` result, before the call (backend §5.16, rule 2) */
             for (size_t k = 1; k <= argc; k++) {
                 if (!(tyk & (1u << k))) continue;
@@ -594,6 +594,17 @@ priv bool written_by_instance(const Emit *e, const KIsland *is, const Detail *d)
     return false;
 }
 
+/* whether token `at` of the declaration `n` is in the parameters of a pointer to function: C takes there a
+ * type that is only declared, by value too */
+priv bool in_parameters(const KAst *ast, const KAstNode *n, size_t at) {
+    size_t depth = 0;
+    for (size_t i = n->first; i < at; i++) {
+        if (emit.shared.text_is(emit.shared.tok(ast, i), "(")) depth++;
+        else if (emit.shared.text_is(emit.shared.tok(ast, i), ")") && depth) depth--;
+    }
+    return depth > 0;
+}
+
 priv bool field_types(Emit *e, FieldTypes *f) {
     const KAst *ast = e->ast;
     f->s.n = 0;
@@ -601,10 +612,11 @@ priv bool field_types(Emit *e, FieldTypes *f) {
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->kind != K_ISLAND_TYPE || !handles_use(ast, is)) continue;
-        bool field = false;
+        bool field = false, parameter = false;
         for (size_t k = 0; k < ast->nodes.len && !field; k++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
             field = is->anchor >= n->first && is->anchor < n->end && field_node(e, n);
+            if (field) parameter = in_parameters(ast, n, is->anchor);
         }
         if (!field) continue;
         Detail d;
@@ -612,7 +624,7 @@ priv bool field_types(Emit *e, FieldTypes *f) {
         if (written_by_instance(e, is, &d)) continue;
         size_t end = span_end(ast, is->anchor, &d);
         char path[NAME_CAP];
-        if (end < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, end), "*")) {
+        if (parameter || (end < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, end), "*"))) {
             KToken before = is->anchor > 0 ? emit.shared.tok(ast, is->anchor - 1) : (KToken){0};
             if (emit.shared.text_is(before, "struct") || emit.shared.text_is(before, "union")) continue;   /* the tag is enough */
             if (ahead_of(e, &d, path, sizeof path)) {

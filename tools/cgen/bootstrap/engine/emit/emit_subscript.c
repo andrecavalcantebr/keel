@@ -60,6 +60,7 @@
 
 
 
+
 static bool emit_subscript_word(const KAst *ast, size_t i, const char *s) {
     return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
@@ -149,15 +150,42 @@ static size_t emit_subscript_length_prefix(emit_subscript_Word verb) {
 
 
 
+static size_t emit_subscript_open_of(const KAst *ast, const KIsland *is) {
+    const char *d = k_text_at(&ast->island_text, is->text), *src = ast->source.ptr;
+    size_t t = is->anchor, from = emit_shared_tok_off(ast, t);
+    for (size_t i = t + 1; i < ast->tokens.len; ) {
+        if ((emit_subscript_word(ast, i, "->") || emit_subscript_word(ast, i, ".")) && i + 1 < ast->tokens.len && token_is_ident(emit_shared_tok(ast, i + 1))) { i += 2; continue; }
+        bool square = emit_subscript_word(ast, i, "[");
+        if (!square && !emit_subscript_word(ast, i, "(")) return NO_TOKEN;
+        size_t close = emit_subscript_closing_of(ast, i, ast->tokens.len), len = emit_shared_tok_end(ast, i - 1) - from;
+        if (close == NO_TOKEN) return NO_TOKEN;
+        if (square && len + 1 < is->text_len && memcmp(d, src + from, len) == 0 && d[len] == ' ') {
+
+            size_t in = emit_shared_tok_end(ast, i), n = emit_shared_tok_off(ast, close) - in, p = len + 1;
+            if (is->kind == K_ISLAND_INDEX) n = 0;
+            while (n && (src[in] == ' ' || src[in] == '\t')) { in++; n--; }
+            while (n && (src[in + n - 1] == ' ' || src[in + n - 1] == '\t')) n--;
+            if (p + n < is->text_len && memcmp(d + p, src + in, n) == 0) {
+                p += n;
+                while (p < is->text_len && d[p] == ' ') p++;
+                if (p + 3 <= is->text_len && memcmp(d + p, EMIT_ARROW, 3) == 0) return i;
+            }
+        }
+        i = close + 1;
+    }
+    return NO_TOKEN;
+}
+
+
+
 
 static bool emit_subscript_read_sugar(const KAst *ast, const KIsland *is, emit_subscript_Sugar *s) {
     bool range = is->kind == K_ISLAND_RANGE_INDEX;
     size_t t = is->anchor;
     if (!range && is->kind != K_ISLAND_INDEX) return false;
 
-    size_t lb = t + 1;
-    while ((emit_subscript_word(ast, lb, "->") || emit_subscript_word(ast, lb, ".")) && lb + 1 < ast->tokens.len && token_is_ident(emit_shared_tok(ast, lb + 1))) lb += 2;
-    if (!emit_subscript_word(ast, lb, "[") || (t > 0 && emit_subscript_word(ast, t - 1, "&"))) return false;
+    size_t lb = emit_subscript_open_of(ast, is);
+    if (lb == NO_TOKEN || (t > 0 && emit_subscript_word(ast, t - 1, "&"))) return false;
     const KAstNode *fn = emit_subscript_enclosing_fn(ast, t);
     if (!fn) return false;
     size_t close = emit_subscript_closing_of(ast, lb, fn->end);
@@ -247,9 +275,19 @@ static void emit_subscript_put_text(Emit *e, Edit *ed, size_t *cnt, size_t a, si
     emit_subscript_push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = skip, .text = text, .text_len = len });
 }
 
+
+
+static size_t emit_subscript_outer_first(const KAst *ast, size_t k) {
+    size_t at = keel_buffer_KIsland_ptr(&ast->islands, k)->anchor, first = k, last = k;
+    while (first > 0 && keel_buffer_KIsland_ptr(&ast->islands, first - 1)->anchor == at) first--;
+    while (last + 1 < ast->islands.len && keel_buffer_KIsland_ptr(&ast->islands, last + 1)->anchor == at) last++;
+    return last - (k - first);
+}
+
 void emit_subscript_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
-    for (size_t k = 0; k < ast->islands.len; k++) {
+    for (size_t step = 0; step < ast->islands.len; step++) {
+        size_t k = emit_subscript_outer_first(ast, step);
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         if (is->anchor < fn->first || is->anchor >= fn->end) continue;
         emit_subscript_Sugar s;

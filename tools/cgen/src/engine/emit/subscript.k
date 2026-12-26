@@ -23,7 +23,8 @@
  * An array field is the same range over the container's name: `b->v[1..4]` is
  * `keel_array_i32_as_slice2(b->v, 5, 1, 4)`, the 5 the field's dimension 0.
  * A field that holds a modifier instance is its container as well, by any path of `.` and `->`:
- * `x->in.v[0]` is `*keel_slice_i32_ptr1(x->in.v, 0)`.
+ * `x->in.v[0]` is `*keel_slice_i32_ptr1(x->in.v, 0)`. So is an element or the result of a call:
+ * `bb[0][1]` nests the two calls, and the outer one opens first.
  * Refused (handles_subscript answers false): a comma between the bounds of a range, a name preceded by
  * `&` (rule 2 collapses `&*`, not lowered yet), a bracket group over two lines,
  * an island outside a function body, and an array range whose dimension is not
@@ -142,6 +143,34 @@ priv size_t length_prefix(Word verb) {
     return NO_WORDS;
 }
 
+/* The `[` of the island: the one that follows the container, which the detail writes first, as the source
+ * does (`bb[0]` of `bb[0][1]`). A path goes by fields, indices and calls. NO_TOKEN when none matches. */
+priv size_t open_of(const KAst *ast, const KIsland *is) {
+    const char *d = k_text_at(&ast->island_text, is->text), *src = ast->source.ptr;
+    size_t t = is->anchor, from = emit.shared.tok_off(ast, t);
+    for (size_t i = t + 1; i < ast->tokens.len; ) {
+        if ((word(ast, i, "->") || word(ast, i, ".")) && i + 1 < ast->tokens.len && token_is_ident(emit.shared.tok(ast, i + 1))) { i += 2; continue; }
+        bool square = word(ast, i, "[");
+        if (!square && !word(ast, i, "(")) return NO_TOKEN;
+        size_t close = closing_of(ast, i, ast->tokens.len), len = emit.shared.tok_end(ast, i - 1) - from;
+        if (close == NO_TOKEN) return NO_TOKEN;
+        if (square && len + 1 < is->text_len && memcmp(d, src + from, len) == 0 && d[len] == ' ') {
+            /* an index: the arrow comes next; a range-index: what its brackets hold, and then the arrow */
+            size_t in = emit.shared.tok_end(ast, i), n = emit.shared.tok_off(ast, close) - in, p = len + 1;
+            if (is->kind == K_ISLAND_INDEX) n = 0;
+            while (n && (src[in] == ' ' || src[in] == '\t')) { in++; n--; }
+            while (n && (src[in + n - 1] == ' ' || src[in + n - 1] == '\t')) n--;
+            if (p + n < is->text_len && memcmp(d + p, src + in, n) == 0) {
+                p += n;
+                while (p < is->text_len && d[p] == ' ') p++;
+                if (p + 3 <= is->text_len && memcmp(d + p, EMIT_ARROW, 3) == 0) return i;
+            }
+        }
+        i = close + 1;
+    }
+    return NO_TOKEN;
+}
+
 /* Reads the island at `is` as one of the two forms this file lowers: an index
  * over a plain name (`x[i]`) or a range-index (`x[a..b]`, `x[a..]`, `x[..b]`,
  * `x[..]`). False for any other island, and for a form this file refuses. */
@@ -150,9 +179,8 @@ priv bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
     size_t t = is->anchor;
     if (!range && is->kind != K_ISLAND_INDEX) return false;
     /* the bracket follows the name, or a field reached from it (`b->v[1..4]`, `x->in.v[0]`) */
-    size_t lb = t + 1;
-    while ((word(ast, lb, "->") || word(ast, lb, ".")) && lb + 1 < ast->tokens.len && token_is_ident(emit.shared.tok(ast, lb + 1))) lb += 2;
-    if (!word(ast, lb, "[") || (t > 0 && word(ast, t - 1, "&"))) return false;
+    size_t lb = open_of(ast, is);
+    if (lb == NO_TOKEN || (t > 0 && word(ast, t - 1, "&"))) return false;
     const KAstNode *fn = enclosing_fn(ast, t);
     if (!fn) return false;
     size_t close = closing_of(ast, lb, fn->end);
@@ -242,9 +270,19 @@ priv void put_text(Emit *e, Edit *ed, size_t *cnt, size_t a, size_t b, size_t at
     push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = skip, .text = text, .text_len = len });
 }
 
+/* the island to lower after `k` of the islands [0, n): the ones of one path (`bb[0][1]`) have the same
+ * anchor and open at the same place, and the last bracket, which holds the others, opens first */
+priv size_t outer_first(const KAst *ast, size_t k) {
+    size_t at = keel_buffer_KIsland_ptr(&ast->islands, k)->anchor, first = k, last = k;
+    while (first > 0 && keel_buffer_KIsland_ptr(&ast->islands, first - 1)->anchor == at) first--;
+    while (last + 1 < ast->islands.len && keel_buffer_KIsland_ptr(&ast->islands, last + 1)->anchor == at) last++;
+    return last - (k - first);
+}
+
 void edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
-    for (size_t k = 0; k < ast->islands.len; k++) {
+    for (size_t step = 0; step < ast->islands.len; step++) {
+        size_t k = outer_first(ast, step);
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         if (is->anchor < fn->first || is->anchor >= fn->end) continue;
         Sugar s;

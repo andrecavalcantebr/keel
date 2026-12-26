@@ -3,8 +3,8 @@
 #define KEEL_KEEL_SLICE_STORAGE_KISLAND_TYPE_H
 
 #include "keel.type.h"
-#include "storage.type.h"
 
+typedef struct storage_KIsland storage_KIsland;
 #line 19 "keel/slice.k"
 typedef struct keel_slice_storage_KIsland { size_t len; storage_KIsland *ptr; } keel_slice_storage_KIsland;
 

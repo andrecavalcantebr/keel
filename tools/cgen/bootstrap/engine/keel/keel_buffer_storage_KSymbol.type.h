@@ -3,8 +3,8 @@
 #define KEEL_KEEL_BUFFER_STORAGE_KSYMBOL_TYPE_H
 
 #include "keel.type.h"
-#include "storage.type.h"
 
+typedef struct storage_KSymbol storage_KSymbol;
 #line 19 "keel/buffer.k"
 typedef struct keel_buffer_storage_KSymbol { size_t cap, len; storage_KSymbol *ptr; } keel_buffer_storage_KSymbol;
 

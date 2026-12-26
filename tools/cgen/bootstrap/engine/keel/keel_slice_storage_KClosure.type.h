@@ -3,8 +3,8 @@
 #define KEEL_KEEL_SLICE_STORAGE_KCLOSURE_TYPE_H
 
 #include "keel.type.h"
-#include "storage.type.h"
 
+typedef struct storage_KClosure storage_KClosure;
 #line 19 "keel/slice.k"
 typedef struct keel_slice_storage_KClosure { size_t len; storage_KClosure *ptr; } keel_slice_storage_KClosure;
 

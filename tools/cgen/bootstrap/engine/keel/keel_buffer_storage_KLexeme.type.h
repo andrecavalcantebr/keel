@@ -3,8 +3,8 @@
 #define KEEL_KEEL_BUFFER_STORAGE_KLEXEME_TYPE_H
 
 #include "keel.type.h"
-#include "storage.type.h"
 
+typedef struct storage_KLexeme storage_KLexeme;
 #line 19 "keel/buffer.k"
 typedef struct keel_buffer_storage_KLexeme { size_t cap, len; storage_KLexeme *ptr; } keel_buffer_storage_KLexeme;
 

@@ -3,8 +3,8 @@
 #define KEEL_KEEL_BUFFER_STORAGE_KINSTANCEUSE_TYPE_H
 
 #include "keel.type.h"
-#include "storage.type.h"
 
+typedef struct storage_KInstanceUse storage_KInstanceUse;
 #line 19 "keel/buffer.k"
 typedef struct keel_buffer_storage_KInstanceUse { size_t cap, len; storage_KInstanceUse *ptr; } keel_buffer_storage_KInstanceUse;
 

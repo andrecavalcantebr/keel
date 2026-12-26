@@ -83,7 +83,8 @@ kgen: $(GENKDIR)/.stamp
 # objects of a module the stage 0 just rewrote are not rebuilt until the next `make`
 $(kgen_c): $(GENKDIR)/.stamp ;
 ifeq ($(HAVE_STAGE0),yes)
-$(GENKDIR)/.stamp: kgen.sh $(ksources) $(shell find $(BASEDIR) -name '*.k')
+# the stage 0 itself too, through the links: another one may write another C
+$(GENKDIR)/.stamp: kgen.sh $(ksources) $(shell find $(BASEDIR) -name '*.k') $(realpath $(shell command -v $(STAGE0)))
 	sh kgen.sh $(STAGE0) $(GENKDIR)
 	@touch $@
 else

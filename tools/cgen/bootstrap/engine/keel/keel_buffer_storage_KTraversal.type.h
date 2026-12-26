@@ -3,8 +3,8 @@
 #define KEEL_KEEL_BUFFER_STORAGE_KTRAVERSAL_TYPE_H
 
 #include "keel.type.h"
-#include "storage.type.h"
 
+typedef struct storage_KTraversal storage_KTraversal;
 #line 19 "keel/buffer.k"
 typedef struct keel_buffer_storage_KTraversal { size_t cap, len; storage_KTraversal *ptr; } keel_buffer_storage_KTraversal;
 

@@ -3,8 +3,8 @@
 #define KEEL_KEEL_BUFFER_STORAGE_KISLAND_TYPE_H
 
 #include "keel.type.h"
-#include "storage.type.h"
 
+typedef struct storage_KIsland storage_KIsland;
 #line 19 "keel/buffer.k"
 typedef struct keel_buffer_storage_KIsland { size_t cap, len; storage_KIsland *ptr; } keel_buffer_storage_KIsland;
 

@@ -3,8 +3,8 @@
 #define KEEL_KEEL_SLICE_STORAGE_KTRAVERSAL_TYPE_H
 
 #include "keel.type.h"
-#include "storage.type.h"
 
+typedef struct storage_KTraversal storage_KTraversal;
 #line 19 "keel/slice.k"
 typedef struct keel_slice_storage_KTraversal { size_t len; storage_KTraversal *ptr; } keel_slice_storage_KTraversal;
 

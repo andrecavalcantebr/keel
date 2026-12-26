@@ -68,6 +68,7 @@ o git. A próxima letra livre é **U**; letra usada não se repete.
 | :-- | :-- | :-- |
 | [G](G-macro-de-recursos-tarde-demais.md): macro de teste de recursos sai tarde demais | emissor | estudo futuro |
 | [S](S-travessia-de-array-em-campo.md): `foreach` sobre um `array` guardado num campo | limite do emissor | texto do backend |
+| [U](U-papeis-no-corpo-do-generico.md): o corpo de um genérico não é conferido contra os papéis | diagnóstico | decisão sobre a regra |
 
 ## Recusados, adiados ou não reproduzidos
 

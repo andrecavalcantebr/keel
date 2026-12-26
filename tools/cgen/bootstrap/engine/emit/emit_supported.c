@@ -63,6 +63,54 @@ static bool emit_supported_refuse_island(Emit *e, const KIsland *is) {
 }
 
 
+static bool emit_supported_construction_handled(Emit *e, const KIsland *is) {
+    const KAst *ast = e->ast;
+    return emit_arrays_handles_array(ast, is) || emit_traversals_handles_foreach(ast, is) ||
+           emit_indexing_handles_index(ast, is) || emit_constexpr_block_handles_constblock(ast, is) ||
+           emit_defers_handles_defer(e, is) || emit_uses_handles_implicit_init(ast, is) || emit_uses_handles_ref(ast, is) ||
+           emit_elses_handles_else(ast, is) || emit_subscript_handles_subscript(ast, is) || emit_matches_handles_match(ast, is) ||
+           emit_parallels_handles_parallel(e, is) || emit_parallels_handles_worker_exit(ast, is) ||
+           is->kind == K_ISLAND_EXTENT || emit_extents_handles_column(ast, is);
+}
+
+
+
+static bool emit_supported_array_is_c(const KAst *ast, const KIsland *is) {
+    if (is->kind == K_ISLAND_ARRAY) return true;
+    if (is->kind != K_ISLAND_ARRAY_INDEX) return false;
+    size_t depth = 0;
+    for (size_t i = is->anchor + 1; i < ast->tokens.len; i++) {
+        KToken t = emit_shared_tok(ast, i);
+        if (emit_shared_text_is(t, "[") || emit_shared_text_is(t, "(") || emit_shared_text_is(t, "{")) depth++;
+        else if (emit_shared_text_is(t, "]") || emit_shared_text_is(t, ")") || emit_shared_text_is(t, "}")) {
+            if (depth <= 1) return true;
+            depth--;
+        }
+        else if (depth == 1 && emit_shared_text_is(t, ",")) return false;
+    }
+    return true;
+}
+
+
+
+bool emit_supported_instance_constructions(Emit *e) {
+    const KAst *ast = e->ast;
+    (void)emit_shared_take_cap(e);
+    for (size_t i = 0; i < ast->islands.len; i++) {
+        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
+        if (is->kind == K_ISLAND_TYPE || is->kind == K_ISLAND_NAME || is->kind == K_ISLAND_CALL) continue;
+        bool ours = false;
+        for (size_t k = 0; k < ast->nodes.len && !ours; k++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+            ours = n->kind == K_AST_FUNCTION && n->body_first != SIZE_MAX && is->anchor >= n->body_first && is->anchor < n->end &&
+                   !emit_decls_skip(e, n);
+        }
+        if (ours && !emit_supported_construction_handled(e, is) && !emit_supported_array_is_c(ast, is)) return emit_supported_refuse_island(e, is);
+    }
+    return true;
+}
+
+
 
 
 
@@ -72,14 +120,7 @@ static bool emit_supported_islands_supported(Emit *e) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (emit_supported_island_out(ast, is)) continue;
         if (is->kind != K_ISLAND_TYPE && is->kind != K_ISLAND_NAME && is->kind != K_ISLAND_CALL) {
-
-
-            if (emit_arrays_handles_array(ast, is) || emit_traversals_handles_foreach(ast, is) ||
-                emit_indexing_handles_index(ast, is) || emit_constexpr_block_handles_constblock(ast, is) ||
-                emit_defers_handles_defer(e, is) || emit_uses_handles_implicit_init(ast, is) || emit_uses_handles_ref(ast, is) ||
-                emit_elses_handles_else(ast, is) || emit_subscript_handles_subscript(ast, is) || emit_matches_handles_match(ast, is) ||
-                emit_parallels_handles_parallel(e, is) || emit_parallels_handles_worker_exit(ast, is) ||
-                is->kind == K_ISLAND_EXTENT || emit_extents_handles_column(ast, is)) continue;
+            if (emit_supported_construction_handled(e, is)) continue;
             return emit_supported_refuse_island(e, is);
         }
 

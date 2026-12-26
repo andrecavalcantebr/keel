@@ -1,36 +1,37 @@
 <!--
    FILE: H-tipo-e-conteiner-no-mesmo-modulo.md
-   DESC: achado H, tipo e contêiner dele por valor no mesmo módulo
+   DESC: achado H, o que resta: typedef de escalar e contêiner dele no mesmo módulo
    AUTHOR: Andre Cavalcante with AI Partner
    DATE: Dec, 2026
    LICENSE: CC BY-SA 4.0
 -->
 
-# H. Um tipo e um contêiner dele por valor no mesmo módulo
+# H. Um `typedef` de escalar e um contêiner dele no mesmo módulo
 
-**Situação:** aberto; o normativo e o golden divergem, e falta decidir.
-**Origem:** porte do cgen, 2026-12-25. **Conferido:** `4c01207a`.
+**Situação:** aberto; falta decidir. O caso de `struct` e `union` foi fechado em
+2026-12-25 com a declaração adiantada (backend §4.3.2, regra 2).
+**Origem:** porte do cgen, 2026-12-25.
 
 ```keel
-module st;
-import keel.buffer as buffer;
-pub typedef struct { int a; } KLex;
-pub typedef struct KTree { buffer.buffer KLex toks; int n; } KTree;
+module s3;
+import keel.slice as slice;
+pub typedef u32 Id;
+pub typedef struct { slice.slice Id items; } T;
 ```
 
 O cgen não diz nada, e o C gerado não compila:
 
 ```plain
-keel/buffer.k:19:55: error: unknown type name 'st_KLex'
+keel/slice.k:19:47: error: unknown type name 's3_Id'
 ```
 
-**Causa.** `st.type.h` inclui `keel_buffer_st_KLex.type.h`, que inclui de volta o
-`st.type.h`, já guardado. Não é `layout-cycle`: `buffer` guarda um `T *`.
+**Causa.** O C não tem declaração adiantada para um escalar, um `enum`, um ponteiro
+ou um vetor. O `.type.h` da instância inclui então o `s3.type.h`, que a inclui de
+volta.
 
-**Contorno.** O tipo em um módulo e o contêiner em outro, como `storage.k` e
-`tree.k` no motor do cgen.
+**Contorno.** O `typedef` em um módulo e o contêiner em outro.
 
-**A decidir.** O backend (§4.4, regra 3; §4.3.2, regra 2) manda escrever só a
-declaração adiantada do tipo que aparece por ponteiro. O cgen inclui o `.type.h`
-dele, e o `expected/` do golden 101 também (`coll_stack_stock_Item.type.h`).
-Seguir a regra muda o emissor e o golden.
+**A decidir.** O C11 aceita repetir um `typedef` idêntico, e o backend já se vale
+disso para os agregados (§4.3.1, regra 7). A instância pode escrever
+`typedef u32 s3_Id;` no lugar do `#include`. Muda o golden 091 e pede uma frase no
+backend. Um `enum` (`tags`) não tem essa saída.

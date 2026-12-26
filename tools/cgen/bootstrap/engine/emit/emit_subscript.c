@@ -59,6 +59,7 @@
 
 
 
+
 static bool emit_subscript_word(const KAst *ast, size_t i, const char *s) {
     return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
@@ -69,6 +70,15 @@ static bool emit_subscript_opens(const KAst *ast, size_t i) {
 
 static bool emit_subscript_closes(const KAst *ast, size_t i) {
     return emit_subscript_word(ast, i, ")") || emit_subscript_word(ast, i, "]") || emit_subscript_word(ast, i, "}");
+}
+
+
+
+static bool emit_subscript_postfix_after(const KAst *ast, size_t close) {
+    static const char *const ops[] = { ".", "->", "[", "(", "++", "--" };
+    for (size_t k = 0; k < sizeof ops / sizeof ops[0]; k++)
+        if (emit_subscript_word(ast, close + 1, ops[k])) return true;
+    return false;
 }
 
 
@@ -145,9 +155,8 @@ static bool emit_subscript_read_sugar(const KAst *ast, const KIsland *is, emit_s
     size_t t = is->anchor;
     if (!range && is->kind != K_ISLAND_INDEX) return false;
 
-    bool field = emit_subscript_word(ast, t + 1, "->") || emit_subscript_word(ast, t + 1, ".");
-    size_t lb = field ? t + 3 : t + 1;
-    if (field && !(t + 2 < ast->tokens.len && token_is_ident(emit_shared_tok(ast, t + 2)))) return false;
+    size_t lb = t + 1;
+    while ((emit_subscript_word(ast, lb, "->") || emit_subscript_word(ast, lb, ".")) && lb + 1 < ast->tokens.len && token_is_ident(emit_shared_tok(ast, lb + 1))) lb += 2;
     if (!emit_subscript_word(ast, lb, "[") || (t > 0 && emit_subscript_word(ast, t - 1, "&"))) return false;
     const KAstNode *fn = emit_subscript_enclosing_fn(ast, t);
     if (!fn) return false;
@@ -166,8 +175,6 @@ static bool emit_subscript_read_sugar(const KAst *ast, const KIsland *is, emit_s
     if (range != (dots != NO_TOKEN) || (range && commas)) return false;
     s->indices = commas + 1;
 
-    if (commas && field) return false;
-
     emit_subscript_Word w[MAX_WORDS];
     size_t nw = emit_subscript_detail_words(ast, is, w);
     if (nw == NO_WORDS || nw == 0) return false;
@@ -176,7 +183,7 @@ static bool emit_subscript_read_sugar(const KAst *ast, const KIsland *is, emit_s
     s->addr = nw > 1 && emit_subscript_is_addr(w[nw - 1]);
     if (s->addr) nw--;
 
-    if (field && !s->dim) return false;
+    if (s->dim && lb > t + 3) return false;
     s->verb = w[0];
     s->open = lb;
     s->close = close;
@@ -252,6 +259,7 @@ void emit_subscript_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_
         size_t name = emit_shared_tok_off(ast, t);
         size_t open = emit_shared_tok_off(ast, s.open), close = emit_shared_tok_off(ast, s.close);
 
+        bool wrap = is->kind == K_ISLAND_INDEX && emit_subscript_postfix_after(ast, s.close);
         if (is->kind == K_ISLAND_INDEX && s.indices > 1) {
 
 
@@ -263,22 +271,22 @@ void emit_subscript_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_
             do { tmp[n++] = (char)('0' + v % 10); v /= 10; } while (v > 0 && n < sizeof tmp);
             for (size_t q = 0; q < n; q++) lit[ll++] = tmp[n - 1 - q];
             memcpy(lit + ll, "]){", 3); ll += 3;
-            emit_subscript_put_text(e, ed, cnt, a, b, name, 0, "*", 1);
+            emit_subscript_put_text(e, ed, cnt, a, b, name, 0, wrap ? "(*" : "*", wrap ? 2 : 1);
             emit_subscript_put_text(e, ed, cnt, a, b, name, 0, s.verb.p, s.verb.n);
             emit_subscript_put_text(e, ed, cnt, a, b, name, 0, "(", 1);
             if (s.addr) emit_subscript_put_text(e, ed, cnt, a, b, name, 0, "&", 1);
             emit_subscript_put_text(e, ed, cnt, a, b, open, 1, lit, ll);
-            emit_subscript_put_text(e, ed, cnt, a, b, close, 1, "})", 2);
+            emit_subscript_put_text(e, ed, cnt, a, b, close, 1, wrap ? "}))" : "})", wrap ? 3 : 2);
             continue;
         }
         if (is->kind == K_ISLAND_INDEX) {
 
-            emit_subscript_put_text(e, ed, cnt, a, b, name, 0, "*", 1);
+            emit_subscript_put_text(e, ed, cnt, a, b, name, 0, wrap ? "(*" : "*", wrap ? 2 : 1);
             emit_subscript_put_text(e, ed, cnt, a, b, name, 0, s.verb.p, s.verb.n);
             emit_subscript_put_text(e, ed, cnt, a, b, name, 0, "(", 1);
             if (s.addr) emit_subscript_put_text(e, ed, cnt, a, b, name, 0, "&", 1);
             emit_subscript_put_text(e, ed, cnt, a, b, open, 1, ", ", 2);
-            emit_subscript_put_text(e, ed, cnt, a, b, close, 1, ")", 1);
+            emit_subscript_put_text(e, ed, cnt, a, b, close, 1, wrap ? "))" : ")", wrap ? 2 : 1);
             continue;
         }
 
@@ -318,7 +326,7 @@ void emit_subscript_edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_
             } else emit_subscript_put_text(e, ed, cnt, a, b, dots_end, 0, s.length.p, s.length.n);
             emit_subscript_put_text(e, ed, cnt, a, b, dots_end, 0, "(", 1);
             if (s.addr) emit_subscript_put_text(e, ed, cnt, a, b, dots_end, 0, "&", 1);
-            emit_subscript_push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TOKS, .at = dots_end, .skip = 0, .tok_a = t, .tok_b = t + 1 });
+            emit_subscript_push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TOKS, .at = dots_end, .skip = 0, .tok_a = t, .tok_b = s.open });
             if (s.dim) {
 
                 size_t dl = 0;

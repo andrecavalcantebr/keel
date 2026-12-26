@@ -154,6 +154,11 @@ priv bool parses_as_declarator(const KLexer *lx, KToken from) {
  *                     also parses, reading the two groups as suffixes)
  *                     — fp wins, and the '(' opens a nested declarator
  *
+ * One group is never a later start: the one after a nested declarator is its
+ * parameters, even when they read as a name in parentheses
+ *
+ *   T (*fp)(i32);     `(i32)` parses, naming `i32` — fp wins
+ *
  * Returns the empty token when nothing in range parses; the caller then
  * has a declaration this production does not describe. */
 pub KToken find_start(const KLexer *lx, KToken first, const char *limit) {
@@ -167,6 +172,7 @@ pub KToken find_start(const KLexer *lx, KToken first, const char *limit) {
     KToken tok = lexer.next(&scout, &pp);
     KToken best = { 0, NULL };
     int depth = 0;
+    bool pointer_group = false;   /* `best` opens a nested declarator, `(*fp)` */
 
     while (tok.len != 0 && (limit == NULL || tok.ptr < limit)) {
         if (depth == 0) {
@@ -179,7 +185,12 @@ pub KToken find_start(const KLexer *lx, KToken first, const char *limit) {
                 token.is_punct(tok, "=") || byref_tail(&scout, tok)) break;
             /* Latest wins: the specifier is maximal, so of two starts
                that both parse, the declarator is the later one. */
-            if (parses_as_declarator(lx, tok)) best = tok;
+            bool group = token.is_punct(tok, "(");
+            if (!(group && pointer_group) && parses_as_declarator(lx, tok)) {
+                best = tok;
+                KLexer peek = scout;
+                pointer_group = group && token.is_punct(lexer.next(&peek, &pp), "*");
+            }
         }
         if (token.is_punct(tok, "(") || token.is_punct(tok, "[") ||
             token.is_punct(tok, "{")) depth++;

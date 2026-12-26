@@ -20,6 +20,7 @@ import emit.lines;
 import emit.mangle;
 import emit.shared;
 import emit.supported;
+import emit.use_paths;
 import emit.uses;
 import emit.writer;
 import_c "engine/emit/emit_types.h";
@@ -231,7 +232,7 @@ priv void emit_header(Emit *e, KEmitFile which) {
         if (!c23) raw(e, "#include <stdbool.h>\n#include <assert.h>\n");
     } else if (type_file) {
         raw(e, "#include \"keel.type.h\"\n");
-        if (!e->inst) emit.uses.type_h_includes(e);
+        if (!e->inst && emit.uses.type_h_includes(e)) block = false;   /* its blank came before the declarations */
     } else {
         raw(e, "#include \""); raw_slice(e, type_path); raw(e, "\"\n");
         if (e->inst && emit.decls.uses_share(e)) { raw(e, "#include \""); raw_slice(e, own_type); raw(e, "\"\n"); }
@@ -247,7 +248,7 @@ priv void emit_header(Emit *e, KEmitFile which) {
 pub void instance_h(Emit *e) { emit_header(e, K_EMIT_H); }
 
 /* The .c of an instance compiled by itself (cgen design §2.8): its .h, then the
- * bodies of its `pub` functions without `inline`, each from the generic source */
+ * bodies of its functions without `inline`, each from the generic source */
 pub void instance_c(Emit *e) {
     char c_buf[NAME_CAP], h_buf[NAME_CAP];
     keel_slice_char c_path = fit(e, c_buf, emit.mangle.instance_path(e->inst->module, k_emit_unit(e->inst), ".c", (keel_slice_char){ NAME_CAP, c_buf }));
@@ -259,11 +260,13 @@ pub void instance_c(Emit *e) {
     raw_slice(e, e->src_path);
     raw(e, e->opt.c23 ? " by cgen, C23 profile. */\n" : " by cgen, C11 profile. */\n");
     raw(e, "#include \""); raw_slice(e, h_path); raw(e, "\"\n");
-    for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
-        const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (emit.decls.skip(e, n) || !n->is_public || n->is_inline || n->body_first == SIZE_MAX) continue;
-        emit.lines.emit_range(e, emit.shared.line_start(e, emit.shared.first_off(e, n)), emit.shared.line_end(e, emit.shared.last_end(e, n)), K_EMIT_C);
+    Includes s = { .n = 0 };
+    emit.uses.unit_includes(e, &s, NULL, 0);
+    emit.uses.sort_includes(&s);
+    for (size_t k = 0; k < s.n && e->ok; k++) {
+        if (s.len[k] != h_path.len || memcmp(s.path[k], h_path.ptr, h_path.len) != 0) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
     }
+    emit.instances.out_of_line(e);
 }
 
 /* The .c: every source line, in order. A line of a construction that does not
@@ -414,7 +417,7 @@ pub const char *limit_text(size_t code) {
 }
 
 /* the site of the refusal, for the message: line and column of its first token */
-priv void say_refusal(Emit *e, KEmitRefusal *r) {
+pub void say_refusal(Emit *e, KEmitRefusal *r) {
     if (!r || e->refuse_tok == SIZE_MAX) return;
     KToken t = emit.shared.tok(e->ast, e->refuse_tok);
     size_t off = emit.shared.tok_off(e->ast, e->refuse_tok);

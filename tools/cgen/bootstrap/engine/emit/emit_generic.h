@@ -10,7 +10,9 @@ bool emit_generic_module_is_generic(const KAst *ast);
 bool emit_generic_over_protocol(const KAst *ast, const KAstNode *n);
 #line 99 "emit/generic.k"
 bool emit_generic_generic_out(const KAst *ast, const KAstNode *n);
-#line 122 "emit/generic.k"
+#line 123 "emit/generic.k"
+bool emit_generic_names_modifier(const KAst *ast, KToken t);
+#line 157 "emit/generic.k"
 bool emit_generic_other_modifier(const Emit *e, const KAstNode *n);
 
 #endif /* EMIT_EMIT_GENERIC_H */

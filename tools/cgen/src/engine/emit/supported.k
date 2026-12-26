@@ -44,6 +44,54 @@ priv bool refuse_island(Emit *e, const KIsland *is) {
     return false;
 }
 
+/* a construction a file of its own lowers answers for its kind */
+priv bool construction_handled(Emit *e, const KIsland *is) {
+    const KAst *ast = e->ast;
+    return emit.arrays.handles_array(ast, is) || emit.traversals.handles_foreach(ast, is) ||
+           emit.indexing.handles_index(ast, is) || emit.constexpr_block.handles_constblock(ast, is) ||
+           emit.defers.handles_defer(e, is) || emit.uses.handles_implicit_init(ast, is) || emit.uses.handles_ref(ast, is) ||
+           emit.elses.handles_else(ast, is) || emit.subscript.handles_subscript(ast, is) || emit.matches.handles_match(ast, is) ||
+           emit.parallels.handles_parallel(e, is) || emit.parallels.handles_worker_exit(ast, is) ||
+           is->kind == K_ISLAND_EXTENT || emit.extents.handles_column(ast, is);
+}
+
+/* an `array`, or an index of one with a bracket for each index (`v[i][j]`): C has the syntax, and the
+ * text as written is right; `v[i, j]` would be C's comma */
+priv bool array_is_c(const KAst *ast, const KIsland *is) {
+    if (is->kind == K_ISLAND_ARRAY) return true;
+    if (is->kind != K_ISLAND_ARRAY_INDEX) return false;
+    size_t depth = 0;
+    for (size_t i = is->anchor + 1; i < ast->tokens.len; i++) {
+        KToken t = emit.shared.tok(ast, i);
+        if (emit.shared.text_is(t, "[") || emit.shared.text_is(t, "(") || emit.shared.text_is(t, "{")) depth++;
+        else if (emit.shared.text_is(t, "]") || emit.shared.text_is(t, ")") || emit.shared.text_is(t, "}")) {
+            if (depth <= 1) return true;
+            depth--;
+        }
+        else if (depth == 1 && emit.shared.text_is(t, ",")) return false;
+    }
+    return true;
+}
+
+/* Whether each construction in the bodies of the instance (e->inst) is one the emitter lowers:
+ * the other ones would go to C as written. */
+bool instance_constructions(Emit *e) {
+    const KAst *ast = e->ast;
+    (void)emit.shared.take_cap(e);
+    for (size_t i = 0; i < ast->islands.len; i++) {
+        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
+        if (is->kind == K_ISLAND_TYPE || is->kind == K_ISLAND_NAME || is->kind == K_ISLAND_CALL) continue;
+        bool ours = false;
+        for (size_t k = 0; k < ast->nodes.len && !ours; k++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+            ours = n->kind == K_AST_FUNCTION && n->body_first != SIZE_MAX && is->anchor >= n->body_first && is->anchor < n->end &&
+                   !emit.decls.skip(e, n);
+        }
+        if (ours && !construction_handled(e, is) && !array_is_c(ast, is)) return refuse_island(e, is);
+    }
+    return true;
+}
+
 /* Whether the islands of the module are the ones a rename covers: a type,
  * a name or a call whose detail is `<name>[/arity] → <symbol>` and whose name
  * is declared by this module. Any other island is a construction that needs
@@ -54,14 +102,7 @@ priv bool islands_supported(Emit *e) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (island_out(ast, is)) continue;   /* in a declaration of the instance */
         if (is->kind != K_ISLAND_TYPE && is->kind != K_ISLAND_NAME && is->kind != K_ISLAND_CALL) {
-            /* a construction a file of its own lowers answers for its kind; the
-             * rename check below does not apply to it */
-            if (emit.arrays.handles_array(ast, is) || emit.traversals.handles_foreach(ast, is) ||
-                emit.indexing.handles_index(ast, is) || emit.constexpr_block.handles_constblock(ast, is) ||
-                emit.defers.handles_defer(e, is) || emit.uses.handles_implicit_init(ast, is) || emit.uses.handles_ref(ast, is) ||
-                emit.elses.handles_else(ast, is) || emit.subscript.handles_subscript(ast, is) || emit.matches.handles_match(ast, is) ||
-                emit.parallels.handles_parallel(e, is) || emit.parallels.handles_worker_exit(ast, is) ||
-                is->kind == K_ISLAND_EXTENT || emit.extents.handles_column(ast, is)) continue;
+            if (construction_handled(e, is)) continue;
             return refuse_island(e, is);
         }
         /* a name another module declares: renamed by its island (uses.k) */

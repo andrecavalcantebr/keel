@@ -16,17 +16,21 @@ bool emit_uses_handles_ref(const KAst *ast, const KIsland *is);
 void emit_uses_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt);
 #line 470 "emit/uses.k"
 int emit_uses_range_use(const KAst *ast, size_t i, KRangeUse *r);
-#line 503 "emit/uses.k"
+#line 513 "emit/uses.k"
 void emit_uses_h_forward_decls(Emit *e);
-#line 551 "emit/uses.k"
+#line 561 "emit/uses.k"
 void emit_uses_h_type_includes(Emit *e);
-#line 632 "emit/uses.k"
-void emit_uses_use_includes(Emit *e);
 #line 696 "emit/uses.k"
+void emit_uses_unit_includes(Emit *e, Includes *s, const char *self, size_t sl);
+#line 742 "emit/uses.k"
+void emit_uses_sort_includes(Includes *s);
+#line 755 "emit/uses.k"
+void emit_uses_use_includes(Emit *e);
+#line 778 "emit/uses.k"
 bool emit_uses_h_body_includes(Emit *e);
-#line 747 "emit/uses.k"
-void emit_uses_type_h_includes(Emit *e);
-#line 785 "emit/uses.k"
+#line 825 "emit/uses.k"
+bool emit_uses_type_h_includes(Emit *e);
+#line 892 "emit/uses.k"
 void emit_uses_instance_type_includes(Emit *e);
 
 #endif /* EMIT_EMIT_USES_H */

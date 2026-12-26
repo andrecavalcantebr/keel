@@ -4,13 +4,15 @@
 
 #include "emit/emit_files.type.h"
 
-#line 247 "emit/files.k"
+#line 248 "emit/files.k"
 void emit_files_instance_h(Emit *e);
-#line 251 "emit/files.k"
+#line 252 "emit/files.k"
 void emit_files_instance_c(Emit *e);
-#line 391 "emit/files.k"
+#line 394 "emit/files.k"
 const char *emit_files_limit_text(size_t code);
-#line 428 "emit/files.k"
+#line 420 "emit/files.k"
+void emit_files_say_refusal(Emit *e, KEmitRefusal *r);
+#line 431 "emit/files.k"
 size_t emit_files_file(const KAst *ast, keel_slice_char mod_name, keel_slice_char src_path,
                    KEmitFile which, KEmitOptions opt, keel_slice_char out);
 

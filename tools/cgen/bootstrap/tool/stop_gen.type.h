@@ -23,5 +23,12 @@ typedef struct stop_gen_Written {
     const KModule *seen[WRITTEN_CAP];
     size_t n;
 } stop_gen_Written;
+#line 370 "stop_gen.k"
+#define EMITTED_CAP 512
+#line 373 "stop_gen.k"
+typedef struct stop_gen_Emitted {
+    const char *symbol[EMITTED_CAP]; size_t len[EMITTED_CAP]; size_t n;
+    const KAst *waiting[EMITTED_CAP]; size_t waiting_n;
+} stop_gen_Emitted;
 
 #endif /* STOP_GEN_TYPE_H */

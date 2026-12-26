@@ -80,6 +80,12 @@ pub bool decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
             }
         }
     }
+    if (n->kind == K_AST_TYPE && n->end >= 2 && emit.shared.text_is(emit.shared.tok(ast, n->end - 2), "byref") && n->end - 2 > n->name_first) {
+        /* `typedef X name byref;`: the word is keel's, and leaves with the blanks before it */
+        size_t from = emit.shared.tok_end(ast, n->end - 3), to = emit.shared.tok_end(ast, n->end - 2);
+        if (from >= a && from < b)
+            emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = from, .skip = to - from, .name_tok = 0, .is_type = false });
+    }
     if (n->kind == K_AST_TYPE && emit.shared.is_extent(ast, n)) {
         size_t before = *cnt;
         emit.extents.edits_extent(e, n, a, b, ed, cnt);
@@ -110,7 +116,7 @@ pub bool decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
         if (n->kind == K_AST_TYPE) {
             /* only the declarator is a module name; the members are not */
             size_t k = n->first + (emit.shared.is_visibility(emit.shared.tok(ast, n->first)) ? 1 : 0);
-            if (k + 2 < n->end && emit.shared.text_is(emit.shared.tok(ast, k), "typedef") && emit.shared.text_is(emit.shared.tok(ast, k + 1), "struct") &&
+            if (k + 2 < n->end && emit.shared.text_is(emit.shared.tok(ast, k), "typedef") && (emit.shared.text_is(emit.shared.tok(ast, k + 1), "struct") || emit.shared.text_is(emit.shared.tok(ast, k + 1), "union")) &&
                 emit.shared.text_is(emit.shared.tok(ast, k + 2), "{") && n->name_first < n->name_end && first_of_span(ast, n)) {
                 size_t at = emit.shared.tok_end(ast, k + 1);
                 if (at >= a && at < b)

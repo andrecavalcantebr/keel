@@ -107,6 +107,104 @@ size_t header_of_instance(const KAst *ast, const char *sym, size_t len, const ch
     return pl <= cap ? pl : 0;
 }
 
+/* the modules a file reaches: the ones it imports, and what those import (spec §4.1, rule 8),
+ * nearest first; the number written into `seen` */
+priv size_t reachable_modules(const KAst *ast, const KModule **seen, size_t cap) {
+    size_t ns = 0;
+    for (size_t at = 0; ; at++) {
+        const KAst *from = at == 0 ? ast : seen[at - 1]->ast;
+        for (size_t i = 0; from && from->symbols && i < from->symbols->len && ns < cap; i++) {
+            const KSymbol *q = keel_buffer_KSymbol_ptr(from->symbols, i);
+            if (q->kind != K_SYM_MODULE || !q->origin) continue;
+            bool dup = false;
+            for (size_t k = 0; k < ns; k++) if (seen[k] == q->origin) dup = true;
+            if (!dup) seen[ns++] = q->origin;
+        }
+        if (at >= ns) return ns;
+    }
+}
+
+/* whether the module declares a type with the name `t` */
+priv bool declares_type(const KAst *ast, KToken t) {
+    for (size_t k = 0; k < ast->nodes.len; k++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+        if (n->kind != K_AST_TYPE || n->name_first >= n->name_end) continue;
+        KToken d = emit.shared.tok(ast, n->name_first);
+        if (d.len == t.len && memcmp(d.ptr, t.ptr, t.len) == 0) return true;
+    }
+    return false;
+}
+
+/* `struct <tag>` or `union <tag>`, when the declaration `n` of module `mod` is a `typedef` whose
+ * declarator names the aggregate itself (`typedef struct { … } P;`, `typedef struct P P;`);
+ * 0 for a pointer, an array, a scalar, an enum, or an instance */
+priv size_t aggregate_of(const KAst *ast, keel_slice_char mod, const KAstNode *n, char *out, size_t cap) {
+    size_t k = n->first + (emit.shared.is_visibility(emit.shared.tok(ast, n->first)) ? 1 : 0);
+    if (k + 3 >= n->end || !emit.shared.text_is(emit.shared.tok(ast, k), "typedef")) return 0;
+    KToken word = emit.shared.tok(ast, k + 1), tag = emit.shared.tok(ast, k + 2);
+    if (!emit.shared.text_is(word, "struct") && !emit.shared.text_is(word, "union")) return 0;
+    /* the declarator is the bare name: what comes before it is the `}`, the tag or a comma */
+    KToken before = emit.shared.tok(ast, n->name_first - 1), after = emit.shared.tok(ast, n->name_first + 1);
+    if (!emit.shared.text_is(before, "}") && !emit.shared.text_is(before, ",") && n->name_first != k + 3) return 0;
+    if (!emit.shared.text_is(after, ";") && !emit.shared.text_is(after, ",")) return 0;
+    bool renamed = true;
+    if (emit.shared.text_is(tag, "{")) {
+        /* the tag of a struct without one is the first declarator's name (backend §2.1, rule 6) */
+        const KAstNode *first = n;
+        for (size_t q = 0; q < ast->nodes.len; q++) {
+            const KAstNode *d = keel_buffer_KAstNode_ptr(&ast->nodes, q);
+            if (d->first == n->first && d->name_first < d->name_end) { first = d; break; }
+        }
+        tag = emit.shared.tok(ast, first->name_first);
+    } else {
+        renamed = declares_type(ast, tag);   /* a tag of C keeps its name */
+    }
+    if (word.len + 1 > cap) return 0;
+    memcpy(out, word.ptr, word.len);
+    out[word.len] = ' ';
+    size_t at = word.len + 1;
+    if (!renamed) {
+        if (at + tag.len > cap) return 0;
+        memcpy(out + at, tag.ptr, tag.len);
+        return at + tag.len;
+    }
+    size_t tl = emit.mangle.decl(mod, (keel_slice_char){ tag.len, (char *)tag.ptr }, true, (keel_slice_char){ cap - at, out + at });
+    return tl <= cap - at ? at + tl : 0;
+}
+
+/* The aggregate behind the type `sym`, as the declaration ahead writes it (`struct geom_Point`,
+ * for `typedef struct geom_Point geom_Point;`), or 0 when C has none for it: a type held only by
+ * pointer takes that declaration, and not the include of its .type.h (backend §4.3.2, rule 2). */
+size_t declared_ahead(const KAst *ast, const char *sym, size_t len, char *out, size_t cap) {
+    for (size_t c = 0; c < ast->closure.len; c++) {   /* an instance of a modifier is a struct with its own symbol */
+        const KClosure *k = keel_buffer_KClosure_ptr(&ast->closure, c);
+        if (k->kind != K_CLOSURE_INSTANCE || !k->modifier.len || k->symbol_len != len || memcmp(k->symbol, sym, len) != 0) continue;
+        if (len + 7 > cap) return 0;
+        memcpy(out, "struct ", 7);
+        memcpy(out + 7, sym, len);
+        return len + 7;
+    }
+    const KModule *mods[65];
+    char own_buf[NAME_CAP];
+    KModule self = { .name = import_name(ast, keel_buffer_KAstNode_ptr(&ast->nodes, ast->module), own_buf, sizeof own_buf), .ast = ast };
+    mods[0] = &self;
+    size_t nm = 1 + reachable_modules(ast, mods + 1, 64);
+    for (size_t q = 0; q < nm; q++) {
+        const KAst *m = mods[q]->ast;
+        char ms[NAME_CAP];
+        size_t ml = m && mods[q]->name.len ? emit.mangle.module_name(mods[q]->name, (keel_slice_char){ sizeof ms, ms }) : 0;
+        if (!ml || ml > sizeof ms || !prefix_of(sym, len, ms, ml)) continue;
+        for (size_t k = 0; k < m->nodes.len; k++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&m->nodes, k);
+            if (n->kind != K_AST_TYPE || n->name_first >= n->name_end || emit.generic.generic_out(m, n)) continue;
+            KToken t = emit.shared.tok(m, n->name_first);
+            ml = emit.mangle.decl(mods[q]->name, (keel_slice_char){ t.len, (char *)t.ptr }, true, (keel_slice_char){ sizeof ms, ms });
+            if (ml == len && memcmp(ms, sym, len) == 0) return aggregate_of(m, mods[q]->name, n, out, cap);
+        }
+    }
+    return 0;
+}
+
 /* The header a symbol of another module lives in, with extension `ext`: its
  * instance's, or the imported module's whose symbol prefixes it (the longest).
  * Its length in path, 0 when none (the prelude's names are everywhere). */
@@ -145,28 +243,8 @@ size_t header_of_module(const KAst *ast, const KModule *owner, const char *sym, 
            turns up new modules) and match the mangled prefix the same way
            the direct-imports loop above does. */
         const KModule *seen[64];
-        size_t ns = 0;
-        for (size_t i = 0; ast->symbols && i < ast->symbols->len && ns < 64; i++) {
-            const KSymbol *q = keel_buffer_KSymbol_ptr(ast->symbols, i);
-            if (q->kind != K_SYM_MODULE || !q->origin) continue;
-            bool dup = false;
-            for (size_t k = 0; k < ns; k++) if (seen[k] == q->origin) dup = true;
-            if (!dup) seen[ns++] = q->origin;
-        }
-        for (size_t qi = 0; qi < ns; qi++) {
-            const KAst *ma = seen[qi]->ast;
-            if (!ma || !ma->symbols) continue;
-            for (size_t i = 0; i < ma->symbols->len; i++) {
-                const KSymbol *q = keel_buffer_KSymbol_ptr(ma->symbols, i);
-                if (q->kind != K_SYM_MODULE || !q->origin) continue;
-                consider_module(q->origin->name, sym, len, &best, best_name, &best_len);
-                if (ns < 64) {
-                    bool dup = false;
-                    for (size_t k = 0; k < ns; k++) if (seen[k] == q->origin) dup = true;
-                    if (!dup) seen[ns++] = q->origin;
-                }
-            }
-        }
+        size_t ns = reachable_modules(ast, seen, 64);
+        for (size_t k = 0; k < ns; k++) consider_module(seen[k]->name, sym, len, &best, best_name, &best_len);
     }
     if (!best) return 0;
     /* a generic module's symbol that none of its declarations has: one of its instances */

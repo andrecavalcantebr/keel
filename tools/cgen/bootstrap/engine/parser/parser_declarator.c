@@ -163,6 +163,11 @@ static bool parser_declarator_parses_as_declarator(const KLexer *lx, KToken from
 
 
 
+
+
+
+
+
 KToken parser_declarator_find_start(const KLexer *lx, KToken first, const char *limit) {
     keel_slice_char rest = {
         (size_t)((lx->source.ptr + lx->source.len) - first.ptr), first.ptr
@@ -174,6 +179,7 @@ KToken parser_declarator_find_start(const KLexer *lx, KToken first, const char *
     KToken tok = lexer_next(&scout, &pp);
     KToken best = { 0, NULL };
     int depth = 0;
+    bool pointer_group = false;
 
     while (tok.len != 0 && (limit == NULL || tok.ptr < limit)) {
         if (depth == 0) {
@@ -186,7 +192,12 @@ KToken parser_declarator_find_start(const KLexer *lx, KToken first, const char *
                 token_is_punct(tok, "=") || parser_declarator_byref_tail(&scout, tok)) break;
 
 
-            if (parser_declarator_parses_as_declarator(lx, tok)) best = tok;
+            bool group = token_is_punct(tok, "(");
+            if (!(group && pointer_group) && parser_declarator_parses_as_declarator(lx, tok)) {
+                best = tok;
+                KLexer peek = scout;
+                pointer_group = group && token_is_punct(lexer_next(&peek, &pp), "*");
+            }
         }
         if (token_is_punct(tok, "(") || token_is_punct(tok, "[") ||
             token_is_punct(tok, "{")) depth++;

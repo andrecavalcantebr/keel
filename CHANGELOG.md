@@ -93,6 +93,51 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   compilador C recusava; e um campo chamado `array` (`bool array;`) deixa de
   ser lido como o marcador, que só vale no começo de um membro.
 
+- `v[i]` antes de um operador pós-fixo designa o elemento, como a spec manda
+  (§4.5, regra 1): `v[i].a` sai `(*ptr(v, i)).a`. Sem os parênteses, `v[i].a` não
+  compilava, e `v[i][j]` sobre um contêiner de ponteiros **lia `v[i + j][0]`, sem
+  aviso** (`test/cgen/cli/index_postfix.sh`).
+
+- Um tipo que aparece só por ponteiro sai com a declaração adiantada
+  (backend §4.3.2, regra 2). Na instância, ela substitui o `#include` do
+  `.type.h` do módulo do tipo, e um módulo pode declarar um `struct` e guardar por
+  valor um contêiner dele (achado H; golden 101). No `.type.h` do módulo, faltava
+  para um campo `lib.P *p` ou `buffer.buffer i32 *b`. A `union` anônima de um
+  `typedef` ganha a tag (backend §2.1, regra 6).
+
+- `unknown-argument-type` alcança o modificador qualificado, aninhado ou com mais
+  de um argumento, e os campos e `typedef` (achado J).
+
+- Uma função que cita dois modificadores do próprio módulo é escrita uma vez, na
+  instância do primeiro parâmetro; antes era chamada e não existia (achado L).
+
+- `x->campo[i]` e `x->campo[a..b]` sobre um contêiner guardado num campo, por
+  qualquer caminho de `.` e `->` (achado K, em parte).
+
+- `cursor-type-mismatch` confere também o `begin` de um módulo que especializa os
+  verbos (achado M).
+
+- `typedef i32 (*fn)(i32);` declara `fn`, e não `i32`; `typedef X nome byref;` não
+  leva mais a palavra `byref` ao C; e um campo ou `typedef` que começa por `const`
+  ou `volatile` tem o tipo traduzido.
+
+- O corpo sem `inline` de um genérico é traduzido, seja colocado por `instance`, seja
+  por `--instance`; saía como estava escrito no `.k` (achado O). O `.c` inclui o `.h`
+  do que esses corpos chamam, e o `--instance` escreve também as funções `priv` que
+  eles usam (`test/cgen/cli/placed_body.sh`).
+
+- `instance` coloca só o que nomeia. Um módulo com uma linha `instance` colocava
+  também o corpo das outras instâncias que usava, e o link acusava símbolo duplicado.
+
+- Dentro do corpo de um genérico: `slice.from(T, p, n)`, `foreach` e `walk` sobre um
+  contêiner de `T` são traduzidos; a instância que só o corpo usa ganha os seus
+  headers; e a construção que o emissor não cobre é recusada com
+  `implementation-limit` na linha do genérico, em vez de ir crua ao C
+  (`test/cgen/cli/generic_body.sh`).
+
+- O `.h` inclui o `.h` do contêiner que um corpo `pub inline` só indexa ou percorre
+  (backend §4.3.2, regra 3). Antes dependia da ordem alfabética dos módulos.
+
 ## 0.5.0 (2026-11-29)
 
 **Linguagem** (`keel-spec.md`)

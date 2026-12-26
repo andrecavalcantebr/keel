@@ -32,6 +32,7 @@
 module emit.instances;
 import emit.roles;
 import_c <string.h>;
+import emit.decls;
 import emit.generic;
 import emit.lines;
 import emit.mangle;
@@ -41,6 +42,7 @@ import emit.use_paths;
 import emit.uses;
 import emit.writer;
 import_c "engine/emit/emit_types.h";
+import_c "engine/islands.h";   /* the instance read again (parser_islands_collect_instance) */
 #define EM_DASH "\xE2\x80\x94"  /* U+2014: the dash of every header comment */
 
 priv bool same_text(KToken a, KToken b) { return a.len == b.len && memcmp(a.ptr, b.ptr, a.len) == 0; }
@@ -371,7 +373,7 @@ priv void emit_typedef(Emit *e, const KAstNode *n) {
      * declarator (backend §2.1, rule 6), the instance's name for it */
     size_t s = n->first + (emit.shared.is_visibility(emit.shared.tok(ast, n->first)) ? 1 : 0);
     bool anonymous = s + 2 < n->end && emit.shared.text_is(emit.shared.tok(ast, s), "typedef") &&
-                     emit.shared.text_is(emit.shared.tok(ast, s + 1), "struct") && emit.shared.text_is(emit.shared.tok(ast, s + 2), "{") &&
+                     (emit.shared.text_is(emit.shared.tok(ast, s + 1), "struct") || emit.shared.text_is(emit.shared.tok(ast, s + 1), "union")) && emit.shared.text_is(emit.shared.tok(ast, s + 2), "{") &&
                      n->name_first < n->name_end;
     if (anonymous) {
         size_t cut = emit.shared.tok_end(ast, s + 1);
@@ -461,22 +463,6 @@ priv bool is_function_with_body(const Emit *e, const KAstNode *n) {
            emit.shared.text_is(emit.shared.tok(ast, n->body_first - 1), "{") && emit.shared.text_is(emit.shared.tok(ast, n->body_first - 2), ")");
 }
 
-/* the body of a `pub` function: its source lines, one at a time; a `pub inline`
- * one is `static inline` (vis_static), the other loses the visibility word */
-priv void emit_body(Emit *e, const KAstNode *n, bool vis_static) {
-    size_t a = emit.shared.line_start(e, emit.shared.first_off(e, n)), end = emit.shared.last_end(e, n);
-    size_t ln = emit.shared.line_at(e, a);
-    while (a < end && e->ok) {
-        size_t next = emit.shared.line_end(e, a);
-        e->n = 0;
-        put_span(e, n, a, next, vis_static, NULL, 0);
-        if (e->ok && (e->n == 0 || e->buf[e->n - 1] != '\n')) emit.shared.put_bytes(e, "\n", 1);
-        flush(e, ln);
-        a = next;
-        ln++;
-    }
-}
-
 /* whether the declaration is one the instance can carry */
 priv bool carried(const Emit *e, const KAstNode *n) {
     if (n->kind == K_AST_MODIFIER || n->kind == K_AST_TYPE || n->kind == K_AST_CONSTEXPR || is_static_assert(e->ast, n)) return true;
@@ -547,13 +533,26 @@ pub int binder_use(const Emit *e, size_t k) {
     return use;
 }
 
+/* the argument of binder `k` as C spells it, without its qualifiers */
+priv keel_slice_char arg_type(const Emit *e, size_t k) {
+    return unqualified(e->inst->arg_spell[k].len ? e->inst->arg_spell[k] : e->inst->arg[k]);
+}
+
+/* the same without the `struct` of a tag reference: the name a header is found by */
+priv keel_slice_char arg_name(const Emit *e, size_t k) {
+    keel_slice_char s = arg_type(e, k);
+    for (size_t i = 0; i < s.len; i++)
+        if (s.ptr[i] == ' ') return (keel_slice_char){ s.len - i - 1, s.ptr + i + 1 };
+    return s;
+}
+
 /* Whether binder k's C spelling is a bare tag reference (`struct recs_Person`, written
  * by the user as `struct Person` when naming the argument): C forward-declares a tag with
  * the keyword alone, so a field that holds it only by pointer needs no further declaration.
  * A plain name (a `typedef`, built-in or not) carries no such keyword and has no tag to
  * forward-declare — a pointer field needs its real .type.h just as a by-value one does. */
 priv bool arg_is_tag_ref(const Emit *e, size_t k) {
-    keel_slice_char sp = e->inst->arg_spell[k].len ? e->inst->arg_spell[k] : e->inst->arg[k];
+    keel_slice_char sp = arg_type(e, k);
     return (sp.len > 7 && memcmp(sp.ptr, "struct ", 7) == 0) ||
            (sp.len > 6 && memcmp(sp.ptr, "union ", 6) == 0) ||
            (sp.len > 5 && memcmp(sp.ptr, "enum ", 5) == 0);
@@ -637,18 +636,25 @@ priv void emit_type_header(Emit *e) {
         if (!e->inst->unit_len) sibling_refs(e, pass, &ahead);
         for (size_t k = 0; k < e->inst->argc && e->ok && !e->inst->unit_len; k++) {
             if (!e->inst->arg_module[k].len) {
-                /* a plain type of another module (a `typedef` of `box`): its .type.h, when a field
-                 * holds it by value, or by pointer without a tag keyword to forward-declare with */
+                /* A plain type of a module (a `typedef` of `box`). By value, its .type.h. By pointer, the
+                 * declaration ahead, which also lets the module that declares the type hold the
+                 * instance by value; a type C cannot declare ahead (a scalar) needs its .type.h. */
                 const KAstNode *mn = keel_buffer_KAstNode_ptr(&e->ast->nodes, e->ast->module);
                 size_t pre = 0;   /* the `dim` and `tags` binders come before the `type` ones in the arguments */
                 for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (token_is_ident(emit.shared.tok(e->ast, j))) pre++;
                 for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (token_is_ident(emit.shared.tok(e->ast, j))) pre++;
-                if (pass == 0 && e->inst->user && k >= pre) {
-                    int bu = binder_use(e, k - pre);
-                    if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {
-                        char inc[NAME_CAP];
-                        size_t pl = emit.use_paths.header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", inc, sizeof inc);
-                        if (pl) { raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, inc }); raw(e, "\"\n"); }
+                int bu = e->inst->user && k >= pre ? binder_use(e, k - pre) : 0;
+                if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {
+                    keel_slice_char arg = arg_name(e, k);
+                    char name[NAME_CAP];
+                    size_t al = bu == 1 ? emit.use_paths.declared_ahead(e->inst->user, arg.ptr, arg.len, name, sizeof name) : 0;
+                    if (al && pass == 1) {
+                        if (!ahead) raw(e, "\n");
+                        ahead = true;
+                        raw(e, "typedef "); raw_slice(e, (keel_slice_char){ al, name }); raw(e, " "); raw_slice(e, arg); raw(e, ";\n");
+                    } else if (!al && pass == 0) {
+                        size_t pl = emit.use_paths.header_of(e->inst->user, arg.ptr, arg.len, ".type.h", name, sizeof name);
+                        if (pl) { raw(e, "#include \""); raw_slice(e, (keel_slice_char){ pl, name }); raw(e, "\"\n"); }
                     }
                 }
                 continue;
@@ -754,10 +760,19 @@ pub bool protocol_instance_of(const KClosure *c, const KModule *concrete_module,
     return true;
 }
 
-/* the instances a module places with `instance` (the closure entries it writes),
- * outside the base, whose bodies go to its .c */
-priv bool placed(const KClosure *c) {
-    return c->origin == K_CLOSURE_WRITTEN && c->kind == K_CLOSURE_INSTANCE && c->module && !is_base(c->module->name);
+/* the instances a module places with `instance`, outside the base, whose bodies go to its .c; the
+ * ones it only uses (`coll.stack i32 s;`) are placed by some other module (keel-spec §4.9) */
+priv bool placed(const KAst *ast, const KClosure *c) {
+    if (c->origin != K_CLOSURE_WRITTEN || c->kind != K_CLOSURE_INSTANCE || !c->module || is_base(c->module->name)) return false;
+    for (size_t i = 0; i < ast->instances.len; i++) {
+        const KInstanceUse *u = keel_buffer_KInstanceUse_ptr(&ast->instances, i);
+        if (u->symbol_len != c->symbol_len || memcmp(u->symbol, c->symbol, u->symbol_len) != 0) continue;
+        for (size_t k = 0; k < ast->nodes.len; k++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+            if (n->kind == K_AST_INSTANCE && u->first >= n->first && u->first < n->end) return true;
+        }
+    }
+    return false;
 }
 
 pub bool places_instances(const KAst *ast) {
@@ -784,7 +799,7 @@ pub bool only_places(const KAst *ast) {
 pub bool placed_supported(const KAst *ast) {
     for (size_t i = 0; i < ast->closure.len; i++) {
         const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
-        if (!placed(c)) continue;
+        if (!placed(ast, c)) continue;
         KEmitInstance inst;
         if (!instance_of(ast, c, &inst)) return false;
         Emit g = { .ast = c->module->ast, .module = inst.module, .inst = &inst, .ok = true, .cache_line = 1 };
@@ -801,11 +816,21 @@ pub bool supported_placement(const KAst *ast) {
  * 0 when the entry is not placed here, SIZE_MAX when the name does not fit `cap`. */
 pub size_t placed_header(const KAst *ast, size_t i, char *path, size_t cap) {
     const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
-    if (!placed(c)) return 0;
+    if (!placed(ast, c)) return 0;
     char unit[NAME_CAP];
     keel_slice_char file_symbol = closure_file_symbol(ast, c, unit, sizeof unit);
     size_t pl = emit.mangle.instance_path(c->module->name, file_symbol, ".h", (keel_slice_char){ cap, path });
     return pl > cap ? SIZE_MAX : pl;
+}
+
+/* whether `path` is the .h of an instance this module places */
+priv bool places_header(const KAst *ast, const char *path, size_t len) {
+    for (size_t i = 0; i < ast->closure.len; i++) {
+        char p[NAME_CAP];
+        size_t pl = placed_header(ast, i, p, sizeof p);
+        if (pl == len && memcmp(p, path, len) == 0) return true;
+    }
+    return false;
 }
 
 /* The .c of a module that places instances (backend §4.4; keel-spec §4.9): the
@@ -822,37 +847,86 @@ pub void placement_c(Emit *e) {
         raw_slice(e, (keel_slice_char){ pl, path });
         raw(e, "\"\n");
     }
+    Includes s = { .n = 0 };
+    placed_includes(e, &s);
+    emit.uses.sort_includes(&s);
+    for (size_t k = 0; k < s.n && e->ok; k++)
+        if (!places_header(ast, s.path[k], s.len[k])) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
     placement_bodies(e);
+}
+
+/* The bodies of the instance's functions without `inline`, each mapped to the generic source: a
+ * `pub` one loses its visibility word, a `priv` one is `static` (backend §4.4). */
+pub void out_of_line(Emit *e) {
+    for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
+        if (n->kind != K_AST_FUNCTION || n->is_inline || n->body_first == SIZE_MAX || emit.decls.skip(e, n)) continue;
+        emit.lines.emit_range(e, emit.shared.line_start(e, emit.shared.first_off(e, n)), emit.shared.line_end(e, emit.shared.last_end(e, n)), K_EMIT_C);
+    }
+}
+
+/* The emitter of closure entry `c`, placed by the module of `e`. The generic's tree is read again
+ * as this instance, as the tool does for the headers (tool/stop_gen.k): its islands are the ones
+ * of the arguments. `src_buf` (NAME_CAP bytes) holds the path; close_placed drops the islands. */
+priv bool open_placed(Emit *e, const KClosure *c, KEmitInstance *inst, char *src_buf, Emit *g) {
+    if (!instance_of(e->ast, c, inst)) { e->ok = false; return false; }
+    if (inst->module.len + 2 > NAME_CAP) { emit.shared.limit(e, K_EMIT_LIMIT_NAME); return false; }
+    for (size_t k = 0; k < inst->module.len; k++) src_buf[k] = inst->module.ptr[k] == '.' ? '/' : inst->module.ptr[k];
+    memcpy(src_buf + inst->module.len, ".k", 2);
+    KIslandInstance ii = { .self = c->module, .symbol = inst->symbol, .modifier = inst->modifier, .argc = inst->argc };
+    for (size_t k = 0; k < inst->argc; k++) ii.arg[k] = inst->arg[k];
+    KDiagnostic items[16];
+    KDiagnosticSink scratch;   /* dropped: the tool has read the same instance, and reported, for its headers */
+    diag_init(&scratch, items, 16);
+    parser_islands_collect_instance((KAst *)c->module->ast, &ii, &scratch, true);
+    *g = (Emit){ .ast = c->module->ast, .module = inst->module, .opt = e->opt, .inst = inst, .ok = true, .cache_line = 1,
+                 .cmt_gap = SIZE_MAX, .refuse_tok = SIZE_MAX, .src_path = { inst->module.len + 2, src_buf } };
+    return true;
+}
+
+priv void close_placed(Emit *e, const KClosure *c, const Emit *g) {
+    KAst *generic = (KAst *)c->module->ast;
+    generic->islands.len = 0;
+    generic->island_text.len = 0;
+    generic->traversals.len = 0;
+    generic->closure.len = 0;
+    generic->closure_text.len = 0;
+    if (g->ok) return;
+    if (g->limit) emit.shared.limit(e, g->limit); else e->ok = false;
+}
+
+/* the .h of what the bodies this module places call (backend §4.3.2, rule 3) */
+pub void placed_includes(Emit *e, Includes *s) {
+    for (size_t i = 0; i < e->ast->closure.len && e->ok; i++) {
+        const KClosure *c = keel_buffer_KClosure_ptr(&e->ast->closure, i);
+        if (!placed(e->ast, c)) continue;
+        KEmitInstance inst;
+        char src_buf[NAME_CAP];
+        Emit g;
+        if (!open_placed(e, c, &inst, src_buf, &g)) return;
+        emit.uses.unit_includes(&g, s, NULL, 0);
+        close_placed(e, c, &g);
+    }
 }
 
 /* the bodies of the instances this module places, after the module's own code when it has any */
 pub void placement_bodies(Emit *e) {
-    const KAst *ast = e->ast;
-    for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
-        const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
-        if (!placed(c)) continue;
+    for (size_t i = 0; i < e->ast->closure.len && e->ok; i++) {
+        const KClosure *c = keel_buffer_KClosure_ptr(&e->ast->closure, i);
+        if (!placed(e->ast, c)) continue;
         KEmitInstance inst;
-        if (!instance_of(ast, c, &inst)) { e->ok = false; return; }
         char src_buf[NAME_CAP];
-        if (inst.module.len + 2 > sizeof src_buf) { emit.shared.limit(e, K_EMIT_LIMIT_NAME); return; }
-        for (size_t k = 0; k < inst.module.len; k++) src_buf[k] = inst.module.ptr[k] == '.' ? '/' : inst.module.ptr[k];
-        memcpy(src_buf + inst.module.len, ".k", 2);
-        Emit g = { .ast = c->module->ast, .module = inst.module, .opt = e->opt, .inst = &inst, .ok = true, .cache_line = 1,
-                   .src_path = { inst.module.len + 2, src_buf } };
+        Emit g;
+        if (!open_placed(e, c, &inst, src_buf, &g)) return;
         /* the same output, under the generic's path: every body starts with its #line */
         g.w = e->w;
         g.w.src_path = g.src_path;
         g.w.mapped = 0;
-        for (size_t k = 0; k < g.ast->nodes.len && g.ok; k++) {
-            const KAstNode *n = keel_buffer_KAstNode_ptr(&g.ast->nodes, k);
-            /* a `pub` body loses its visibility word; a `priv` one is `static` (backend §4.4) */
-            if (emit.generic.generic_out(g.ast, n) && n->kind == K_AST_FUNCTION && !n->is_inline && !emit.generic.other_modifier(&g, n))
-                emit_body(&g, n, !n->is_public);
-        }
+        out_of_line(&g);
         g.w.src_path = e->w.src_path;
         g.w.mapped = 0;
         e->w = g.w;
-        if (!g.ok) { if (g.limit) emit.shared.limit(e, g.limit); else e->ok = false; }
+        close_placed(e, c, &g);
     }
 }
 
@@ -873,6 +947,8 @@ pub size_t instance_file(const KAst *generic, const KEmitInstance *inst, keel_sl
     e.idle_fn = NULL;
     e.cache_line = 1;
     e.ok = true;
+    e.refuse_tok = SIZE_MAX;
+    e.refuse_what = NULL;
     e.limit = 0;
     e.n = 0;
     e.block_ordinal = 0;
@@ -883,6 +959,10 @@ pub size_t instance_file(const KAst *generic, const KEmitInstance *inst, keel_sl
        when that module is not generic (no binders at all, the common case): only an ordinary
        instance (no `proto_fn`) requires one */
     if (!inst->proto_fn.len && (!emit.generic.module_is_generic(generic) || !instance_supported(&e))) return K_EMIT_UNSUPPORTED;
+    if (which == K_EMIT_H && !emit.supported.instance_constructions(&e)) {
+        emit_files_say_refusal(&e, opt.refusal);
+        return K_EMIT_UNSUPPORTED;
+    }
     if (which == K_EMIT_H) emit_files_instance_h(&e);
     else if (which == K_EMIT_C) emit_files_instance_c(&e);
     else emit_type_header(&e);

@@ -60,20 +60,18 @@ a marca *(desde X.Y.Z)* com a linha no `CHANGELOG.md`.
 
 **Achado fechado sai desta pasta**, no commit do conserto: o arquivo e a linha são
 apagados. Quem guarda a história é o `CHANGELOG.md`, o caso do golden ou o teste, e
-o git. A próxima letra livre é **O**; letra usada não se repete.
+o git. A próxima letra livre é **Q**; letra usada não se repete.
 
 ## Abertos
 
 | Achado | Tipo | Falta |
 | :-- | :-- | :-- |
 | [G](G-macro-de-recursos-tarde-demais.md): macro de teste de recursos sai tarde demais | emissor | estudo futuro |
-| [H](H-tipo-e-conteiner-no-mesmo-modulo.md): tipo e contêiner dele por valor no mesmo módulo | C inválido, sem aviso | decisão |
+| [H](H-tipo-e-conteiner-no-mesmo-modulo.md): `typedef` de escalar e contêiner dele no mesmo módulo | C inválido, sem aviso | decisão |
 | [I](I-buffer-const.md): verbos de leitura de `keel.buffer` e contêiner `const` | base | decisão |
-| [J](J-tipo-c-com-modificador-qualificado.md): `unknown-argument-type` e a forma qualificada | C inválido, sem aviso | conserto |
-| [K](K-construcao-sobre-campo.md): `x[i]` e `walk` sobre contêiner num campo | limite do emissor | conserto |
-| [L](L-verbo-com-dois-modificadores.md): verbo que cita dois modificadores do módulo | C inválido, sem aviso | conserto |
-| [M](M-cursor-de-modulo-especializado.md): cursor do `walk` em módulo especializado | diagnóstico ausente | conserto |
+| [K](K-construcao-sobre-campo.md): `foreach` e `walk` sobre contêiner num campo ou numa expressão | limite do emissor | conserto |
 | [N](N-tempo-de-geracao.md): tempo de geração | desempenho | perfil |
+| [P](P-genericos-diagnostico-perdido.md): erro no corpo de um genérico chega cru ao C | sem diagnóstico | conserto |
 
 ## Recusados, adiados ou não reproduzidos
 

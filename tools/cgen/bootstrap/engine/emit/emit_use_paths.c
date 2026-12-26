@@ -117,6 +117,104 @@ size_t emit_use_paths_header_of_instance(const KAst *ast, const char *sym, size_
 
 
 
+static size_t emit_use_paths_reachable_modules(const KAst *ast, const KModule **seen, size_t cap) {
+    size_t ns = 0;
+    for (size_t at = 0; ; at++) {
+        const KAst *from = at == 0 ? ast : seen[at - 1]->ast;
+        for (size_t i = 0; from && from->symbols && i < from->symbols->len && ns < cap; i++) {
+            const KSymbol *q = keel_buffer_KSymbol_ptr(from->symbols, i);
+            if (q->kind != K_SYM_MODULE || !q->origin) continue;
+            bool dup = false;
+            for (size_t k = 0; k < ns; k++) if (seen[k] == q->origin) dup = true;
+            if (!dup) seen[ns++] = q->origin;
+        }
+        if (at >= ns) return ns;
+    }
+}
+
+
+static bool emit_use_paths_declares_type(const KAst *ast, KToken t) {
+    for (size_t k = 0; k < ast->nodes.len; k++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+        if (n->kind != K_AST_TYPE || n->name_first >= n->name_end) continue;
+        KToken d = emit_shared_tok(ast, n->name_first);
+        if (d.len == t.len && memcmp(d.ptr, t.ptr, t.len) == 0) return true;
+    }
+    return false;
+}
+
+
+
+
+static size_t emit_use_paths_aggregate_of(const KAst *ast, keel_slice_char mod, const KAstNode *n, char *out, size_t cap) {
+    size_t k = n->first + (emit_shared_is_visibility(emit_shared_tok(ast, n->first)) ? 1 : 0);
+    if (k + 3 >= n->end || !emit_shared_text_is(emit_shared_tok(ast, k), "typedef")) return 0;
+    KToken word = emit_shared_tok(ast, k + 1), tag = emit_shared_tok(ast, k + 2);
+    if (!emit_shared_text_is(word, "struct") && !emit_shared_text_is(word, "union")) return 0;
+
+    KToken before = emit_shared_tok(ast, n->name_first - 1), after = emit_shared_tok(ast, n->name_first + 1);
+    if (!emit_shared_text_is(before, "}") && !emit_shared_text_is(before, ",") && n->name_first != k + 3) return 0;
+    if (!emit_shared_text_is(after, ";") && !emit_shared_text_is(after, ",")) return 0;
+    bool renamed = true;
+    if (emit_shared_text_is(tag, "{")) {
+
+        const KAstNode *first = n;
+        for (size_t q = 0; q < ast->nodes.len; q++) {
+            const KAstNode *d = keel_buffer_KAstNode_ptr(&ast->nodes, q);
+            if (d->first == n->first && d->name_first < d->name_end) { first = d; break; }
+        }
+        tag = emit_shared_tok(ast, first->name_first);
+    } else {
+        renamed = emit_use_paths_declares_type(ast, tag);
+    }
+    if (word.len + 1 > cap) return 0;
+    memcpy(out, word.ptr, word.len);
+    out[word.len] = ' ';
+    size_t at = word.len + 1;
+    if (!renamed) {
+        if (at + tag.len > cap) return 0;
+        memcpy(out + at, tag.ptr, tag.len);
+        return at + tag.len;
+    }
+    size_t tl = emit_mangle_decl(mod, (keel_slice_char){ tag.len, (char *)tag.ptr }, true, (keel_slice_char){ cap - at, out + at });
+    return tl <= cap - at ? at + tl : 0;
+}
+
+
+
+
+size_t emit_use_paths_declared_ahead(const KAst *ast, const char *sym, size_t len, char *out, size_t cap) {
+    for (size_t c = 0; c < ast->closure.len; c++) {
+        const KClosure *k = keel_buffer_KClosure_ptr(&ast->closure, c);
+        if (k->kind != K_CLOSURE_INSTANCE || !k->modifier.len || k->symbol_len != len || memcmp(k->symbol, sym, len) != 0) continue;
+        if (len + 7 > cap) return 0;
+        memcpy(out, "struct ", 7);
+        memcpy(out + 7, sym, len);
+        return len + 7;
+    }
+    const KModule *mods[65];
+    char own_buf[NAME_CAP];
+    KModule self = { .name = emit_use_paths_import_name(ast, keel_buffer_KAstNode_ptr(&ast->nodes, ast->module), own_buf, sizeof own_buf), .ast = ast };
+    mods[0] = &self;
+    size_t nm = 1 + emit_use_paths_reachable_modules(ast, mods + 1, 64);
+    for (size_t q = 0; q < nm; q++) {
+        const KAst *m = mods[q]->ast;
+        char ms[NAME_CAP];
+        size_t ml = m && mods[q]->name.len ? emit_mangle_module_name(mods[q]->name, (keel_slice_char){ sizeof ms, ms }) : 0;
+        if (!ml || ml > sizeof ms || !emit_use_paths_prefix_of(sym, len, ms, ml)) continue;
+        for (size_t k = 0; k < m->nodes.len; k++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&m->nodes, k);
+            if (n->kind != K_AST_TYPE || n->name_first >= n->name_end || emit_generic_generic_out(m, n)) continue;
+            KToken t = emit_shared_tok(m, n->name_first);
+            ml = emit_mangle_decl(mods[q]->name, (keel_slice_char){ t.len, (char *)t.ptr }, true, (keel_slice_char){ sizeof ms, ms });
+            if (ml == len && memcmp(ms, sym, len) == 0) return emit_use_paths_aggregate_of(m, mods[q]->name, n, out, cap);
+        }
+    }
+    return 0;
+}
+
+
+
 
 size_t emit_use_paths_header_of_module(const KAst *ast, const KModule *owner, const char *sym, size_t len,
                              const char *ext, char *path, size_t cap) {
@@ -153,28 +251,8 @@ size_t emit_use_paths_header_of_module(const KAst *ast, const KModule *owner, co
 
 
         const KModule *seen[64];
-        size_t ns = 0;
-        for (size_t i = 0; ast->symbols && i < ast->symbols->len && ns < 64; i++) {
-            const KSymbol *q = keel_buffer_KSymbol_ptr(ast->symbols, i);
-            if (q->kind != K_SYM_MODULE || !q->origin) continue;
-            bool dup = false;
-            for (size_t k = 0; k < ns; k++) if (seen[k] == q->origin) dup = true;
-            if (!dup) seen[ns++] = q->origin;
-        }
-        for (size_t qi = 0; qi < ns; qi++) {
-            const KAst *ma = seen[qi]->ast;
-            if (!ma || !ma->symbols) continue;
-            for (size_t i = 0; i < ma->symbols->len; i++) {
-                const KSymbol *q = keel_buffer_KSymbol_ptr(ma->symbols, i);
-                if (q->kind != K_SYM_MODULE || !q->origin) continue;
-                emit_use_paths_consider_module(q->origin->name, sym, len, &best, best_name, &best_len);
-                if (ns < 64) {
-                    bool dup = false;
-                    for (size_t k = 0; k < ns; k++) if (seen[k] == q->origin) dup = true;
-                    if (!dup) seen[ns++] = q->origin;
-                }
-            }
-        }
+        size_t ns = emit_use_paths_reachable_modules(ast, seen, 64);
+        for (size_t k = 0; k < ns; k++) emit_use_paths_consider_module(seen[k]->name, sym, len, &best, best_name, &best_len);
     }
     if (!best) return 0;
 

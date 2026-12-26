@@ -1,5 +1,6 @@
 /* emit/emit_instances.c — generated from emit/instances.k by cgen, C11 profile. */
 #include "emit/emit_instances.h"
+#include "emit/emit_decls.h"
 #include "emit/emit_generic.h"
 #include "emit/emit_lines.h"
 #include "emit/emit_mangle.h"
@@ -10,6 +11,8 @@
 #include "emit/emit_uses.h"
 #include "emit/emit_writer.h"
 #line 1 "emit/instances.k"
+
+
 
 
 
@@ -383,7 +386,7 @@ static void emit_instances_emit_typedef(Emit *e, const KAstNode *n) {
 
     size_t s = n->first + (emit_shared_is_visibility(emit_shared_tok(ast, n->first)) ? 1 : 0);
     bool anonymous = s + 2 < n->end && emit_shared_text_is(emit_shared_tok(ast, s), "typedef") &&
-                     emit_shared_text_is(emit_shared_tok(ast, s + 1), "struct") && emit_shared_text_is(emit_shared_tok(ast, s + 2), "{") &&
+                     (emit_shared_text_is(emit_shared_tok(ast, s + 1), "struct") || emit_shared_text_is(emit_shared_tok(ast, s + 1), "union")) && emit_shared_text_is(emit_shared_tok(ast, s + 2), "{") &&
                      n->name_first < n->name_end;
     if (anonymous) {
         size_t cut = emit_shared_tok_end(ast, s + 1);
@@ -474,22 +477,6 @@ static bool emit_instances_is_function_with_body(const Emit *e, const KAstNode *
 }
 
 
-
-static void emit_instances_emit_body(Emit *e, const KAstNode *n, bool vis_static) {
-    size_t a = emit_shared_line_start(e, emit_shared_first_off(e, n)), end = emit_shared_last_end(e, n);
-    size_t ln = emit_shared_line_at(e, a);
-    while (a < end && e->ok) {
-        size_t next = emit_shared_line_end(e, a);
-        e->n = 0;
-        emit_instances_put_span(e, n, a, next, vis_static, NULL, 0);
-        if (e->ok && (e->n == 0 || e->buf[e->n - 1] != '\n')) emit_shared_put_bytes(e, "\n", 1);
-        emit_instances_flush(e, ln);
-        a = next;
-        ln++;
-    }
-}
-
-
 static bool emit_instances_carried(const Emit *e, const KAstNode *n) {
     if (n->kind == K_AST_MODIFIER || n->kind == K_AST_TYPE || n->kind == K_AST_CONSTEXPR || emit_instances_is_static_assert(e->ast, n)) return true;
     return emit_instances_is_function_with_body(e, n) ||
@@ -560,12 +547,25 @@ int emit_instances_binder_use(const Emit *e, size_t k) {
 }
 
 
+static keel_slice_char emit_instances_arg_type(const Emit *e, size_t k) {
+    return emit_instances_unqualified(e->inst->arg_spell[k].len ? e->inst->arg_spell[k] : e->inst->arg[k]);
+}
+
+
+static keel_slice_char emit_instances_arg_name(const Emit *e, size_t k) {
+    keel_slice_char s = emit_instances_arg_type(e, k);
+    for (size_t i = 0; i < s.len; i++)
+        if (s.ptr[i] == ' ') return (keel_slice_char){ s.len - i - 1, s.ptr + i + 1 };
+    return s;
+}
+
+
 
 
 
 
 static bool emit_instances_arg_is_tag_ref(const Emit *e, size_t k) {
-    keel_slice_char sp = e->inst->arg_spell[k].len ? e->inst->arg_spell[k] : e->inst->arg[k];
+    keel_slice_char sp = emit_instances_arg_type(e, k);
     return (sp.len > 7 && memcmp(sp.ptr, "struct ", 7) == 0) ||
            (sp.len > 6 && memcmp(sp.ptr, "union ", 6) == 0) ||
            (sp.len > 5 && memcmp(sp.ptr, "enum ", 5) == 0);
@@ -651,16 +651,23 @@ static void emit_instances_emit_type_header(Emit *e) {
             if (!e->inst->arg_module[k].len) {
 
 
+
                 const KAstNode *mn = keel_buffer_KAstNode_ptr(&e->ast->nodes, e->ast->module);
                 size_t pre = 0;
                 for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (token_is_ident(emit_shared_tok(e->ast, j))) pre++;
                 for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (token_is_ident(emit_shared_tok(e->ast, j))) pre++;
-                if (pass == 0 && e->inst->user && k >= pre) {
-                    int bu = emit_instances_binder_use(e, k - pre);
-                    if (bu == 2 || (bu == 1 && !emit_instances_arg_is_tag_ref(e, k))) {
-                        char inc[NAME_CAP];
-                        size_t pl = emit_use_paths_header_of(e->inst->user, e->inst->arg[k].ptr, e->inst->arg[k].len, ".type.h", inc, sizeof inc);
-                        if (pl) { emit_instances_raw(e, "#include \""); emit_instances_raw_slice(e, (keel_slice_char){ pl, inc }); emit_instances_raw(e, "\"\n"); }
+                int bu = e->inst->user && k >= pre ? emit_instances_binder_use(e, k - pre) : 0;
+                if (bu == 2 || (bu == 1 && !emit_instances_arg_is_tag_ref(e, k))) {
+                    keel_slice_char arg = emit_instances_arg_name(e, k);
+                    char name[NAME_CAP];
+                    size_t al = bu == 1 ? emit_use_paths_declared_ahead(e->inst->user, arg.ptr, arg.len, name, sizeof name) : 0;
+                    if (al && pass == 1) {
+                        if (!ahead) emit_instances_raw(e, "\n");
+                        ahead = true;
+                        emit_instances_raw(e, "typedef "); emit_instances_raw_slice(e, (keel_slice_char){ al, name }); emit_instances_raw(e, " "); emit_instances_raw_slice(e, arg); emit_instances_raw(e, ";\n");
+                    } else if (!al && pass == 0) {
+                        size_t pl = emit_use_paths_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", name, sizeof name);
+                        if (pl) { emit_instances_raw(e, "#include \""); emit_instances_raw_slice(e, (keel_slice_char){ pl, name }); emit_instances_raw(e, "\"\n"); }
                     }
                 }
                 continue;
@@ -768,8 +775,17 @@ bool emit_instances_protocol_instance_of(const KClosure *c, const KModule *concr
 
 
 
-static bool emit_instances_placed(const KClosure *c) {
-    return c->origin == K_CLOSURE_WRITTEN && c->kind == K_CLOSURE_INSTANCE && c->module && !emit_instances_is_base(c->module->name);
+static bool emit_instances_placed(const KAst *ast, const KClosure *c) {
+    if (c->origin != K_CLOSURE_WRITTEN || c->kind != K_CLOSURE_INSTANCE || !c->module || emit_instances_is_base(c->module->name)) return false;
+    for (size_t i = 0; i < ast->instances.len; i++) {
+        const KInstanceUse *u = keel_buffer_KInstanceUse_ptr(&ast->instances, i);
+        if (u->symbol_len != c->symbol_len || memcmp(u->symbol, c->symbol, u->symbol_len) != 0) continue;
+        for (size_t k = 0; k < ast->nodes.len; k++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+            if (n->kind == K_AST_INSTANCE && u->first >= n->first && u->first < n->end) return true;
+        }
+    }
+    return false;
 }
 
 bool emit_instances_places_instances(const KAst *ast) {
@@ -796,7 +812,7 @@ bool emit_instances_only_places(const KAst *ast) {
 bool emit_instances_placed_supported(const KAst *ast) {
     for (size_t i = 0; i < ast->closure.len; i++) {
         const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
-        if (!emit_instances_placed(c)) continue;
+        if (!emit_instances_placed(ast, c)) continue;
         KEmitInstance inst;
         if (!emit_instances_instance_of(ast, c, &inst)) return false;
         Emit g = { .ast = c->module->ast, .module = inst.module, .inst = &inst, .ok = true, .cache_line = 1 };
@@ -813,11 +829,21 @@ bool emit_instances_supported_placement(const KAst *ast) {
 
 size_t emit_instances_placed_header(const KAst *ast, size_t i, char *path, size_t cap) {
     const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
-    if (!emit_instances_placed(c)) return 0;
+    if (!emit_instances_placed(ast, c)) return 0;
     char unit[NAME_CAP];
     keel_slice_char file_symbol = emit_instances_closure_file_symbol(ast, c, unit, sizeof unit);
     size_t pl = emit_mangle_instance_path(c->module->name, file_symbol, ".h", (keel_slice_char){ cap, path });
     return pl > cap ? SIZE_MAX : pl;
+}
+
+
+static bool emit_instances_places_header(const KAst *ast, const char *path, size_t len) {
+    for (size_t i = 0; i < ast->closure.len; i++) {
+        char p[NAME_CAP];
+        size_t pl = emit_instances_placed_header(ast, i, p, sizeof p);
+        if (pl == len && memcmp(p, path, len) == 0) return true;
+    }
+    return false;
 }
 
 
@@ -834,37 +860,86 @@ void emit_instances_placement_c(Emit *e) {
         emit_instances_raw_slice(e, (keel_slice_char){ pl, path });
         emit_instances_raw(e, "\"\n");
     }
+    Includes s = { .n = 0 };
+    emit_instances_placed_includes(e, &s);
+    emit_uses_sort_includes(&s);
+    for (size_t k = 0; k < s.n && e->ok; k++)
+        if (!emit_instances_places_header(ast, s.path[k], s.len[k])) emit_use_paths_raw_include(e, s.path[k], s.len[k]);
     emit_instances_placement_bodies(e);
 }
 
 
-void emit_instances_placement_bodies(Emit *e) {
-    const KAst *ast = e->ast;
-    for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
-        const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
-        if (!emit_instances_placed(c)) continue;
+
+void emit_instances_out_of_line(Emit *e) {
+    for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
+        if (n->kind != K_AST_FUNCTION || n->is_inline || n->body_first == SIZE_MAX || emit_decls_skip(e, n)) continue;
+        emit_lines_emit_range(e, emit_shared_line_start(e, emit_shared_first_off(e, n)), emit_shared_line_end(e, emit_shared_last_end(e, n)), K_EMIT_C);
+    }
+}
+
+
+
+
+static bool emit_instances_open_placed(Emit *e, const KClosure *c, KEmitInstance *inst, char *src_buf, Emit *g) {
+    if (!emit_instances_instance_of(e->ast, c, inst)) { e->ok = false; return false; }
+    if (inst->module.len + 2 > NAME_CAP) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return false; }
+    for (size_t k = 0; k < inst->module.len; k++) src_buf[k] = inst->module.ptr[k] == '.' ? '/' : inst->module.ptr[k];
+    memcpy(src_buf + inst->module.len, ".k", 2);
+    KIslandInstance ii = { .self = c->module, .symbol = inst->symbol, .modifier = inst->modifier, .argc = inst->argc };
+    for (size_t k = 0; k < inst->argc; k++) ii.arg[k] = inst->arg[k];
+    KDiagnostic items[16];
+    KDiagnosticSink scratch;
+    diag_init(&scratch, items, 16);
+    parser_islands_collect_instance((KAst *)c->module->ast, &ii, &scratch, true);
+    *g = (Emit){ .ast = c->module->ast, .module = inst->module, .opt = e->opt, .inst = inst, .ok = true, .cache_line = 1,
+                 .cmt_gap = SIZE_MAX, .refuse_tok = SIZE_MAX, .src_path = { inst->module.len + 2, src_buf } };
+    return true;
+}
+
+static void emit_instances_close_placed(Emit *e, const KClosure *c, const Emit *g) {
+    KAst *generic = (KAst *)c->module->ast;
+    generic->islands.len = 0;
+    generic->island_text.len = 0;
+    generic->traversals.len = 0;
+    generic->closure.len = 0;
+    generic->closure_text.len = 0;
+    if (g->ok) return;
+    if (g->limit) emit_shared_limit(e, g->limit); else e->ok = false;
+}
+
+
+void emit_instances_placed_includes(Emit *e, Includes *s) {
+    for (size_t i = 0; i < e->ast->closure.len && e->ok; i++) {
+        const KClosure *c = keel_buffer_KClosure_ptr(&e->ast->closure, i);
+        if (!emit_instances_placed(e->ast, c)) continue;
         KEmitInstance inst;
-        if (!emit_instances_instance_of(ast, c, &inst)) { e->ok = false; return; }
         char src_buf[NAME_CAP];
-        if (inst.module.len + 2 > sizeof src_buf) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
-        for (size_t k = 0; k < inst.module.len; k++) src_buf[k] = inst.module.ptr[k] == '.' ? '/' : inst.module.ptr[k];
-        memcpy(src_buf + inst.module.len, ".k", 2);
-        Emit g = { .ast = c->module->ast, .module = inst.module, .opt = e->opt, .inst = &inst, .ok = true, .cache_line = 1,
-                   .src_path = { inst.module.len + 2, src_buf } };
+        Emit g;
+        if (!emit_instances_open_placed(e, c, &inst, src_buf, &g)) return;
+        emit_uses_unit_includes(&g, s, NULL, 0);
+        emit_instances_close_placed(e, c, &g);
+    }
+}
+
+
+void emit_instances_placement_bodies(Emit *e) {
+    for (size_t i = 0; i < e->ast->closure.len && e->ok; i++) {
+        const KClosure *c = keel_buffer_KClosure_ptr(&e->ast->closure, i);
+        if (!emit_instances_placed(e->ast, c)) continue;
+        KEmitInstance inst;
+        char src_buf[NAME_CAP];
+        Emit g;
+        if (!emit_instances_open_placed(e, c, &inst, src_buf, &g)) return;
 
         g.w = e->w;
         g.w.src_path = g.src_path;
         g.w.mapped = 0;
-        for (size_t k = 0; k < g.ast->nodes.len && g.ok; k++) {
-            const KAstNode *n = keel_buffer_KAstNode_ptr(&g.ast->nodes, k);
-
-            if (emit_generic_generic_out(g.ast, n) && n->kind == K_AST_FUNCTION && !n->is_inline && !emit_generic_other_modifier(&g, n))
-                emit_instances_emit_body(&g, n, !n->is_public);
-        }
+        emit_instances_out_of_line(&g);
         g.w.src_path = e->w.src_path;
         g.w.mapped = 0;
         e->w = g.w;
-        if (!g.ok) { if (g.limit) emit_shared_limit(e, g.limit); else e->ok = false; }
+        emit_instances_close_placed(e, c, &g);
     }
 }
 
@@ -885,6 +960,8 @@ size_t emit_instances_instance_file(const KAst *generic, const KEmitInstance *in
     e.idle_fn = NULL;
     e.cache_line = 1;
     e.ok = true;
+    e.refuse_tok = SIZE_MAX;
+    e.refuse_what = NULL;
     e.limit = 0;
     e.n = 0;
     e.block_ordinal = 0;
@@ -895,6 +972,10 @@ size_t emit_instances_instance_file(const KAst *generic, const KEmitInstance *in
 
 
     if (!inst->proto_fn.len && (!emit_generic_module_is_generic(generic) || !emit_instances_instance_supported(&e))) return K_EMIT_UNSUPPORTED;
+    if (which == K_EMIT_H && !emit_supported_instance_constructions(&e)) {
+        emit_files_say_refusal(&e, opt.refusal);
+        return K_EMIT_UNSUPPORTED;
+    }
     if (which == K_EMIT_H) emit_files_instance_h(&e);
     else if (which == K_EMIT_C) emit_files_instance_c(&e);
     else emit_instances_emit_type_header(&e);

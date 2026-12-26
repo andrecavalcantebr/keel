@@ -375,12 +375,75 @@ static void stop_gen_report_unnamed_instance(const KAst *ast, const KClosure *c)
                 (int)c->symbol_len, c->symbol);
 }
 
-static int stop_gen_emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base) {
-    int prc = stop_gen_emit_protocol_functions(arena, dest, ast, opt, base);
-    if (prc) return prc;
+
+
+
+
+
+
+
+
+static bool stop_gen_note_instance(keel_arena *arena, stop_gen_Emitted *done, const char *symbol, size_t len) {
+    if (done->n == EMITTED_CAP) {
+        fprintf(stderr, "cgen: error: instances written for one module exceed configured limit %d; adjust EMITTED_CAP [implementation-limit]\n", EMITTED_CAP);
+        return false;
+    }
+    char *copy = cgen_alloc(arena, len + 1, 1, 1, false, "instance name");
+    if (!copy) return false;
+    memcpy(copy, symbol, len);
+    copy[len] = '\0';
+    done->symbol[done->n] = copy;
+    done->len[done->n++] = len;
+    return true;
+}
+
+
+
+static bool stop_gen_hold_closure(keel_arena *arena, stop_gen_Emitted *done, const KAst *generic) {
+    size_t nc = generic->closure.len, nt = generic->closure_text.len, nu = generic->unavailable.len;
+    if (!nc) return true;
+    KAst *held = cgen_alloc(arena, 1, sizeof *held, _Alignof(KAst), false, "closure");
+    KClosure *c = cgen_alloc(arena, nc, sizeof *c, _Alignof(KClosure), false, "closure");
+    char *t = cgen_alloc(arena, nt ? nt : 1, 1, 1, false, "closure");
+    KUnavailable *u = cgen_alloc(arena, nu ? nu : 1, sizeof *u, _Alignof(KUnavailable), false, "closure");
+    if (!held || !c || !t || !u) return false;
+    *held = *generic;
+    memcpy(c, generic->closure.ptr, nc * sizeof *c);
+    if (nt) memcpy(t, generic->closure_text.ptr, nt);
+    if (nu) memcpy(u, generic->unavailable.ptr, nu * sizeof *u);
+    held->closure.ptr = c;
+    held->closure_text.ptr = t;
+    held->unavailable.ptr = u;
+    done->waiting[done->waiting_n++] = held;
+    return true;
+}
+
+
+static void stop_gen_open_instance(KAst *generic, const KModule *self, const KEmitInstance *inst, KDiagnosticSink *scratch) {
+    KIslandInstance ii = { .self = self, .symbol = inst->symbol, .modifier = inst->modifier, .argc = inst->argc };
+    for (size_t k = 0; k < inst->argc && k < 8; k++) ii.arg[k] = inst->arg[k];
+    parser_islands_collect_instance(generic, &ii, scratch, true);
+}
+
+static void stop_gen_close_instance(KAst *generic) {
+    generic->islands.len = 0;
+    generic->island_text.len = 0;
+    generic->traversals.len = 0;
+    generic->closure.len = 0;
+    generic->closure_text.len = 0;
+}
+
+
+
+static int stop_gen_emit_closure(keel_arena *arena, const char *dest, const KAst *root, const KAst *ast, KEmitOptions opt, bool base,
+                      stop_gen_Emitted *done) {
     for (size_t i = 0; i < ast->closure.len; i++) {
         const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
         if (c->kind != K_CLOSURE_INSTANCE || !c->module || !c->module->ast) continue;
+        bool known = false;
+        for (size_t k = 0; k < done->n && !known; k++)
+            known = done->len[k] == c->symbol_len && !memcmp(done->symbol[k], c->symbol, c->symbol_len);
+        if (known) continue;
         keel_slice_char gen = c->module->name;
         if (!base && gen.len >= 4 && memcmp(gen.ptr, "keel", 4) == 0 && (gen.len == 4 || gen.ptr[4] == '.')) continue;
         KEmitInstance inst;
@@ -388,14 +451,12 @@ static int stop_gen_emit_instances(keel_arena *arena, const char *dest, const KA
             stop_gen_report_unnamed_instance(ast, c);
             return 2;
         }
-
+        inst.user = root;
         KAst *generic = (KAst *)c->module->ast;
-        KIslandInstance ii = { .self = c->module, .symbol = inst.symbol, .modifier = inst.modifier, .argc = inst.argc };
-        for (size_t k = 0; k < inst.argc && k < 8; k++) ii.arg[k] = inst.arg[k];
         KDiagnostic scratch_items[256];
         KDiagnosticSink scratch;
         diag_init(&scratch, scratch_items, 256);
-        parser_islands_collect_instance(generic, &ii, &scratch, true);
+        stop_gen_open_instance(generic, c->module, &inst, &scratch);
         char src_buf[8192];
         keel_slice_char src_path = stop_gen_source_path(gen, src_buf, sizeof src_buf - 1);
         if (stop_gen_report_draft_uses(generic, src_buf, src_path.len, &scratch)) return 1;
@@ -407,6 +468,7 @@ static int stop_gen_emit_instances(keel_arena *arena, const char *dest, const KA
             size_t need = emit_instances_instance_file(c->module->ast, &inst, src_path, which, opt, (keel_slice_char){0});
             if (K_EMIT_IS_FAILURE(need)) {
                 if (need == K_EMIT_UNSUPPORTED && !site.what) stop_gen_report_unnamed_instance(ast, c);
+                else if (site.what) stop_gen_report_refused(need, (int)src_path.len, src_path.ptr, "this instance", &site);
                 else stop_gen_report_refused(need, (int)inst.symbol.len, inst.symbol.ptr, "this instance", &site);
                 return 2;
             }
@@ -421,13 +483,20 @@ static int stop_gen_emit_instances(keel_arena *arena, const char *dest, const KA
             int rc = output_write(path, data, need);
             if (rc) return rc;
         }
-        generic->islands.len = 0;
-        generic->island_text.len = 0;
-        generic->traversals.len = 0;
-        generic->closure.len = 0;
-        generic->closure_text.len = 0;
+
+        if (!stop_gen_note_instance(arena, done, c->symbol, c->symbol_len) || !stop_gen_hold_closure(arena, done, generic)) return 2;
+        stop_gen_close_instance(generic);
     }
     return 0;
+}
+
+static int stop_gen_emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base) {
+    int prc = stop_gen_emit_protocol_functions(arena, dest, ast, opt, base);
+    if (prc) return prc;
+    stop_gen_Emitted done = { .n = 0 };
+    prc = stop_gen_emit_closure(arena, dest, ast, ast, opt, base, &done);
+    for (size_t i = 0; i < done.waiting_n && !prc; i++) prc = stop_gen_emit_closure(arena, dest, ast, done.waiting[i], opt, base, &done);
+    return prc;
 }
 
 static bool stop_gen_has_public_main(const KAst *ast) {
@@ -625,6 +694,11 @@ int stop_gen_run_instance(keel_arena *arena, const char *use, const char *const 
         if (!emit_instances_instance_of(ast, target, &inst)) rc = 2;
         char src_buf[8192];
         keel_slice_char src_path = stop_gen_source_path(target->module->name, src_buf, sizeof src_buf);
+        KAst *generic = (KAst *)target->module->ast;
+        KDiagnostic scratch_items[16];
+        KDiagnosticSink scratch;
+        diag_init(&scratch, scratch_items, 16);
+        if (!rc) stop_gen_open_instance(generic, target->module, &inst, &scratch);
         size_t need = rc ? 0 : emit_instances_instance_file(target->module->ast, &inst, src_path, K_EMIT_C, opt, (keel_slice_char){0});
         if (!rc && K_EMIT_IS_FAILURE(need)) {
             stop_gen_report_refused(need, (int)inst.symbol.len, inst.symbol.ptr, "this instance", NULL);
@@ -647,6 +721,7 @@ int stop_gen_run_instance(keel_arena *arena, const char *use, const char *const 
                 if (!rc && units && snprintf(units->unit, sizeof units->unit, "%s", path) >= (int)sizeof units->unit) rc = stop_gen_write_failed(dest);
             }
         }
+        stop_gen_close_instance(generic);
     }
     if (!rc && units && stop_gen_record_sources(tool, units)) rc = 2;
     loading_destroy(tool);

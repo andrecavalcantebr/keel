@@ -6,8 +6,9 @@
 
 #line 34 "emit/instances.k"
 #include <string.h>
-#line 43 "emit/instances.k"
+#line 44 "emit/instances.k"
 #include "engine/emit/emit_types.h"
+#include "engine/islands.h"
 #define EM_DASH "\xE2\x80\x94"  /* U+2014: the dash of every header comment */
 
 #endif /* EMIT_EMIT_INSTANCES_TYPE_H */

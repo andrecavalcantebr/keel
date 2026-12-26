@@ -4,9 +4,11 @@
 
 #include "emit/emit_supported.type.h"
 
-#line 122 "emit/supported.k"
+#line 78 "emit/supported.k"
+bool emit_supported_instance_constructions(Emit *e);
+#line 163 "emit/supported.k"
 bool emit_supported_supported_declaration(const Emit *e, const KAstNode *n, const KAstNode *prev);
-#line 150 "emit/supported.k"
+#line 191 "emit/supported.k"
 bool emit_supported_supported(Emit *e);
 
 #endif /* EMIT_EMIT_SUPPORTED_H */

@@ -22,8 +22,9 @@
  * keel_array_i32_length(v, 6))`, and `v[..]` passes 0 and that length.
  * An array field is the same range over the container's name: `b->v[1..4]` is
  * `keel_array_i32_as_slice2(b->v, 5, 1, 4)`, the 5 the field's dimension 0.
- * Refused (handles_subscript answers false): a field that is not an array
- * (`s.f[i]`), a comma between the bounds of a range, a name preceded by
+ * A field that holds a modifier instance is its container as well, by any path of `.` and `->`:
+ * `x->in.v[0]` is `*keel_slice_i32_ptr1(x->in.v, 0)`.
+ * Refused (handles_subscript answers false): a comma between the bounds of a range, a name preceded by
  * `&` (rule 2 collapses `&*`, not lowered yet), a bracket group over two lines,
  * an island outside a function body, and an array range whose dimension is not
  * known. */
@@ -64,6 +65,15 @@ priv bool opens(const KAst *ast, size_t i) {
 
 priv bool closes(const KAst *ast, size_t i) {
     return word(ast, i, ")") || word(ast, i, "]") || word(ast, i, "}");
+}
+
+/* whether a postfix operator follows token `close`: it would bind to the call and not to the element,
+ * so the `*` of the element takes parentheses (`v[i].a` is `(*ptr(v, i)).a`, spec §4.5) */
+priv bool postfix_after(const KAst *ast, size_t close) {
+    static const char *const ops[] = { ".", "->", "[", "(", "++", "--" };
+    for (size_t k = 0; k < sizeof ops / sizeof ops[0]; k++)
+        if (word(ast, close + 1, ops[k])) return true;
+    return false;
 }
 
 /* the token that closes the bracket at `open`, before `lim`, or NO_TOKEN */
@@ -139,10 +149,9 @@ priv bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
     bool range = is->kind == K_ISLAND_RANGE_INDEX;
     size_t t = is->anchor;
     if (!range && is->kind != K_ISLAND_INDEX) return false;
-    /* the bracket follows the name, or the field of it (`b->v[1..4]`: an array's field, see below) */
-    bool field = word(ast, t + 1, "->") || word(ast, t + 1, ".");
-    size_t lb = field ? t + 3 : t + 1;
-    if (field && !(t + 2 < ast->tokens.len && token_is_ident(emit.shared.tok(ast, t + 2)))) return false;
+    /* the bracket follows the name, or a field reached from it (`b->v[1..4]`, `x->in.v[0]`) */
+    size_t lb = t + 1;
+    while ((word(ast, lb, "->") || word(ast, lb, ".")) && lb + 1 < ast->tokens.len && token_is_ident(emit.shared.tok(ast, lb + 1))) lb += 2;
     if (!word(ast, lb, "[") || (t > 0 && word(ast, t - 1, "&"))) return false;
     const KAstNode *fn = enclosing_fn(ast, t);
     if (!fn) return false;
@@ -160,8 +169,6 @@ priv bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
     }
     if (range != (dots != NO_TOKEN) || (range && commas)) return false;
     s->indices = commas + 1;
-    /* the full-rank accessor over an array's field is not lowered here */
-    if (commas && field) return false;
 
     Word w[MAX_WORDS];
     size_t nw = detail_words(ast, is, w);
@@ -170,8 +177,8 @@ priv bool read_sugar(const KAst *ast, const KIsland *is, Sugar *s) {
     if (s->dim) nw--;
     s->addr = nw > 1 && is_addr(w[nw - 1]);
     if (s->addr) nw--;
-    /* a field container is an array's field only: the modifiers' fields are not lowered here */
-    if (field && !s->dim) return false;
+    /* the dimension of an array is read from the field of a name, not from a longer path */
+    if (s->dim && lb > t + 3) return false;
     s->verb = w[0];
     s->open = lb;
     s->close = close;
@@ -247,6 +254,7 @@ void edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
         size_t name = emit.shared.tok_off(ast, t);
         size_t open = emit.shared.tok_off(ast, s.open), close = emit.shared.tok_off(ast, s.close);
 
+        bool wrap = is->kind == K_ISLAND_INDEX && postfix_after(ast, s.close);
         if (is->kind == K_ISLAND_INDEX && s.indices > 1) {
             /* x[i, j] is *ptr_N(x, (size_t[N]){i, j}): the `[` opens the literal, the `]` closes it and the call;
                the indices stay as written, the commas between them too (backend §5.3.1) */
@@ -258,22 +266,22 @@ void edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
             do { tmp[n++] = (char)('0' + v % 10); v /= 10; } while (v > 0 && n < sizeof tmp);
             for (size_t q = 0; q < n; q++) lit[ll++] = tmp[n - 1 - q];
             memcpy(lit + ll, "]){", 3); ll += 3;
-            put_text(e, ed, cnt, a, b, name, 0, "*", 1);
+            put_text(e, ed, cnt, a, b, name, 0, wrap ? "(*" : "*", wrap ? 2 : 1);
             put_text(e, ed, cnt, a, b, name, 0, s.verb.p, s.verb.n);
             put_text(e, ed, cnt, a, b, name, 0, "(", 1);
             if (s.addr) put_text(e, ed, cnt, a, b, name, 0, "&", 1);
             put_text(e, ed, cnt, a, b, open, 1, lit, ll);
-            put_text(e, ed, cnt, a, b, close, 1, "})", 2);
+            put_text(e, ed, cnt, a, b, close, 1, wrap ? "}))" : "})", wrap ? 3 : 2);
             continue;
         }
         if (is->kind == K_ISLAND_INDEX) {
             /* x[i] is *ptr(x, i): the call opens at the name, the `[` is the comma, the `]` the paren */
-            put_text(e, ed, cnt, a, b, name, 0, "*", 1);
+            put_text(e, ed, cnt, a, b, name, 0, wrap ? "(*" : "*", wrap ? 2 : 1);
             put_text(e, ed, cnt, a, b, name, 0, s.verb.p, s.verb.n);
             put_text(e, ed, cnt, a, b, name, 0, "(", 1);
             if (s.addr) put_text(e, ed, cnt, a, b, name, 0, "&", 1);
             put_text(e, ed, cnt, a, b, open, 1, ", ", 2);
-            put_text(e, ed, cnt, a, b, close, 1, ")", 1);
+            put_text(e, ed, cnt, a, b, close, 1, wrap ? "))" : ")", wrap ? 2 : 1);
             continue;
         }
 
@@ -313,7 +321,7 @@ void edits_subscript(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, 
             } else put_text(e, ed, cnt, a, b, dots_end, 0, s.length.p, s.length.n);
             put_text(e, ed, cnt, a, b, dots_end, 0, "(", 1);
             if (s.addr) put_text(e, ed, cnt, a, b, dots_end, 0, "&", 1);
-            push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TOKS, .at = dots_end, .skip = 0, .tok_a = t, .tok_b = t + 1 });
+            push_in(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TOKS, .at = dots_end, .skip = 0, .tok_a = t, .tok_b = s.open });
             if (s.dim) {
                 /* the array's length takes its dimension 0 after the name, as the range does */
                 size_t dl = 0;

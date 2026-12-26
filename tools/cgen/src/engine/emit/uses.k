@@ -496,6 +496,16 @@ pub int range_use(const KAst *ast, size_t i, KRangeUse *r) {
 
 /* ---- the .h: another module's types in the signatures (rule 2) ---- */
 
+/* whether the type island names another modifier of the generic module being instantiated: a
+ * function that takes both reads the fields of both, so the .h holds the .type.h of the sibling
+ * even when the signature takes it by pointer (spec §4.3) */
+priv bool sibling_type(const Emit *e, const KIsland *is) {
+    if (!e->inst || e->inst->proto_fn.len) return false;
+    KToken t = emit.shared.tok(e->ast, is->anchor);
+    if (t.len == e->inst->modifier.len && memcmp(t.ptr, e->inst->modifier.ptr, t.len) == 0) return false;
+    return emit.generic.names_modifier(e->ast, t);
+}
+
 /* `typedef struct X X;` for each type of another module (an instance, a
  * struct) a public signature takes by pointer, once, in the order they appear;
  * by value it would need the #include of its .type.h, which is not here yet:
@@ -514,7 +524,7 @@ pub void h_forward_decls(Emit *e) {
             size_t end = span_end(ast, is->anchor, &d);
             if (end >= ast->tokens.len || !emit.shared.text_is(emit.shared.tok(ast, end), "*")) continue;   /* by value: h_type_includes */
             if (emit.use_paths.sym_is_tags_named(ast, d.sym, d.sym_len, d.left, d.left_len)) continue;   /* an enum: its .type.h, see h_type_includes */
-            if (emit.use_paths.own_instance(e, d.sym, d.sym_len)) continue;
+            if (emit.use_paths.own_instance(e, d.sym, d.sym_len) || sibling_type(e, is)) continue;
             char own[NAME_CAP], hp[NAME_CAP];
             size_t ol = emit.use_paths.own_type_path(e, own, sizeof own);
             size_t hl = ol ? header_of_use(ast, is, &d, ".type.h", hp, sizeof hp) : 0;
@@ -580,7 +590,8 @@ pub void h_type_includes(Emit *e) {
         Detail d;
         emit.common.detail_of(ast, is, &d);
         size_t end = span_end(ast, is->anchor, &d);
-        if (end < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, end), "*") && !emit.use_paths.sym_is_tags_named(ast, d.sym, d.sym_len, d.left, d.left_len)) continue;   /* by pointer: forward */
+        if (end < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, end), "*") && !sibling_type(e, is) &&
+            !emit.use_paths.sym_is_tags_named(ast, d.sym, d.sym_len, d.left, d.left_len)) continue;   /* by pointer: forward */
         if (emit.use_paths.own_instance(e, d.sym, d.sym_len)) continue;
         char path[NAME_CAP];
         size_t pl = emit.use_paths.arg_header(e, d.sym, d.sym_len, ".type.h", path, sizeof path);
@@ -611,12 +622,25 @@ pub void h_type_includes(Emit *e) {
             char path[NAME_CAP];
             /* A pointer field may have left only a forward declaration. */
             size_t pl = emit.use_paths.arg_header(e, arg.ptr, arg.len, ".type.h", path, sizeof path);
+            arg = emit_instances_unqualified(arg);
             if (!pl) pl = emit.use_paths.header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
             if (!pl || pl == SIZE_MAX) continue;
             size_t before = s.n;
             if (!emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
             if (s.n > before) rank[s.n - 1] = (size_t)-1;
         }
+    }
+    /* An argument the instance's .type.h only declares ahead: the bodies may read it whole
+     * (backend §4.3.2, rule 9). */
+    for (size_t k = 0; e->inst && e->inst->user && !e->inst->unit_len && !e->inst->proto_fn.len && k < e->inst->argc && e->ok; k++) {
+        if (e->inst->arg_module[k].len) continue;
+        keel_slice_char arg = emit_instances_unqualified(e->inst->arg_spell[k].len ? e->inst->arg_spell[k] : e->inst->arg[k]);
+        char path[NAME_CAP];
+        if (!emit.use_paths.declared_ahead(e->inst->user, arg.ptr, arg.len, path, sizeof path)) continue;
+        size_t pl = emit.use_paths.header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
+        size_t before = s.n;
+        if (pl && !emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (s.n > before) rank[s.n - 1] = (size_t)-1;
     }
     /* stable: by the import, then by the first use */
     for (size_t i = first + 1; i < s.n; i++)
@@ -628,20 +652,60 @@ pub void h_type_includes(Emit *e) {
     for (size_t k = first; k < s.n; k++) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
 }
 
-/* .c: the .h of each module and instance the module uses, in the order of the path */
-pub void use_includes(Emit *e) {
+/* The .h of what the translation of a construction calls: the verbs of the container of `x[i]` and
+ * `x[a..b]` (the island's symbol), and of `foreach` and `walk` (the traversal's). False when the
+ * list is full. */
+priv bool construction_includes(const KAst *ast, const KIsland *is, const char *self, size_t sl, Includes *s) {
+    keel_slice_char sym = {0};
+    char verb[NAME_CAP];
+    if (is->kind == K_ISLAND_INDEX || is->kind == K_ISLAND_RANGE_INDEX) {
+        Detail d;
+        if (emit.common.detail_of(ast, is, &d)) sym = (keel_slice_char){ d.sym_len, (char *)d.sym };
+    } else if (is->kind == K_ISLAND_FOREACH || is->kind == K_ISLAND_WALK) {
+        const KTraversal *t = keel_buffer_KTraversal_ptr(&ast->traversals, is->trav);
+        if (t->container != K_TRAV_TYPED) return true;
+        sym = (keel_slice_char){ t->verbs_len, (char *)k_text_at(&ast->island_text, t->verbs) };
+        /* verbs of a name of the chain (spec §5.1, rule 3): only the module's prefix, and any verb finds it */
+        if (t->chain) {
+            if (sym.len + 1 > sizeof verb) return true;
+            memcpy(verb, sym.ptr, sym.len);
+            verb[sym.len] = '_';
+            sym = (keel_slice_char){ sym.len + 1, verb };
+        }
+    }
+    if (!sym.len || (sym.len == 4 && memcmp(sym.ptr, "core", 4) == 0)) return true;
+    char path[NAME_CAP];
+    size_t pl = emit.use_paths.header_of(ast, sym.ptr, sym.len, ".h", path, sizeof path);
+    if (!pl || (self && pl == sl && memcmp(path, self, pl) == 0)) return true;
+    return emit.use_paths.add_include(s, path, pl);
+}
+
+/* whether the island is of the .c being written: all of a module's; of an instance, the ones
+ * inside the bodies that are not `inline` (the others are the header's) */
+priv bool in_unit(const Emit *e, const KIsland *is) {
+    if (!e->inst) return true;
+    for (size_t k = 0; k < e->ast->nodes.len; k++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, k);
+        if (n->kind == K_AST_FUNCTION && !n->is_inline && n->body_first != NO_TOKEN &&
+            is->anchor >= n->body_first && is->anchor < n->end) return !emit.decls.skip(e, n);
+    }
+    return false;
+}
+
+/* the .h of each module and instance the .c uses, but `self` (NULL when there is none) */
+pub void unit_includes(Emit *e, Includes *s, const char *self, size_t sl) {
     const KAst *ast = e->ast;
-    Includes s = { .n = 0 };
-    char self[NAME_CAP];   /* the module's own .h is the first include already (a tag of its own set is a use too) */
-    size_t sl = emit.mangle.path(e->module, ".h", (keel_slice_char){ sizeof self, self });
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         Detail d;
+        if (!in_unit(e, is)) continue;
+        if (!construction_includes(ast, is, self, sl, s)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
         if (!handles_use(ast, is) || !emit.common.detail_of(ast, is, &d)) continue;
+        if (e->inst && emit.use_paths.own_instance(e, d.sym, d.sym_len)) continue;
         char path[NAME_CAP];
         size_t pl = header_of_use(ast, is, &d, ".h", path, sizeof path);
-        if (pl == sl && memcmp(path, self, pl) == 0) continue;
-        if (pl && !emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (self && pl == sl && memcmp(path, self, pl) == 0) continue;
+        if (pl && !emit.use_paths.add_include(s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
     /* a range over an `array` (subscript.k) calls the verbs of the array's instance, which no
      * closure names: its header is the symbol less `_as_slice` and its arity (`keel_array_i32_as_slice2`
@@ -650,7 +714,7 @@ pub void use_includes(Emit *e) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         Detail d;
         unsigned amp, tyk, dmk, deref;
-        if (is->kind != K_ISLAND_RANGE_INDEX || !emit.common.detail_of(ast, is, &d)) continue;
+        if (is->kind != K_ISLAND_RANGE_INDEX || !in_unit(e, is) || !emit.common.detail_of(ast, is, &d)) continue;
         /* an open end writes its `core` word before the marks (parser/islands.k) */
         if (d.marks_len >= 5 && memcmp(d.marks, " core", 5) == 0 && (d.marks_len == 5 || d.marks[5] == ' ')) {
             d.marks += 5; d.marks_len -= 5;
@@ -665,11 +729,36 @@ pub void use_includes(Emit *e) {
         memcpy(path, "keel/", 5);
         memcpy(path + 5, d.sym, stem);
         memcpy(path + 5 + stem, ".h", 2);
-        if (!emit.use_paths.add_include(&s, path, 5 + stem + 2)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (!emit.use_paths.add_include(s, path, 5 + stem + 2)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
     /* the control symbol of a `parallel` block is a type of keel.parallel */
-    for (size_t i = 0; i < ast->islands.len && e->ok; i++)
-        if (emit.parallels.handles_parallel(e, keel_buffer_KIsland_ptr(&ast->islands, i)) && !emit.use_paths.add_include(&s, "keel/keel_parallel.h", 20)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+    for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
+        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
+        if (in_unit(e, is) && emit.parallels.handles_parallel(e, is) && !emit.use_paths.add_include(s, "keel/keel_parallel.h", 20)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+    }
+}
+
+/* the order of the path: an insertion sort, few includes */
+pub void sort_includes(Includes *s) {
+    for (size_t i = 1; i < s->n; i++)
+        for (size_t j = i; j > 0; j--) {
+            size_t m = s->len[j - 1] < s->len[j] ? s->len[j - 1] : s->len[j];
+            int c = memcmp(s->path[j - 1], s->path[j], m);
+            if (c < 0 || (c == 0 && s->len[j - 1] <= s->len[j])) break;
+            char t[NAME_CAP]; size_t tl = s->len[j];
+            memcpy(t, s->path[j], tl); memcpy(s->path[j], s->path[j - 1], s->len[j - 1]); s->len[j] = s->len[j - 1];
+            memcpy(s->path[j - 1], t, tl); s->len[j - 1] = tl;
+        }
+}
+
+/* .c: the .h of each module and instance the module uses, in the order of the path */
+pub void use_includes(Emit *e) {
+    const KAst *ast = e->ast;
+    Includes s = { .n = 0 };
+    char self[NAME_CAP];   /* the module's own .h is the first include already (a tag of its own set is a use too) */
+    size_t sl = emit.mangle.path(e->module, ".h", (keel_slice_char){ sizeof self, self });
+    unit_includes(e, &s, self, sl);
+    if (!e->ok) return;
     /* a module that also places instances: their .h come with it, whether or not its own code uses them */
     for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
         char path[NAME_CAP];
@@ -678,16 +767,9 @@ pub void use_includes(Emit *e) {
         if (pl == SIZE_MAX) { emit.shared.limit(e, K_EMIT_LIMIT_NAME); return; }
         if (!emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
-    /* the order of the path: an insertion sort, few includes */
-    for (size_t i = 1; i < s.n; i++)
-        for (size_t j = i; j > 0; j--) {
-            size_t m = s.len[j - 1] < s.len[j] ? s.len[j - 1] : s.len[j];
-            int c = memcmp(s.path[j - 1], s.path[j], m);
-            if (c < 0 || (c == 0 && s.len[j - 1] <= s.len[j])) break;
-            char t[NAME_CAP]; size_t tl = s.len[j];
-            memcpy(t, s.path[j], tl); memcpy(s.path[j], s.path[j - 1], s.len[j - 1]); s.len[j] = s.len[j - 1];
-            memcpy(s.path[j - 1], t, tl); s.len[j - 1] = tl;
-        }
+    emit_instances_placed_includes(e, &s);   /* and what their bodies call */
+    if (!e->ok) return;
+    sort_includes(&s);
     for (size_t k = 0; k < s.n; k++) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
 }
 
@@ -706,13 +788,15 @@ pub bool h_body_includes(Emit *e) {
            declaring mod's: a call to that mod's own other verbs — not `foreign` by
            foreign_island, since they share the .k — still needs that mod's .h here */
         bool proto_instance = e->inst && e->inst->proto_fn.len;
-        if (is->kind != K_ISLAND_CALL || !(proto_instance || handles_use(ast, is)) || !emit.common.detail_of(ast, is, &d)) continue;
         bool body = false;
         for (size_t k = 0; k < ast->nodes.len && !body; k++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
             body = n->kind == K_AST_FUNCTION && n->is_public && (n->is_inline || proto_instance) && n->body_first != NO_TOKEN &&
                    is->anchor >= n->body_first && is->anchor < n->end && !emit.decls.skip(e, n);
         }
+        if (!body) continue;
+        if (!construction_includes(ast, is, self, sl, &s)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+        if (is->kind != K_ISLAND_CALL || !(proto_instance || handles_use(ast, is)) || !emit.common.detail_of(ast, is, &d)) continue;
         /* emit.use_paths.own_instance treats "this module already declares it" as "already in this
            very file" — true of an ordinary mod's one .h, false of a protocol function's
            own, separate one: there, only the instance's own symbol is truly here */
@@ -722,32 +806,27 @@ pub bool h_body_includes(Emit *e) {
             own = d.sym_len == u.len ? memcmp(d.sym, u.ptr, u.len) == 0
                 : d.sym_len > u.len && memcmp(d.sym, u.ptr, u.len) == 0 && d.sym[u.len] == '_';
         } else own = emit.use_paths.own_instance(e, d.sym, d.sym_len);
-        if (!body || own) continue;
+        if (own) continue;
         char path[NAME_CAP];
         size_t pl = header_of_use(ast, is, &d, ".h", path, sizeof path);
         if (!pl || (pl == sl && memcmp(path, self, pl) == 0)) continue;
         if (!emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
     }
-    for (size_t i = 1; i < s.n; i++)
-        for (size_t j = i; j > 0; j--) {
-            size_t m = s.len[j - 1] < s.len[j] ? s.len[j - 1] : s.len[j];
-            int c = memcmp(s.path[j - 1], s.path[j], m);
-            if (c < 0 || (c == 0 && s.len[j - 1] <= s.len[j])) break;
-            char t[NAME_CAP]; size_t tl = s.len[j];
-            memcpy(t, s.path[j], tl); memcpy(s.path[j], s.path[j - 1], s.len[j - 1]); s.len[j] = s.len[j - 1];
-            memcpy(s.path[j - 1], t, tl); s.len[j - 1] = tl;
-        }
+    sort_includes(&s);
     for (size_t k = 0; k < s.n; k++) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
     return s.n > 0;
 }
 
 /* .type.h: the .type.h of each type of another module a field of a struct of
  * the module holds by value (backend §4.3.2, rule 2), in the order of the
- * imports and then of the first use; by pointer it needs none. */
-pub void type_h_includes(Emit *e) {
+ * imports and then of the first use; by pointer, the declaration ahead of an
+ * aggregate, after the includes and a blank (E6), or the .type.h of a type C
+ * cannot declare ahead (a scalar, an enum). True when it wrote a declaration. */
+pub bool type_h_includes(Emit *e) {
     const KAst *ast = e->ast;
     Includes s = { .n = 0 };
     size_t rank[MAX_INCLUDES];
+    size_t ahead[MAX_INCLUDES], na = 0;   /* the islands whose type is declared ahead, once each */
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->kind != K_ISLAND_TYPE || !handles_use(ast, is)) continue;
@@ -760,12 +839,27 @@ pub void type_h_includes(Emit *e) {
         Detail d;
         emit.common.detail_of(ast, is, &d);
         size_t end = span_end(ast, is->anchor, &d);
-        if (end < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, end), "*")) continue;
         char path[NAME_CAP];
+        if (end < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, end), "*")) {
+            KToken before = is->anchor > 0 ? emit.shared.tok(ast, is->anchor - 1) : (KToken){0};
+            if (emit.shared.text_is(before, "struct") || emit.shared.text_is(before, "union")) continue;   /* the tag is enough */
+            if (emit.use_paths.declared_ahead(ast, d.sym, d.sym_len, path, sizeof path)) {
+                bool seen = false;
+                for (size_t k = 0; k < na && !seen; k++) {
+                    Detail o;
+                    emit.common.detail_of(ast, keel_buffer_KIsland_ptr(&ast->islands, ahead[k]), &o);
+                    seen = o.sym_len == d.sym_len && memcmp(o.sym, d.sym, d.sym_len) == 0;
+                }
+                if (seen) continue;
+                if (na == MAX_INCLUDES) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+                ahead[na++] = i;
+                continue;
+            }
+        }
         size_t pl = header_of_use(ast, is, &d, ".type.h", path, sizeof path);
-        if (!pl) { e->ok = false; return; }
+        if (!pl) { e->ok = false; return false; }
         size_t before = s.n;
-        if (!emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (!emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
         if (s.n > before) rank[s.n - 1] = emit.use_paths.import_rank(ast, d.sym, d.sym_len);
     }
     for (size_t i = 1; i < s.n; i++)
@@ -775,6 +869,19 @@ pub void type_h_includes(Emit *e) {
             memcpy(s.path[j - 1], t, tl); s.len[j - 1] = tl; rank[j - 1] = tr;
         }
     for (size_t k = 0; k < s.n; k++) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
+    for (size_t k = 0; k < na; k++) {
+        Detail d;
+        char name[NAME_CAP];
+        emit.common.detail_of(ast, keel_buffer_KIsland_ptr(&ast->islands, ahead[k]), &d);
+        size_t nl = emit.use_paths.declared_ahead(ast, d.sym, d.sym_len, name, sizeof name);
+        if (k == 0) emit.writer.raw(&e->w, (keel_slice_char){ 1, (char *)"\n" });
+        emit.writer.raw(&e->w, (keel_slice_char){ 8, (char *)"typedef " });
+        emit.writer.raw(&e->w, (keel_slice_char){ nl, name });
+        emit.writer.raw(&e->w, (keel_slice_char){ 1, (char *)" " });
+        emit.writer.raw(&e->w, (keel_slice_char){ d.sym_len, (char *)d.sym });
+        emit.writer.raw(&e->w, (keel_slice_char){ 2, (char *)";\n" });
+    }
+    return na > 0;
 }
 
 /* .type.h of an instance that is a unit of its own: the .type.h of what the typedefs
@@ -796,7 +903,7 @@ pub void instance_type_includes(Emit *e) {
             KToken t = emit.shared.tok(ast, j);
             bool member = j > 0 && (emit.shared.text_is(emit.shared.tok(ast, j - 1), ".") || emit.shared.text_is(emit.shared.tok(ast, j - 1), "->"));
             if (!member && token_is_ident(t) && emit_instances_binder_arg(e, t, &arg)) {
-                if (e->inst->user && !emit_instances_unqualified(arg).len) continue;
+                arg = emit_instances_unqualified(arg);
                 if (e->inst->user) pl = emit.use_paths.header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
             } else if (!(emit.shared.declared_at(e, j) && emit.generic.generic_out(ast, emit.shared.declared_at(e, j)))) {
                 for (size_t q = 0; q < ast->islands.len && !pl; q++) {

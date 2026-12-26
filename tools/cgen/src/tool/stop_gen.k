@@ -367,12 +367,75 @@ priv void report_unnamed_instance(const KAst *ast, const KClosure *c) {
                 (int)c->symbol_len, c->symbol);
 }
 
-priv int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base) {
-    int prc = emit_protocol_functions(arena, dest, ast, opt, base);
-    if (prc) return prc;
+#define EMITTED_CAP 512
+/* the instances whose headers an emit_instances call has written, and the closures their bodies
+ * brought, still to be written */
+typedef struct {
+    const char *symbol[EMITTED_CAP]; size_t len[EMITTED_CAP]; size_t n;
+    const KAst *waiting[EMITTED_CAP]; size_t waiting_n;   /* at most one for each instance */
+} Emitted;
+
+priv bool note_instance(keel_arena *arena, Emitted *done, const char *symbol, size_t len) {
+    if (done->n == EMITTED_CAP) {
+        fprintf(stderr, "cgen: error: instances written for one module exceed configured limit %d; adjust EMITTED_CAP [implementation-limit]\n", EMITTED_CAP);
+        return false;
+    }
+    char *copy = cgen_alloc(arena, len + 1, 1, 1, false, "instance name");
+    if (!copy) return false;
+    memcpy(copy, symbol, len);
+    copy[len] = '\0';
+    done->symbol[done->n] = copy;
+    done->len[done->n++] = len;
+    return true;
+}
+
+/* Keeps the closure of the generic just read, with its tree, to be written after: the next reading of
+ * the generic reuses the storage. False when the memory ends. */
+priv bool hold_closure(keel_arena *arena, Emitted *done, const KAst *generic) {
+    size_t nc = generic->closure.len, nt = generic->closure_text.len, nu = generic->unavailable.len;
+    if (!nc) return true;
+    KAst *held = cgen_alloc(arena, 1, sizeof *held, _Alignof(KAst), false, "closure");
+    KClosure *c = cgen_alloc(arena, nc, sizeof *c, _Alignof(KClosure), false, "closure");
+    char *t = cgen_alloc(arena, nt ? nt : 1, 1, 1, false, "closure");
+    KUnavailable *u = cgen_alloc(arena, nu ? nu : 1, sizeof *u, _Alignof(KUnavailable), false, "closure");
+    if (!held || !c || !t || !u) return false;
+    *held = *generic;
+    memcpy(c, generic->closure.ptr, nc * sizeof *c);
+    if (nt) memcpy(t, generic->closure_text.ptr, nt);
+    if (nu) memcpy(u, generic->unavailable.ptr, nu * sizeof *u);
+    held->closure.ptr = c;
+    held->closure_text.ptr = t;
+    held->unavailable.ptr = u;
+    done->waiting[done->waiting_n++] = held;
+    return true;
+}
+
+/* the instance's islands, in the generic's tree, for this instance only, until close_instance */
+priv void open_instance(KAst *generic, const KModule *self, const KEmitInstance *inst, KDiagnosticSink *scratch) {
+    KIslandInstance ii = { .self = self, .symbol = inst->symbol, .modifier = inst->modifier, .argc = inst->argc };
+    for (size_t k = 0; k < inst->argc && k < 8; k++) ii.arg[k] = inst->arg[k];
+    parser_islands_collect_instance(generic, &ii, scratch, true);
+}
+
+priv void close_instance(KAst *generic) {
+    generic->islands.len = 0;
+    generic->island_text.len = 0;
+    generic->traversals.len = 0;
+    generic->closure.len = 0;
+    generic->closure_text.len = 0;
+}
+
+/* The headers of each instance in the closure of `ast`: the module `root`'s own, or one the bodies of an
+ * instance brought. The types in the arguments are looked for from `root`, which reaches them all. */
+priv int emit_closure(keel_arena *arena, const char *dest, const KAst *root, const KAst *ast, KEmitOptions opt, bool base,
+                      Emitted *done) {
     for (size_t i = 0; i < ast->closure.len; i++) {
         const KClosure *c = keel_buffer_KClosure_ptr(&ast->closure, i);
         if (c->kind != K_CLOSURE_INSTANCE || !c->module || !c->module->ast) continue;
+        bool known = false;
+        for (size_t k = 0; k < done->n && !known; k++)
+            known = done->len[k] == c->symbol_len && !memcmp(done->symbol[k], c->symbol, c->symbol_len);
+        if (known) continue;
         keel_slice_char gen = c->module->name;
         if (!base && gen.len >= 4 && memcmp(gen.ptr, "keel", 4) == 0 && (gen.len == 4 || gen.ptr[4] == '.')) continue;
         KEmitInstance inst;
@@ -380,14 +443,12 @@ priv int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KE
             report_unnamed_instance(ast, c);
             return 2;
         }
-        /* the instance's islands, in the generic's tree, for this instance only */
+        inst.user = root;
         KAst *generic = (KAst *)c->module->ast;
-        KIslandInstance ii = { .self = c->module, .symbol = inst.symbol, .modifier = inst.modifier, .argc = inst.argc };
-        for (size_t k = 0; k < inst.argc && k < 8; k++) ii.arg[k] = inst.arg[k];
         KDiagnostic scratch_items[256];
         KDiagnosticSink scratch;
         diag_init(&scratch, scratch_items, 256);
-        parser_islands_collect_instance(generic, &ii, &scratch, true);
+        open_instance(generic, c->module, &inst, &scratch);
         char src_buf[8192];
         keel_slice_char src_path = source_path(gen, src_buf, sizeof src_buf - 1);
         if (report_draft_uses(generic, src_buf, src_path.len, &scratch)) return 1;
@@ -399,6 +460,7 @@ priv int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KE
             size_t need = emit_instances_instance_file(c->module->ast, &inst, src_path, which, opt, (keel_slice_char){0});
             if (K_EMIT_IS_FAILURE(need)) {
                 if (need == K_EMIT_UNSUPPORTED && !site.what) report_unnamed_instance(ast, c);
+                else if (site.what) report_refused(need, (int)src_path.len, src_path.ptr, "this instance", &site);   /* a line of the generic */
                 else report_refused(need, (int)inst.symbol.len, inst.symbol.ptr, "this instance", &site);
                 return 2;
             }
@@ -413,13 +475,20 @@ priv int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KE
             int rc = output.write(path, data, need);
             if (rc) return rc;
         }
-        generic->islands.len = 0;
-        generic->island_text.len = 0;
-        generic->traversals.len = 0;
-        generic->closure.len = 0;
-        generic->closure_text.len = 0;
+        /* the instances only its bodies use: their headers are included by this one's */
+        if (!note_instance(arena, done, c->symbol, c->symbol_len) || !hold_closure(arena, done, generic)) return 2;
+        close_instance(generic);
     }
     return 0;
+}
+
+priv int emit_instances(keel_arena *arena, const char *dest, const KAst *ast, KEmitOptions opt, bool base) {
+    int prc = emit_protocol_functions(arena, dest, ast, opt, base);
+    if (prc) return prc;
+    Emitted done = { .n = 0 };
+    prc = emit_closure(arena, dest, ast, ast, opt, base, &done);
+    for (size_t i = 0; i < done.waiting_n && !prc; i++) prc = emit_closure(arena, dest, ast, done.waiting[i], opt, base, &done);
+    return prc;
 }
 
 priv bool has_public_main(const KAst *ast) {
@@ -617,6 +686,11 @@ pub int run_instance(keel_arena *arena, const char *use, const char *const *root
         if (!emit_instances_instance_of(ast, target, &inst)) rc = 2;
         char src_buf[8192];
         keel_slice_char src_path = source_path(target->module->name, src_buf, sizeof src_buf);
+        KAst *generic = (KAst *)target->module->ast;
+        KDiagnostic scratch_items[16];
+        KDiagnosticSink scratch;   /* dropped: the headers' reading of the same instance has reported */
+        diag_init(&scratch, scratch_items, 16);
+        if (!rc) open_instance(generic, target->module, &inst, &scratch);
         size_t need = rc ? 0 : emit_instances_instance_file(target->module->ast, &inst, src_path, K_EMIT_C, opt, (keel_slice_char){0});
         if (!rc && K_EMIT_IS_FAILURE(need)) {
             report_refused(need, (int)inst.symbol.len, inst.symbol.ptr, "this instance", NULL);
@@ -639,6 +713,7 @@ pub int run_instance(keel_arena *arena, const char *use, const char *const *root
                 if (!rc && units && snprintf(units->unit, sizeof units->unit, "%s", path) >= (int)sizeof units->unit) rc = write_failed(dest);
             }
         }
+        close_instance(generic);
     }
     if (!rc && units && record_sources(tool, units)) rc = 2;
     loading.destroy(tool);

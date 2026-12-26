@@ -7,7 +7,9 @@ recusava (`implementation-limit` sem posição) qualquer módulo com `instance` 
 Achado A do porte do cgen (logbook, Fase 0, item 4).
 
 Aqui o argumento da instância é um tipo do próprio módulo (`Item`), o caso que expôs o
-limite: o `.type.h` da instância inclui o `stock.type.h`.
+limite. O campo da instância guarda `Item` só por ponteiro, então o `.type.h` dela traz a
+declaração adiantada `typedef struct stock_Item stock_Item;`, e não o `#include` do
+`stock.type.h` (backend §4.3.2, regra 2; achado H, 2026-12-25). Quem o inclui é o `.h`.
 
 O `.c` do módulo tem o código próprio primeiro e, depois dele, os corpos `pub` sem
 `inline` que a instância coloca (aqui, `push`), cada um sob o `#line` do genérico.

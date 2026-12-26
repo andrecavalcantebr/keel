@@ -92,6 +92,12 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
             }
         }
     }
+    if (n->kind == K_AST_TYPE && n->end >= 2 && emit_shared_text_is(emit_shared_tok(ast, n->end - 2), "byref") && n->end - 2 > n->name_first) {
+
+        size_t from = emit_shared_tok_end(ast, n->end - 3), to = emit_shared_tok_end(ast, n->end - 2);
+        if (from >= a && from < b)
+            emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = from, .skip = to - from, .name_tok = 0, .is_type = false });
+    }
     if (n->kind == K_AST_TYPE && emit_shared_is_extent(ast, n)) {
         size_t before = *cnt;
         emit_extents_edits_extent(e, n, a, b, ed, cnt);
@@ -122,7 +128,7 @@ bool emit_decls_decl_edits(Emit *e, const KAstNode *n, size_t a, size_t b, Edit 
         if (n->kind == K_AST_TYPE) {
 
             size_t k = n->first + (emit_shared_is_visibility(emit_shared_tok(ast, n->first)) ? 1 : 0);
-            if (k + 2 < n->end && emit_shared_text_is(emit_shared_tok(ast, k), "typedef") && emit_shared_text_is(emit_shared_tok(ast, k + 1), "struct") &&
+            if (k + 2 < n->end && emit_shared_text_is(emit_shared_tok(ast, k), "typedef") && (emit_shared_text_is(emit_shared_tok(ast, k + 1), "struct") || emit_shared_text_is(emit_shared_tok(ast, k + 1), "union")) &&
                 emit_shared_text_is(emit_shared_tok(ast, k + 2), "{") && n->name_first < n->name_end && emit_decls_first_of_span(ast, n)) {
                 size_t at = emit_shared_tok_end(ast, k + 1);
                 if (at >= a && at < b)

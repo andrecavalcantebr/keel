@@ -127,6 +127,7 @@ void emit_files_instance_h(Emit *e);
  * modifier of another name, or a function whose signature names one (the instance
  * of that modifier writes it). False for a module without modifiers, or a protocol instance. */
 void emit_files_instance_c(Emit *e);
+void emit_files_say_refusal(Emit *e, KEmitRefusal *r);   /* the site of the refusal, for the message */
 
 /* the start of the line holding `off`, and just past the newline ending it */
 /* the .k line of `off`; the scan starts from the last answer */
@@ -293,6 +294,7 @@ bool emit_instances_placed_supported(const KAst *ast);     /* each placed instan
 bool emit_instances_supported_placement(const KAst *ast);  /* a module that only places, all of it supported */
 size_t emit_instances_placed_header(const KAst *ast, size_t closure_index, char *path, size_t cap);
 void emit_instances_placement_c(Emit *e);                  /* the whole .c of a module that only places */
+void emit_instances_placed_includes(Emit *e, Includes *s); /* the .h of what the placed bodies call */
 void emit_instances_placement_bodies(Emit *e);             /* the bodies placed, after the module's own code */
 
 /* the parts of a foreign use, `<written> -> <symbol> [marks]` (uses.k and common.k, L8) */

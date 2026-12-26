@@ -124,6 +124,8 @@ priv bool isl_module_in_base(const KAst *a);
 
 priv bool isl_binder(const KAst *a, keel_slice_char name);
 
+priv void unknown_arguments_of_type(Ctx *c, const KAstNode *n);
+
 priv keel_slice_char isl_modifier_of(const KAst *a);
 
 priv bool isl_is_modifier(const KAst *a, KToken t);
@@ -1542,6 +1544,11 @@ pub bool collect(KAst *a, KDiagnosticSink *diag, bool for_generation) {
             }
     }
     ctx.quiet = false;
+    for (size_t i = 0; i < a->nodes.len; i++) {
+        const KAstNode *n = isl_node_at(a, i);
+        bool shared = i > 0 && isl_node_at(a, i - 1)->first == n->first;   /* the declarators of one declaration */
+        if ((n->kind == K_AST_TYPE || n->kind == K_AST_MODIFIER) && !shared) unknown_arguments_of_type(&ctx, n);
+    }
     for (size_t i = 0; i < a->nodes.len; i++)
         if (isl_node_at(a, i)->kind == K_AST_FUNCTION) { check_signature(&ctx, isl_node_at(a, i)); isl_check_protocol_roles(&ctx, isl_node_at(a, i)); }
     for (size_t i = 0; i < a->nodes.len && !ctx.failed; i++)
@@ -1809,6 +1816,11 @@ priv int isl_kt_from_text_depth(Ctx *c, const KSymbolTable *symbols, keel_slice_
 
 priv int isl_kt_from_text(Ctx *c, const KSymbolTable *symbols, keel_slice_char text) {
     return isl_kt_from_text_depth(c, symbols, text, 0);
+}
+
+/* the type `text` the file writes; in a generic read as an instance, its binders are the arguments */
+priv int isl_kt_written(Ctx *c, keel_slice_char text) {
+    return c->inst_mode ? isl_kt_from_home(c, c->ast, text, 0) : isl_kt_from_text(c, c->ast->symbols, text);
 }
 
 priv int kt_of_local(Ctx *c, const Local *l) {
@@ -2332,6 +2344,7 @@ priv int scan_fields(Ctx *c, const KAst *ast, size_t first, size_t last, keel_sl
             size_t cp = isl_close_paren(ast, k + 1, e);
             if (cp != SIZE_MAX) k = cp + 1;
         }
+        while (k < e && (isl_word(ast, k, "const") || isl_word(ast, k, "volatile"))) k++;
         KLexer lexer;
         TKPpKind pp;
         if (k < e && isl_word(ast, k, "array")) {
@@ -3004,11 +3017,12 @@ priv int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KModul
                 isl_put_tokens(&spelled, a, args[k].first, args[k].end);
             }
             if (!spelled.ok) return -1;
-            inst = isl_kt_from_text(c, a->symbols, (keel_slice_char){ spelled.n, spelled.s });
+            keel_slice_char text = { spelled.n, spelled.s };   /* in a generic's instance, written with its binders */
+            inst = isl_kt_written(c, text);
             named = true;
         } else if (sig.found && c->has_target && target_is_instance(a, &c->target)) {
             /* in a generic's instance the target is written with its binders (`pair.pair K V`) */
-            inst = c->inst_mode ? isl_kt_from_home(c, a, c->target.text, 0) : isl_kt_from_text(c, a->symbols, c->target.text);
+            inst = isl_kt_written(c, c->target.text);
             if (inst < 0 || isl_kt(c, inst)->module != module_) return -1;
             named = true;
         } else {
@@ -3040,7 +3054,7 @@ priv int call_core(Ctx *c, size_t callee, size_t verb, size_t open, const KModul
                 }
                 return -1;
             }
-            inst = c->inst_mode ? isl_kt_from_home(c, a, spec.text, 0) : isl_kt_from_text(c, a->symbols, spec.text);
+            inst = isl_kt_written(c, spec.text);
             if (inst < 0 || isl_kt(c, inst)->module != module_) return -1;
             named = true;
         }
@@ -3908,7 +3922,7 @@ priv int isl_chain_search(Ctx *c, const KSymbol *s, int it, const char *const *p
 priv int chain_of_local(Ctx *c, const Local *l, const char *const *protos, size_t nprotos, Range box, IslChain *out) {
     if (l->spec.kind != K_SPEC_NAMED_TYPE) return 0;
     const KSymbol *s = names_resolve(c->ast->symbols, l->spec.type_name);
-    return isl_chain_search(c, s, isl_kt_from_text(c, c->ast->symbols, l->spec.text), protos, nprotos, box, out);
+    return isl_chain_search(c, s, isl_kt_written(c, l->spec.text), protos, nprotos, box, out);
 }
 
 /* the statement after token `at`: a block to its '}', or a statement to its ';' */
@@ -3946,6 +3960,16 @@ priv void mutations(Ctx *c, size_t first, size_t end, Range box, const char *wha
         if (stop > arg && got.len == text.len && !memcmp(got.ptr, text.ptr, text.len))
             isl_diag3(c, K_DIAG_MUTATION_DURING_TRAVERSAL, isl_tok(a, j), isl_tok(a, j), text, diag_text(what));
     }
+}
+
+/* whether the module declares `name` as a struct or a union of its own, and not as another name of a type */
+priv bool names_aggregate(const KAst *home, keel_slice_char name) {
+    for (size_t i = 0; i < home->nodes.len; i++) {
+        const KAstNode *d = isl_node_at(home, i);
+        if (d->kind != K_AST_TYPE || d->name_first >= d->name_end || !k_symtab_same_name(isl_tok(home, d->name_first), name)) continue;
+        for (size_t j = d->first; j < d->name_first; j++) if (isl_word(home, j, "struct") || isl_word(home, j, "union")) return true;
+    }
+    return false;
 }
 
 /* foreach (binder[, binder] : container) and walk (elem, cursor : container)
@@ -4003,8 +4027,13 @@ priv void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
         }
         isl_put_str(&d, ")");
         if (chain <= 0) {
-            int t = isl_kt_from_text(c, a->symbols, l->spec.text);
-            if (t >= 0) sym = verbs = diag_text(isl_kt(c, t)->symbol);
+            int t = isl_kt_written(c, l->spec.text);
+            if (t >= 0) {
+                sym = verbs = diag_text(isl_kt(c, t)->symbol);
+                /* the file may never write the instance (see the index, below) */
+                if (isl_kt(c, t)->kind == KT_MODIFIER)
+                    isl_record_seed(c, t, isl_kt(c, t)->symbol, K_CLOSURE_INSTANCE, isl_kt(c, t)->module);
+            }
         }
     }
     isl_emit_traversal(c, cursor ? K_ISLAND_WALK : K_ISLAND_FOREACH, at, &d, container, type_, sym, verbs,
@@ -4023,15 +4052,25 @@ priv void traversal(Ctx *c, const KAstNode *n, size_t at, bool cursor) {
     if (cursor && binders == 2 && b2.end > b2.first + 1) {
         int t = isl_type_of(c, box);
         const KType *k = t >= 0 ? isl_kt(c, t) : NULL;
-        const KAst *home = k && k->kind == KT_MODIFIER && k->module ? isl_ast_of(c, k->module) : NULL;
+        /* the `begin` of the module the chain of names stopped at, when it did: a module that
+           specializes the verbs may return a cursor of its own (spec §5.1, rule 3) */
+        const KAst *home = chain > 0 ? ch.home : k && k->kind == KT_MODIFIER && k->module ? isl_ast_of(c, k->module) : NULL;
         Sig sig = home ? isl_find_verb(home, diag_text("begin"), 1) : (Sig){0};
         int r = sig.found ? isl_ret_type(c, home, sig.fn, t) : -1;
         size_t last = b2.end - 1;
         while (last > b2.first && isl_punct(a, last - 1, "*")) last--;
-        int b = last > b2.first ? isl_kt_from_text(c, a->symbols, isl_range_text(a, (Range){ b2.first, last })) : -1;
-        if (r >= 0 && b >= 0 && *isl_kt(c, r)->symbol && *isl_kt(c, b)->symbol && strcmp(isl_kt(c, r)->symbol, isl_kt(c, b)->symbol)) {
+        int b = last > b2.first ? isl_kt_written(c, isl_range_text(a, (Range){ b2.first, last })) : -1;
+        const KType *rk = r >= 0 ? isl_kt(c, r) : NULL, *bk = b >= 0 ? isl_kt(c, b) : NULL;
+        bool differ = rk && bk && *rk->symbol && *bk->symbol && strcmp(rk->symbol, bk->symbol) != 0;
+        /* a type of this very file has a name and no symbol here */
+        if (rk && bk && home == a && !*rk->symbol && rk->kind == KT_NAMED)
+            differ = bk->kind != KT_NAMED || (bk->module && isl_ast_of(c, bk->module) != a) || !k_symtab_same_name(rk->name, bk->name);
+        /* a cursor the specializing module declares: another name for a type of elsewhere is that type */
+        if (chain > 0 && home != (k && k->module ? isl_ast_of(c, k->module) : NULL) && differ) differ = rk->kind == KT_NAMED && names_aggregate(home, rk->name);
+        if (differ) {
             Text prod = { .ok = true };
-            isl_put_str(&prod, isl_kt(c, r)->symbol);
+            if (*rk->symbol) isl_put_str(&prod, rk->symbol);
+            else isl_put(&prod, rk->name.ptr, rk->name.len);
             isl_diag3(c, K_DIAG_CURSOR_TYPE_MISMATCH, isl_tok(a, b2.first), isl_range_text(a, (Range){ b2.first, last }), isl_keep(c, &prod), none);
         }
     }
@@ -4300,7 +4339,7 @@ priv void parallel_island(Ctx *c, const KAstNode *n, size_t at) {
             int r = sig.found ? isl_ret_type(c, home, sig.fn, t) : -1;
             size_t last = binder.end - 1;
             while (last > binder.first && isl_punct(a, last - 1, "*")) last--;
-            int b = last > binder.first ? isl_kt_from_text(c, a->symbols, isl_range_text(a, (Range){ binder.first, last })) : -1;
+            int b = last > binder.first ? isl_kt_written(c, isl_range_text(a, (Range){ binder.first, last })) : -1;
             if (r >= 0 && b >= 0 && *isl_kt(c, r)->symbol && *isl_kt(c, b)->symbol &&
                 strcmp(isl_kt(c, r)->symbol, isl_kt(c, b)->symbol) != 0)
             {
@@ -4822,8 +4861,79 @@ priv void copy_provenance(Ctx *c, int x, size_t at) {
     dst->invalid_from = at;
 }
 
+/* one past the qualified name that starts at token `i`: `buffer`, `buffer.buffer`, `a.b.c` */
+priv size_t qualified_end(const KAst *a, size_t i) {
+    size_t end = i + 1;
+    while (isl_punct(a, end, ".") && isl_ident(a, end + 1)) end += 2;
+    return end;
+}
+
+priv keel_slice_char tokens_text(const KAst *a, size_t first, size_t end) {
+    KToken f = isl_tok(a, first), l = isl_tok(a, end - 1);
+    return (keel_slice_char){ (size_t)(l.ptr + l.len - f.ptr), (char *)f.ptr };
+}
+
+/* A modifier applied to a name no keel declaration registers: a C type from `import_c` or
+ * `extern_c`, which keel does not read (spec §4.2). The modifier and its arguments may be
+ * qualified, nested (`slice.slice buffer.buffer CLex x`) and several; the unknown one is
+ * reported when what follows it reads as a declaration, once: `reported` is its token, and the
+ * walk meets the inner modifier of a nested form again. */
+priv void unknown_argument(Ctx *c, size_t i, size_t *reported) {
+    const KAst *a = c->ast;
+    if (!isl_ident(a, i)) return;
+    size_t at = qualified_end(a, i);
+    keel_slice_char modifier_ = tokens_text(a, i, at);
+    const KSymbol *m = names_resolve(a->symbols, modifier_);
+    if (!m || m->kind != K_SYM_MODIFIER || !m->origin) return;
+    int need = m->arity - m->dim_arity;   /* the arguments still to read, a nested modifier's included */
+    while (isl_punct(a, at, "(")) {   /* the dimensions */
+        size_t depth = 0;
+        do {
+            if (isl_punct(a, at, "(")) depth++;
+            else if (isl_punct(a, at, ")")) depth--;
+            at++;
+        } while (depth > 0 && at < a->tokens.len);
+    }
+    while (need > 0) {
+        while (isl_word(a, at, "const") || isl_word(a, at, "volatile")) at++;
+        if (!isl_ident(a, at) || token_is_c_word(isl_tok(a, at))) return;
+        size_t end = qualified_end(a, at);
+        keel_slice_char name = tokens_text(a, at, end);
+        const KSymbol *s = names_resolve(a->symbols, name);
+        if (names_primitive(name) || (s && (s->kind == K_SYM_TYPE || s->kind == K_SYM_TAGS)) || isl_binder(a, name)) {
+            at = end;
+            need--;
+            continue;
+        }
+        if (s && s->kind == K_SYM_MODIFIER) {
+            modifier_ = name;
+            need += s->arity - s->dim_arity - 1;
+            at = end;
+            continue;
+        }
+        if (s) return;
+        size_t decl = end;
+        while (isl_punct(a, decl, "*") || isl_word(a, decl, "const") || isl_word(a, decl, "volatile")) decl++;
+        if (!isl_ident(a, decl) || at == *reported) return;
+        if (isl_punct(a, decl + 1, ";") || isl_punct(a, decl + 1, "=") || isl_punct(a, decl + 1, ",") ||
+            isl_punct(a, decl + 1, ")") || isl_punct(a, decl + 1, "[") || names_primitive(isl_tok(a, decl))) {
+            isl_diag3(c, K_DIAG_UNKNOWN_ARGUMENT_TYPE, isl_tok(a, at), modifier_, name, (keel_slice_char){0});
+            *reported = at;
+        }
+        return;
+    }
+}
+
+/* the same over a declaration of a type, whose fields and specifier isl_walk does not read */
+priv void unknown_arguments_of_type(Ctx *c, const KAstNode *n) {
+    size_t reported = SIZE_MAX;
+    for (size_t i = n->first; i < n->end; i++)
+        if (i == n->first || (!isl_punct(c->ast, i - 1, ".") && !isl_punct(c->ast, i - 1, "->"))) unknown_argument(c, i, &reported);
+}
+
 priv void isl_walk(Ctx *c, const KAstNode *n) {
     KAst *a = c->ast;
+    size_t reported = SIZE_MAX;   /* the last argument unknown_argument diagnosed */
     memcpy(c->locals, c->globals, c->global_count * sizeof *c->globals);
     c->local_count = c->global_count;
     c->depth = 0;
@@ -5087,21 +5197,8 @@ priv void isl_walk(Ctx *c, const KAstNode *n) {
                               (keel_slice_char){0});
                         break;
                     }
-            /* a modifier applied to a name no keel declaration registers: a C type from
-               `import_c` or `extern_c`, which keel does not read (spec §4.2) */
-            if (m && m->kind == K_SYM_MODIFIER && m->origin) {
-                size_t arg = i + 1;
-                while (isl_word(a, arg, "const") || isl_word(a, arg, "volatile")) arg++;
-                size_t decl = arg + 1;
-                while (isl_punct(a, decl, "*")) decl++;
-                KToken name = isl_tok(a, arg);
-                if (isl_ident(a, arg) && !names_resolve(a->symbols, name) && !names_primitive(name) &&
-                    !token_is_c_word(name) && decl > arg && isl_ident(a, decl) &&
-                    (isl_punct(a, decl + 1, ";") || isl_punct(a, decl + 1, "=") || isl_punct(a, decl + 1, ",") ||
-                     isl_punct(a, decl + 1, ")") || isl_punct(a, decl + 1, "[")))
-                    isl_diag3(c, K_DIAG_UNKNOWN_ARGUMENT_TYPE, name, isl_tok(a, i), name, (keel_slice_char){0});
-            }
         }
+        if (!scanned && (i == n->first || !isl_punct(a, i - 1, "."))) unknown_argument(c, i, &reported);
 
         /* a modifier of a generic module written without its type arguments: `m *t`, `m t;` (spec §4.3) */
         if (!scanned && !c->inst_mode && !c->proto_mode && !isl_punct(a, i + 1, ".") && !isl_punct(a, i + 1, "(") &&
@@ -5218,7 +5315,8 @@ priv void isl_struct_fields(Ctx *c, const KAstNode *n) {
         if (!(isl_punct(a, i - 1, "{") || isl_punct(a, i - 1, ";"))) continue;
         /* `struct T f;`: T is the type, as in a local (spec §4.2, tagged-type); a body is not ours */
         size_t at = i;
-        if (isl_word(a, i, "struct") || isl_word(a, i, "union") || isl_word(a, i, "enum")) at = i + 1;
+        while (isl_word(a, at, "const") || isl_word(a, at, "volatile")) at++;
+        if (isl_word(a, at, "struct") || isl_word(a, at, "union") || isl_word(a, at, "enum")) at++;
         if (!isl_ident(a, at) || isl_word(a, at, "array")) continue;
         specifier_island(c, at);
     }
@@ -5230,6 +5328,7 @@ priv void isl_typedef_specifier(Ctx *c, const KAstNode *n) {
     KAst *a = c->ast;
     size_t i = n->first;
     while (i < n->end && !isl_word(a, i, "typedef")) i++;
+    while (isl_word(a, i + 1, "const") || isl_word(a, i + 1, "volatile")) i++;
     if (++i < n->end && isl_ident(a, i) && !isl_word(a, i, "struct") && !isl_word(a, i, "union") && !isl_word(a, i, "enum"))
         specifier_island(c, i);
 }
@@ -7070,6 +7169,9 @@ priv size_t index_group(Ctx *c, size_t i, size_t open, bool *any) {
         }
     }
     if (adapt) isl_put_str(&tx, " &1");
+    /* the verb is the container's instance's, which the file may never write: a field of a type of
+       another module, or a container of a generic's instance */
+    if (k->kind == KT_MODIFIER && *k->symbol) isl_record_seed(c, t, k->symbol, K_CLOSURE_INSTANCE, k->module);
     *any = isl_emit(c, range == SIZE_MAX ? K_ISLAND_INDEX : K_ISLAND_RANGE_INDEX, i, &tx) || *any;
     return close + 1;
 }

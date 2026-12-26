@@ -16,6 +16,10 @@ ao contêiner por um caminho `const` (`const KAst *a`, `a->tokens`) não os cham
 sem perder o qualificador. `keel.arena` já escreve `const arena *a` em `mark`,
 `length` e `capacity`.
 
+Num programa do usuário, `s->b[0]` com `const S *s` traduz e o compilador C avisa:
+`passing argument 1 of 'keel_buffer_i32_ptr1' discards 'const' qualifier`. Com
+`-Werror`, não compila.
+
 **Contorno.** O motor do cgen faz um cast na ponte `engine/storage_types.h`.
 
 **A decidir.** Se os verbos que só leem passam a receber `const buffer *`

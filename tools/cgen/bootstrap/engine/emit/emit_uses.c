@@ -511,6 +511,16 @@ int emit_uses_range_use(const KAst *ast, size_t i, KRangeUse *r) {
 
 
 
+static bool emit_uses_sibling_type(const Emit *e, const KIsland *is) {
+    if (!e->inst || e->inst->proto_fn.len) return false;
+    KToken t = emit_shared_tok(e->ast, is->anchor);
+    if (t.len == e->inst->modifier.len && memcmp(t.ptr, e->inst->modifier.ptr, t.len) == 0) return false;
+    return emit_generic_names_modifier(e->ast, t);
+}
+
+
+
+
 
 void emit_uses_h_forward_decls(Emit *e) {
     const KAst *ast = e->ast;
@@ -526,7 +536,7 @@ void emit_uses_h_forward_decls(Emit *e) {
             size_t end = emit_uses_span_end(ast, is->anchor, &d);
             if (end >= ast->tokens.len || !emit_shared_text_is(emit_shared_tok(ast, end), "*")) continue;
             if (emit_use_paths_sym_is_tags_named(ast, d.sym, d.sym_len, d.left, d.left_len)) continue;
-            if (emit_use_paths_own_instance(e, d.sym, d.sym_len)) continue;
+            if (emit_use_paths_own_instance(e, d.sym, d.sym_len) || emit_uses_sibling_type(e, is)) continue;
             char own[NAME_CAP], hp[NAME_CAP];
             size_t ol = emit_use_paths_own_type_path(e, own, sizeof own);
             size_t hl = ol ? emit_uses_header_of_use(ast, is, &d, ".type.h", hp, sizeof hp) : 0;
@@ -592,7 +602,8 @@ void emit_uses_h_type_includes(Emit *e) {
         Detail d;
         emit_common_detail_of(ast, is, &d);
         size_t end = emit_uses_span_end(ast, is->anchor, &d);
-        if (end < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, end), "*") && !emit_use_paths_sym_is_tags_named(ast, d.sym, d.sym_len, d.left, d.left_len)) continue;
+        if (end < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, end), "*") && !emit_uses_sibling_type(e, is) &&
+            !emit_use_paths_sym_is_tags_named(ast, d.sym, d.sym_len, d.left, d.left_len)) continue;
         if (emit_use_paths_own_instance(e, d.sym, d.sym_len)) continue;
         char path[NAME_CAP];
         size_t pl = emit_use_paths_arg_header(e, d.sym, d.sym_len, ".type.h", path, sizeof path);
@@ -623,12 +634,25 @@ void emit_uses_h_type_includes(Emit *e) {
             char path[NAME_CAP];
 
             size_t pl = emit_use_paths_arg_header(e, arg.ptr, arg.len, ".type.h", path, sizeof path);
+            arg = emit_instances_unqualified(arg);
             if (!pl) pl = emit_use_paths_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
             if (!pl || pl == SIZE_MAX) continue;
             size_t before = s.n;
             if (!emit_use_paths_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
             if (s.n > before) rank[s.n - 1] = (size_t)-1;
         }
+    }
+
+
+    for (size_t k = 0; e->inst && e->inst->user && !e->inst->unit_len && !e->inst->proto_fn.len && k < e->inst->argc && e->ok; k++) {
+        if (e->inst->arg_module[k].len) continue;
+        keel_slice_char arg = emit_instances_unqualified(e->inst->arg_spell[k].len ? e->inst->arg_spell[k] : e->inst->arg[k]);
+        char path[NAME_CAP];
+        if (!emit_use_paths_declared_ahead(e->inst->user, arg.ptr, arg.len, path, sizeof path)) continue;
+        size_t pl = emit_use_paths_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
+        size_t before = s.n;
+        if (pl && !emit_use_paths_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (s.n > before) rank[s.n - 1] = (size_t)-1;
     }
 
     for (size_t i = first + 1; i < s.n; i++)
@@ -641,19 +665,59 @@ void emit_uses_h_type_includes(Emit *e) {
 }
 
 
-void emit_uses_use_includes(Emit *e) {
+
+
+static bool emit_uses_construction_includes(const KAst *ast, const KIsland *is, const char *self, size_t sl, Includes *s) {
+    keel_slice_char sym = {0};
+    char verb[NAME_CAP];
+    if (is->kind == K_ISLAND_INDEX || is->kind == K_ISLAND_RANGE_INDEX) {
+        Detail d;
+        if (emit_common_detail_of(ast, is, &d)) sym = (keel_slice_char){ d.sym_len, (char *)d.sym };
+    } else if (is->kind == K_ISLAND_FOREACH || is->kind == K_ISLAND_WALK) {
+        const KTraversal *t = keel_buffer_KTraversal_ptr(&ast->traversals, is->trav);
+        if (t->container != K_TRAV_TYPED) return true;
+        sym = (keel_slice_char){ t->verbs_len, (char *)k_text_at(&ast->island_text, t->verbs) };
+
+        if (t->chain) {
+            if (sym.len + 1 > sizeof verb) return true;
+            memcpy(verb, sym.ptr, sym.len);
+            verb[sym.len] = '_';
+            sym = (keel_slice_char){ sym.len + 1, verb };
+        }
+    }
+    if (!sym.len || (sym.len == 4 && memcmp(sym.ptr, "core", 4) == 0)) return true;
+    char path[NAME_CAP];
+    size_t pl = emit_use_paths_header_of(ast, sym.ptr, sym.len, ".h", path, sizeof path);
+    if (!pl || (self && pl == sl && memcmp(path, self, pl) == 0)) return true;
+    return emit_use_paths_add_include(s, path, pl);
+}
+
+
+
+static bool emit_uses_in_unit(const Emit *e, const KIsland *is) {
+    if (!e->inst) return true;
+    for (size_t k = 0; k < e->ast->nodes.len; k++) {
+        const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, k);
+        if (n->kind == K_AST_FUNCTION && !n->is_inline && n->body_first != NO_TOKEN &&
+            is->anchor >= n->body_first && is->anchor < n->end) return !emit_decls_skip(e, n);
+    }
+    return false;
+}
+
+
+void emit_uses_unit_includes(Emit *e, Includes *s, const char *self, size_t sl) {
     const KAst *ast = e->ast;
-    Includes s = { .n = 0 };
-    char self[NAME_CAP];
-    size_t sl = emit_mangle_path(e->module, ".h", (keel_slice_char){ sizeof self, self });
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         Detail d;
+        if (!emit_uses_in_unit(e, is)) continue;
+        if (!emit_uses_construction_includes(ast, is, self, sl, s)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
         if (!emit_uses_handles_use(ast, is) || !emit_common_detail_of(ast, is, &d)) continue;
+        if (e->inst && emit_use_paths_own_instance(e, d.sym, d.sym_len)) continue;
         char path[NAME_CAP];
         size_t pl = emit_uses_header_of_use(ast, is, &d, ".h", path, sizeof path);
-        if (pl == sl && memcmp(path, self, pl) == 0) continue;
-        if (pl && !emit_use_paths_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (self && pl == sl && memcmp(path, self, pl) == 0) continue;
+        if (pl && !emit_use_paths_add_include(s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
 
 
@@ -662,7 +726,7 @@ void emit_uses_use_includes(Emit *e) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         Detail d;
         unsigned amp, tyk, dmk, deref;
-        if (is->kind != K_ISLAND_RANGE_INDEX || !emit_common_detail_of(ast, is, &d)) continue;
+        if (is->kind != K_ISLAND_RANGE_INDEX || !emit_uses_in_unit(e, is) || !emit_common_detail_of(ast, is, &d)) continue;
 
         if (d.marks_len >= 5 && memcmp(d.marks, " core", 5) == 0 && (d.marks_len == 5 || d.marks[5] == ' ')) {
             d.marks += 5; d.marks_len -= 5;
@@ -677,11 +741,36 @@ void emit_uses_use_includes(Emit *e) {
         memcpy(path, "keel/", 5);
         memcpy(path + 5, d.sym, stem);
         memcpy(path + 5 + stem, ".h", 2);
-        if (!emit_use_paths_add_include(&s, path, 5 + stem + 2)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (!emit_use_paths_add_include(s, path, 5 + stem + 2)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
 
-    for (size_t i = 0; i < ast->islands.len && e->ok; i++)
-        if (emit_parallels_handles_parallel(e, keel_buffer_KIsland_ptr(&ast->islands, i)) && !emit_use_paths_add_include(&s, "keel/keel_parallel.h", 20)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+    for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
+        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
+        if (emit_uses_in_unit(e, is) && emit_parallels_handles_parallel(e, is) && !emit_use_paths_add_include(s, "keel/keel_parallel.h", 20)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+    }
+}
+
+
+void emit_uses_sort_includes(Includes *s) {
+    for (size_t i = 1; i < s->n; i++)
+        for (size_t j = i; j > 0; j--) {
+            size_t m = s->len[j - 1] < s->len[j] ? s->len[j - 1] : s->len[j];
+            int c = memcmp(s->path[j - 1], s->path[j], m);
+            if (c < 0 || (c == 0 && s->len[j - 1] <= s->len[j])) break;
+            char t[NAME_CAP]; size_t tl = s->len[j];
+            memcpy(t, s->path[j], tl); memcpy(s->path[j], s->path[j - 1], s->len[j - 1]); s->len[j] = s->len[j - 1];
+            memcpy(s->path[j - 1], t, tl); s->len[j - 1] = tl;
+        }
+}
+
+
+void emit_uses_use_includes(Emit *e) {
+    const KAst *ast = e->ast;
+    Includes s = { .n = 0 };
+    char self[NAME_CAP];
+    size_t sl = emit_mangle_path(e->module, ".h", (keel_slice_char){ sizeof self, self });
+    emit_uses_unit_includes(e, &s, self, sl);
+    if (!e->ok) return;
 
     for (size_t i = 0; i < ast->closure.len && e->ok; i++) {
         char path[NAME_CAP];
@@ -690,16 +779,9 @@ void emit_uses_use_includes(Emit *e) {
         if (pl == SIZE_MAX) { emit_shared_limit(e, K_EMIT_LIMIT_NAME); return; }
         if (!emit_use_paths_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
     }
-
-    for (size_t i = 1; i < s.n; i++)
-        for (size_t j = i; j > 0; j--) {
-            size_t m = s.len[j - 1] < s.len[j] ? s.len[j - 1] : s.len[j];
-            int c = memcmp(s.path[j - 1], s.path[j], m);
-            if (c < 0 || (c == 0 && s.len[j - 1] <= s.len[j])) break;
-            char t[NAME_CAP]; size_t tl = s.len[j];
-            memcpy(t, s.path[j], tl); memcpy(s.path[j], s.path[j - 1], s.len[j - 1]); s.len[j] = s.len[j - 1];
-            memcpy(s.path[j - 1], t, tl); s.len[j - 1] = tl;
-        }
+    emit_instances_placed_includes(e, &s);
+    if (!e->ok) return;
+    emit_uses_sort_includes(&s);
     for (size_t k = 0; k < s.n; k++) emit_use_paths_raw_include(e, s.path[k], s.len[k]);
 }
 
@@ -718,13 +800,15 @@ bool emit_uses_h_body_includes(Emit *e) {
 
 
         bool proto_instance = e->inst && e->inst->proto_fn.len;
-        if (is->kind != K_ISLAND_CALL || !(proto_instance || emit_uses_handles_use(ast, is)) || !emit_common_detail_of(ast, is, &d)) continue;
         bool body = false;
         for (size_t k = 0; k < ast->nodes.len && !body; k++) {
             const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
             body = n->kind == K_AST_FUNCTION && n->is_public && (n->is_inline || proto_instance) && n->body_first != NO_TOKEN &&
                    is->anchor >= n->body_first && is->anchor < n->end && !emit_decls_skip(e, n);
         }
+        if (!body) continue;
+        if (!emit_uses_construction_includes(ast, is, self, sl, &s)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+        if (is->kind != K_ISLAND_CALL || !(proto_instance || emit_uses_handles_use(ast, is)) || !emit_common_detail_of(ast, is, &d)) continue;
 
 
 
@@ -734,21 +818,13 @@ bool emit_uses_h_body_includes(Emit *e) {
             own = d.sym_len == u.len ? memcmp(d.sym, u.ptr, u.len) == 0
                 : d.sym_len > u.len && memcmp(d.sym, u.ptr, u.len) == 0 && d.sym[u.len] == '_';
         } else own = emit_use_paths_own_instance(e, d.sym, d.sym_len);
-        if (!body || own) continue;
+        if (own) continue;
         char path[NAME_CAP];
         size_t pl = emit_uses_header_of_use(ast, is, &d, ".h", path, sizeof path);
         if (!pl || (pl == sl && memcmp(path, self, pl) == 0)) continue;
         if (!emit_use_paths_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
     }
-    for (size_t i = 1; i < s.n; i++)
-        for (size_t j = i; j > 0; j--) {
-            size_t m = s.len[j - 1] < s.len[j] ? s.len[j - 1] : s.len[j];
-            int c = memcmp(s.path[j - 1], s.path[j], m);
-            if (c < 0 || (c == 0 && s.len[j - 1] <= s.len[j])) break;
-            char t[NAME_CAP]; size_t tl = s.len[j];
-            memcpy(t, s.path[j], tl); memcpy(s.path[j], s.path[j - 1], s.len[j - 1]); s.len[j] = s.len[j - 1];
-            memcpy(s.path[j - 1], t, tl); s.len[j - 1] = tl;
-        }
+    emit_uses_sort_includes(&s);
     for (size_t k = 0; k < s.n; k++) emit_use_paths_raw_include(e, s.path[k], s.len[k]);
     return s.n > 0;
 }
@@ -756,10 +832,13 @@ bool emit_uses_h_body_includes(Emit *e) {
 
 
 
-void emit_uses_type_h_includes(Emit *e) {
+
+
+bool emit_uses_type_h_includes(Emit *e) {
     const KAst *ast = e->ast;
     Includes s = { .n = 0 };
     size_t rank[MAX_INCLUDES];
+    size_t ahead[MAX_INCLUDES], na = 0;
     for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
         if (is->kind != K_ISLAND_TYPE || !emit_uses_handles_use(ast, is)) continue;
@@ -772,12 +851,27 @@ void emit_uses_type_h_includes(Emit *e) {
         Detail d;
         emit_common_detail_of(ast, is, &d);
         size_t end = emit_uses_span_end(ast, is->anchor, &d);
-        if (end < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, end), "*")) continue;
         char path[NAME_CAP];
+        if (end < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, end), "*")) {
+            KToken before = is->anchor > 0 ? emit_shared_tok(ast, is->anchor - 1) : (KToken){0};
+            if (emit_shared_text_is(before, "struct") || emit_shared_text_is(before, "union")) continue;
+            if (emit_use_paths_declared_ahead(ast, d.sym, d.sym_len, path, sizeof path)) {
+                bool seen = false;
+                for (size_t k = 0; k < na && !seen; k++) {
+                    Detail o;
+                    emit_common_detail_of(ast, keel_buffer_KIsland_ptr(&ast->islands, ahead[k]), &o);
+                    seen = o.sym_len == d.sym_len && memcmp(o.sym, d.sym, d.sym_len) == 0;
+                }
+                if (seen) continue;
+                if (na == MAX_INCLUDES) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+                ahead[na++] = i;
+                continue;
+            }
+        }
         size_t pl = emit_uses_header_of_use(ast, is, &d, ".type.h", path, sizeof path);
-        if (!pl) { e->ok = false; return; }
+        if (!pl) { e->ok = false; return false; }
         size_t before = s.n;
-        if (!emit_use_paths_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return; }
+        if (!emit_use_paths_add_include(&s, path, pl)) { emit_shared_limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
         if (s.n > before) rank[s.n - 1] = emit_use_paths_import_rank(ast, d.sym, d.sym_len);
     }
     for (size_t i = 1; i < s.n; i++)
@@ -787,6 +881,19 @@ void emit_uses_type_h_includes(Emit *e) {
             memcpy(s.path[j - 1], t, tl); s.len[j - 1] = tl; rank[j - 1] = tr;
         }
     for (size_t k = 0; k < s.n; k++) emit_use_paths_raw_include(e, s.path[k], s.len[k]);
+    for (size_t k = 0; k < na; k++) {
+        Detail d;
+        char name[NAME_CAP];
+        emit_common_detail_of(ast, keel_buffer_KIsland_ptr(&ast->islands, ahead[k]), &d);
+        size_t nl = emit_use_paths_declared_ahead(ast, d.sym, d.sym_len, name, sizeof name);
+        if (k == 0) emit_writer_raw(&e->w, (keel_slice_char){ 1, (char *)"\n" });
+        emit_writer_raw(&e->w, (keel_slice_char){ 8, (char *)"typedef " });
+        emit_writer_raw(&e->w, (keel_slice_char){ nl, name });
+        emit_writer_raw(&e->w, (keel_slice_char){ 1, (char *)" " });
+        emit_writer_raw(&e->w, (keel_slice_char){ d.sym_len, (char *)d.sym });
+        emit_writer_raw(&e->w, (keel_slice_char){ 2, (char *)";\n" });
+    }
+    return na > 0;
 }
 
 
@@ -808,7 +915,7 @@ void emit_uses_instance_type_includes(Emit *e) {
             KToken t = emit_shared_tok(ast, j);
             bool member = j > 0 && (emit_shared_text_is(emit_shared_tok(ast, j - 1), ".") || emit_shared_text_is(emit_shared_tok(ast, j - 1), "->"));
             if (!member && token_is_ident(t) && emit_instances_binder_arg(e, t, &arg)) {
-                if (e->inst->user && !emit_instances_unqualified(arg).len) continue;
+                arg = emit_instances_unqualified(arg);
                 if (e->inst->user) pl = emit_use_paths_header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
             } else if (!(emit_shared_declared_at(e, j) && emit_generic_generic_out(ast, emit_shared_declared_at(e, j)))) {
                 for (size_t q = 0; q < ast->islands.len && !pl; q++) {

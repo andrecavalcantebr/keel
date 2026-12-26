@@ -8,9 +8,11 @@
 #include "emit/emit_mangle.h"
 #include "emit/emit_shared.h"
 #include "emit/emit_supported.h"
+#include "emit/emit_use_paths.h"
 #include "emit/emit_uses.h"
 #include "emit/emit_writer.h"
 #line 1 "emit/files.k"
+
 
 
 
@@ -244,7 +246,7 @@ static void emit_files_emit_header(Emit *e, KEmitFile which) {
         if (!c23) emit_files_raw(e, "#include <stdbool.h>\n#include <assert.h>\n");
     } else if (type_file) {
         emit_files_raw(e, "#include \"keel.type.h\"\n");
-        if (!e->inst) emit_uses_type_h_includes(e);
+        if (!e->inst && emit_uses_type_h_includes(e)) block = false;
     } else {
         emit_files_raw(e, "#include \""); emit_files_raw_slice(e, type_path); emit_files_raw(e, "\"\n");
         if (e->inst && emit_decls_uses_share(e)) { emit_files_raw(e, "#include \""); emit_files_raw_slice(e, own_type); emit_files_raw(e, "\"\n"); }
@@ -272,11 +274,13 @@ void emit_files_instance_c(Emit *e) {
     emit_files_raw_slice(e, e->src_path);
     emit_files_raw(e, e->opt.c23 ? " by cgen, C23 profile. */\n" : " by cgen, C11 profile. */\n");
     emit_files_raw(e, "#include \""); emit_files_raw_slice(e, h_path); emit_files_raw(e, "\"\n");
-    for (size_t i = 0; i < e->ast->nodes.len && e->ok; i++) {
-        const KAstNode *n = keel_buffer_KAstNode_ptr(&e->ast->nodes, i);
-        if (emit_decls_skip(e, n) || !n->is_public || n->is_inline || n->body_first == SIZE_MAX) continue;
-        emit_lines_emit_range(e, emit_shared_line_start(e, emit_shared_first_off(e, n)), emit_shared_line_end(e, emit_shared_last_end(e, n)), K_EMIT_C);
+    Includes s = { .n = 0 };
+    emit_uses_unit_includes(e, &s, NULL, 0);
+    emit_uses_sort_includes(&s);
+    for (size_t k = 0; k < s.n && e->ok; k++) {
+        if (s.len[k] != h_path.len || memcmp(s.path[k], h_path.ptr, h_path.len) != 0) emit_use_paths_raw_include(e, s.path[k], s.len[k]);
     }
+    emit_instances_out_of_line(e);
 }
 
 
@@ -427,7 +431,7 @@ const char *emit_files_limit_text(size_t code) {
 }
 
 
-static void emit_files_say_refusal(Emit *e, KEmitRefusal *r) {
+void emit_files_say_refusal(Emit *e, KEmitRefusal *r) {
     if (!r || e->refuse_tok == SIZE_MAX) return;
     KToken t = emit_shared_tok(e->ast, e->refuse_tok);
     size_t off = emit_shared_tok_off(e->ast, e->refuse_tok);

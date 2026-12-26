@@ -295,7 +295,8 @@ priv void emit_c(Emit *e) {
     size_t written = 0;   /* the lines before this offset went out with an edit that spans them */
     for (size_t a = 0; a < len && e->ok; ) {
         size_t b = emit.shared.line_end(e, a);
-        if (a < written) { a = b; continue; }
+        a = emit.lines.left_of_line(e, written, a, b);
+        if (a == b) continue;
         bool empty = false, fn = false, opaque = false;
         const KAstNode *inl = NULL;   /* a one-line priv extern_c: its line is its text */
         for (size_t i = emit.shared.nodes_from(e, a); i < e->ast->nodes.len; i++) {

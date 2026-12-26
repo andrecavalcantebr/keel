@@ -82,6 +82,7 @@ typedef struct {
     int arg[K_SPEC_MAX_ARGS];   /* KT_MODIFIER: the arguments, in the order of the module line */
     int pointers;               /* stars between the type and the value */
     bool lvalue;                /* the value has an address: a name, an element, a field */
+    bool is_const;              /* the declaration is `const`: the value, or what it points to when `pointers` */
     int rank;                   /* KT_ARRAY */
     keel_slice_char dims;
     int elem;                   /* KT_ARRAY: the element */

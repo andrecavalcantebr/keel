@@ -18,7 +18,9 @@ void emit_lines_emit_line(Emit *e, size_t ln, size_t a, size_t b);
 void emit_lines_emit_split(Emit *e, size_t ln, size_t a, size_t b, KEmitFile file);
 #line 263 "emit/lines.k"
 void emit_lines_emit_opaque_range(Emit *e, size_t a, size_t b);
-#line 273 "emit/lines.k"
+#line 274 "emit/lines.k"
+size_t emit_lines_left_of_line(const Emit *e, size_t written, size_t a, size_t b);
+#line 284 "emit/lines.k"
 void emit_lines_emit_range(Emit *e, size_t a, size_t b, KEmitFile file);
 
 #endif /* EMIT_EMIT_LINES_H */

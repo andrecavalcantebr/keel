@@ -8,11 +8,11 @@
 void emit_files_instance_h(Emit *e);
 #line 252 "emit/files.k"
 void emit_files_instance_c(Emit *e);
-#line 394 "emit/files.k"
+#line 395 "emit/files.k"
 const char *emit_files_limit_text(size_t code);
-#line 420 "emit/files.k"
+#line 421 "emit/files.k"
 void emit_files_say_refusal(Emit *e, KEmitRefusal *r);
-#line 431 "emit/files.k"
+#line 432 "emit/files.k"
 size_t emit_files_file(const KAst *ast, keel_slice_char mod_name, keel_slice_char src_path,
                    KEmitFile which, KEmitOptions opt, keel_slice_char out);
 

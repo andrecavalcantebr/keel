@@ -52,7 +52,7 @@ typedef enum {
 typedef enum {
     K_TRAV_UNTYPED,             /* a name with no keel type pass 3 knows: an `array`, or not keel's */
     K_TRAV_RANGE_LITERAL,       /* `a..b` */
-    K_TRAV_TYPED                /* a local of a declared type */
+    K_TRAV_TYPED                /* a container whose type pass 3 knows: a local, a field, an element, a view, a call */
 } KTravContainer;
 
 struct KModule;

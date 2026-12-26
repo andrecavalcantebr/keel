@@ -67,6 +67,16 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
 **Ferramenta** (`cgen`)
 
+- `foreach` e `walk` percorrem qualquer contêiner que a spec admite (§2.2), e não só
+  uma variável: um campo por qualquer caminho (`x->in.v`), um elemento, uma vista
+  (`v[1..]`) e uma chamada, avaliados uma vez, no temporário da §5.7 do backend.
+  Percorrem também o tipo de outro módulo que declare os verbos sem ser modificador, e o
+  contêiner declarado por um `typedef` com binder por ponteiro. Antes eram
+  `implementation-limit` (achado K). Resta recusado o `array` guardado num campo.
+- Dentro de um genérico, `s->v[0]` sobre um campo do próprio modificador chegava cru ao
+  C (`subscripted value is neither array nor pointer`).
+- O corpo de um `foreach` ou `walk` que começava na última linha de um cabeçalho
+  quebrado em várias sumia do C gerado.
 - O cgen passa a ser compilado contra a base que distribui (`base/keel`), gerada
   por ele mesmo, e `tools/transform`, que gerava uma base de apoio à parte, sai
   do repositório. Os índices do motor são checados pela base também no release.

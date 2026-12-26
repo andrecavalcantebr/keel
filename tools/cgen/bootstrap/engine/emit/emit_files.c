@@ -309,7 +309,8 @@ static void emit_files_emit_c(Emit *e) {
     size_t written = 0;
     for (size_t a = 0; a < len && e->ok; ) {
         size_t b = emit_shared_line_end(e, a);
-        if (a < written) { a = b; continue; }
+        a = emit_lines_left_of_line(e, written, a, b);
+        if (a == b) continue;
         bool empty = false, fn = false, opaque = false;
         const KAstNode *inl = NULL;
         for (size_t i = emit_shared_nodes_from(e, a); i < e->ast->nodes.len; i++) {

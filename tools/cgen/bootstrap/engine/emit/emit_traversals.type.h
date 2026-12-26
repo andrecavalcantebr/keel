@@ -4,14 +4,14 @@
 
 #include "keel.type.h"
 
-#line 22 "emit/traversals.k"
+#line 21 "emit/traversals.k"
 #include <string.h>
-#line 27 "emit/traversals.k"
+#line 26 "emit/traversals.k"
 #include "engine/emit/emit_types.h"
 #include "engine/names.h"
-#line 30 "emit/traversals.k"
+#line 29 "emit/traversals.k"
 #define NO_TOKEN ((size_t)-1)
-#line 33 "emit/traversals.k"
+#line 32 "emit/traversals.k"
 typedef struct emit_traversals_Foreach {
     size_t type;
     size_t binder;
@@ -22,7 +22,7 @@ typedef struct emit_traversals_Foreach {
     size_t last;
     bool braced;
 } emit_traversals_Foreach;
-#line 125 "emit/traversals.k"
+#line 127 "emit/traversals.k"
 typedef struct emit_traversals_Over {
     size_t vtype_a, vtype_b;
     size_t value;
@@ -44,24 +44,5 @@ typedef struct emit_traversals_Over {
     const char *vsym; size_t vsym_len;
     bool vdirect;
 } emit_traversals_Over;
-#line 148 "emit/traversals.k"
-typedef struct emit_traversals_RangeVar {
-    size_t type;
-    size_t binder;
-    size_t colon;
-    size_t cont;
-    size_t close, body, last;
-    bool braced;
-    bool by_pointer;
-} emit_traversals_RangeVar;
-#line 371 "emit/traversals.k"
-typedef struct emit_traversals_CountableVar {
-    size_t type, binder, colon, cont;
-    size_t close, body, last;
-    bool braced;
-    bool by_pointer;
-    const char *sym; size_t sym_len;
-    const char *vsym; size_t vsym_len; bool vdirect;
-} emit_traversals_CountableVar;
 
 #endif /* EMIT_EMIT_TRAVERSALS_TYPE_H */

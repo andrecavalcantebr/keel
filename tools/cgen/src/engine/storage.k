@@ -98,11 +98,14 @@ pub typedef struct KUnavailable {
 pub typedef struct KTraversal {
     KTravContainer container;
     /* K_TRAV_TYPED, each an offset and a length in island_text: */
-    size_t type, type_len;      /* the type as written: `buffer i32`, `range`, `fv.vec f32` */
-    size_t sym, sym_len;        /* its C symbol (the instance's, for a `typedef` of one); empty when unnamed */
-    size_t verbs, verbs_len;    /* the prefix of its verbs: the symbol, or the module the chain of
-                                   names found them in (spec §5.1, rule 3) */
-    bool chain;                 /* the verbs come from that chain, and so their prefix is a module's */
+    size_t sym, sym_len;        /* the C symbol of the container's type (the instance's, for a `typedef` of one); empty when unnamed */
+    size_t verbs, verbs_len;    /* the prefix of its verbs: the instance's symbol, or a module's */
+    bool chain;                 /* the prefix is a module's: the one the chain of names stopped at (spec §5.1, rule 3),
+                                   or the one that declares a type that is no instance */
+    bool by_pointer;            /* the container is a pointer to the object */
+    bool by_value;              /* the verbs of the construction take the object by value (backend §5.7, rules 1 and 8) */
+    bool is_const;              /* the object is `const`: so is the pointee of its temporary */
+    bool ptr_overloaded;        /* the module declares `ptr` in more than one arity: its symbol has the suffix */
 } KTraversal;
 
 /* An island of pass 3. The detail column lives in KAst.island_text

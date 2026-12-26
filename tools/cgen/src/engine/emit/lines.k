@@ -269,13 +269,25 @@ pub void emit_opaque_range(Emit *e, size_t a, size_t b) {
     }
 }
 
+/* The line [a, b) when an edit of an earlier line went on to `written`: where what is left of it starts,
+ * or b when nothing is (the edit took the line, or left blanks) */
+pub size_t left_of_line(const Emit *e, size_t written, size_t a, size_t b) {
+    if (written <= a) return a;
+    for (size_t p = written; p < b; p++) {
+        char c = e->ast->source.ptr[p];
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n') return written;
+    }
+    return b;
+}
+
 /* the whole lines [a, b), each with its own .k number */
 pub void emit_range(Emit *e, size_t a, size_t b, KEmitFile file) {
     size_t ln = emit.shared.line_at(e, a);
     size_t written = 0;   /* the lines before this offset went out with an edit that spans them */
     while (a < b && e->ok) {
         size_t next = emit.shared.line_end(e, a);
-        if (a >= written) {
+        a = left_of_line(e, written, a, next);
+        if (a < next) {
             emit_split(e, ln, a, next, file);
             if (e->spanned_end > next) written = e->spanned_end;
         }

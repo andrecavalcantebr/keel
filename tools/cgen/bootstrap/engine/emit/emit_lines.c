@@ -277,12 +277,24 @@ void emit_lines_emit_opaque_range(Emit *e, size_t a, size_t b) {
 }
 
 
+
+size_t emit_lines_left_of_line(const Emit *e, size_t written, size_t a, size_t b) {
+    if (written <= a) return a;
+    for (size_t p = written; p < b; p++) {
+        char c = e->ast->source.ptr[p];
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n') return written;
+    }
+    return b;
+}
+
+
 void emit_lines_emit_range(Emit *e, size_t a, size_t b, KEmitFile file) {
     size_t ln = emit_shared_line_at(e, a);
     size_t written = 0;
     while (a < b && e->ok) {
         size_t next = emit_shared_line_end(e, a);
-        if (a >= written) {
+        a = emit_lines_left_of_line(e, written, a, next);
+        if (a < next) {
             emit_lines_emit_split(e, ln, a, next, file);
             if (e->spanned_end > next) written = e->spanned_end;
         }

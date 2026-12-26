@@ -86,13 +86,16 @@ typedef struct storage_KUnavailable {
 typedef struct storage_KTraversal {
     KTravContainer container;
 
-    size_t type, type_len;
     size_t sym, sym_len;
     size_t verbs, verbs_len;
-
     bool chain;
+
+    bool by_pointer;
+    bool by_value;
+    bool is_const;
+    bool ptr_overloaded;
 } storage_KTraversal;
-#line 110 "storage.k"
+#line 113 "storage.k"
 typedef struct storage_KIsland {
     KIslandKind kind;
     uint32_t trav;

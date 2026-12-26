@@ -4,11 +4,11 @@
 
 #include "emit/emit_traversals.type.h"
 
-#line 895 "emit/traversals.k"
+#line 582 "emit/traversals.k"
 void emit_traversals_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-#line 969 "emit/traversals.k"
+#line 656 "emit/traversals.k"
 const KTraversal *emit_traversals_traversal(const KAst *ast, const KIsland *is);
-#line 973 "emit/traversals.k"
+#line 660 "emit/traversals.k"
 bool emit_traversals_handles_foreach(const KAst *ast, const KIsland *is);
 
 #endif /* EMIT_EMIT_TRAVERSALS_H */

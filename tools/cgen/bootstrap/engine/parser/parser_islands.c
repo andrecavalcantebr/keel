@@ -96,8 +96,7 @@ static keel_slice_char parser_islands_isl_keep(Ctx *c, const Text *t);
 
 static bool parser_islands_isl_emit(Ctx *c, KIslandKind kind, size_t anchor, const Text *t);
 
-static bool parser_islands_isl_emit_traversal(Ctx *c, KIslandKind kind, size_t anchor, const Text *t, KTravContainer container,
-                        keel_slice_char type_, keel_slice_char sym, keel_slice_char verbs, bool chain);
+static bool parser_islands_isl_emit_traversal(Ctx *c, KIslandKind kind, size_t anchor, const Text *t, KTraversal tr, keel_slice_char sym, keel_slice_char verbs);
 
 static const Local *parser_islands_isl_find_local(const Ctx *c, keel_slice_char name);
 
@@ -489,14 +488,11 @@ static size_t parser_islands_keep_text(KAst *a, keel_slice_char s) {
     return at;
 }
 
-static bool parser_islands_isl_emit_traversal(Ctx *c, KIslandKind kind, size_t anchor, const Text *t, KTravContainer container,
-                        keel_slice_char type_, keel_slice_char sym, keel_slice_char verbs, bool chain) {
+static bool parser_islands_isl_emit_traversal(Ctx *c, KIslandKind kind, size_t anchor, const Text *t, KTraversal tr, keel_slice_char sym, keel_slice_char verbs) {
     if (c->quiet || c->draft_checks_only) return true;
     KAst *a = c->ast;
-    KIsland *is = parser_islands_put_island(c, kind, anchor, t, type_.len + sym.len + verbs.len, true);
+    KIsland *is = parser_islands_put_island(c, kind, anchor, t, sym.len + verbs.len, true);
     if (!is) return false;
-    KTraversal tr = { .container = container, .chain = chain };
-    tr.type = parser_islands_keep_text(a, type_); tr.type_len = type_.len;
     tr.sym = parser_islands_keep_text(a, sym); tr.sym_len = sym.len;
     tr.verbs = parser_islands_keep_text(a, verbs); tr.verbs_len = verbs.len;
     is->trav = (uint32_t)a->traversals.len;
@@ -1972,6 +1968,21 @@ static int parser_islands_isl_kt_written(Ctx *c, keel_slice_char text) {
     return c->inst_mode ? parser_islands_isl_kt_from_home(c, c->ast, text, 0) : parser_islands_isl_kt_from_text(c, c->ast->symbols, text);
 }
 
+
+static bool parser_islands_declared_const(const KAst *a, size_t at) {
+    size_t first = at, depth = 0;
+    while (first > 0) {
+        if (parser_islands_isl_punct(a, first - 1, ")") || parser_islands_isl_punct(a, first - 1, "]")) depth++;
+        else if (parser_islands_isl_punct(a, first - 1, "(") || parser_islands_isl_punct(a, first - 1, "[")) { if (!depth) break; depth--; }
+        else if (!depth && (parser_islands_isl_punct(a, first - 1, ";") || parser_islands_isl_punct(a, first - 1, "{") || parser_islands_isl_punct(a, first - 1, "}") ||
+                            parser_islands_isl_punct(a, first - 1, ",") || parser_islands_isl_punct(a, first - 1, ":"))) break;
+        first--;
+    }
+    while (first < at && (parser_islands_isl_word(a, first, "volatile") || parser_islands_isl_word(a, first, "static") || parser_islands_isl_word(a, first, "register") ||
+                          parser_islands_isl_word(a, first, "priv") || parser_islands_isl_word(a, first, "pub") || parser_islands_isl_word(a, first, "parent") || parser_islands_isl_word(a, first, "child"))) first++;
+    return first < at && parser_islands_isl_word(a, first, "const");
+}
+
 static int parser_islands_kt_of_local(Ctx *c, const Local *l) {
     int t;
     if (l->rank > 0) {
@@ -2000,6 +2011,7 @@ static int parser_islands_kt_of_local(Ctx *c, const Local *l) {
     if (t >= 0) {
         parser_islands_isl_kt(c, t)->pointers = l->rank > 0 ? 0 : l->pointers;
         parser_islands_isl_kt(c, t)->lvalue = true;
+        parser_islands_isl_kt(c, t)->is_const = parser_islands_declared_const(c->ast, l->decl_at);
     }
     return t;
 }
@@ -2433,6 +2445,7 @@ static int parser_islands_isl_ret_type(Ctx *c, const KAst *home, const KAstNode 
     if (t >= 0) {
         parser_islands_isl_kt(c, t)->pointers = pointers;
         parser_islands_isl_kt(c, t)->lvalue = false;
+        parser_islands_isl_kt(c, t)->is_const = parser_islands_isl_word(home, s, "const");
     }
     return t;
 }
@@ -2480,7 +2493,8 @@ static int parser_islands_isl_copied_modifier_arg(Ctx *c, const KAst *home, cons
 
 
 
-static int parser_islands_scan_fields(Ctx *c, const KAst *ast, size_t first, size_t last, keel_slice_char field) {
+
+static int parser_islands_scan_fields(Ctx *c, const KAst *ast, size_t first, size_t last, keel_slice_char field, int inst) {
     for (size_t j = first; j < last; ) {
         size_t e = j, depth = 0;
         while (e < last && !(depth == 0 && parser_islands_isl_punct(ast, e, ";"))) {
@@ -2493,7 +2507,8 @@ static int parser_islands_scan_fields(Ctx *c, const KAst *ast, size_t first, siz
             size_t cp = parser_islands_isl_close_paren(ast, k + 1, e);
             if (cp != SIZE_MAX) k = cp + 1;
         }
-        while (k < e && (parser_islands_isl_word(ast, k, "const") || parser_islands_isl_word(ast, k, "volatile"))) k++;
+        bool is_const = false;
+        for (; k < e && (parser_islands_isl_word(ast, k, "const") || parser_islands_isl_word(ast, k, "volatile")); k++) if (parser_islands_isl_word(ast, k, "const")) is_const = true;
         KLexer lexer;
         TKPpKind pp;
         if (k < e && parser_islands_isl_word(ast, k, "array")) {
@@ -2512,8 +2527,10 @@ static int parser_islands_scan_fields(Ctx *c, const KAst *ast, size_t first, siz
                         parser_islands_isl_kt(c, t)->kind = KT_ARRAY;
                         parser_islands_isl_kt(c, t)->rank = parser_islands_isl_rank_of(dims, end);
                         parser_islands_isl_kt(c, t)->dims = (keel_slice_char){ (size_t)(end - dims), (char *)dims };
-                        parser_islands_isl_kt(c, t)->elem = parser_islands_isl_kt_from_text(c, ast->symbols, element);
+                        int elem = inst >= 0 ? parser_islands_isl_kt_from_home(c, ast, element, inst) : parser_islands_isl_kt_from_text(c, ast->symbols, element);
+                        parser_islands_isl_kt(c, t)->elem = elem;
                         parser_islands_isl_kt(c, t)->lvalue = true;
+                        parser_islands_isl_kt(c, t)->is_const = is_const;
                         return t;
                     }
                     if (!token_is_punct(after, ",")) break;
@@ -2529,10 +2546,11 @@ static int parser_islands_scan_fields(Ctx *c, const KAst *ast, size_t first, siz
                     if (!(token_is_punct(d, "*") || token_is_ident(d))) break;
                     if (!parser_declarator_scan(&lexer, d, &decl, &after, &pp) || !decl.name.len) break;
                     if (k_symtab_same_name(decl.name, field)) {
-                        int t = parser_islands_isl_kt_from_text(c, ast->symbols, spec.text);
+                        int t = inst >= 0 ? parser_islands_isl_kt_from_home(c, ast, spec.text, inst) : parser_islands_isl_kt_from_text(c, ast->symbols, spec.text);
                         if (t >= 0) {
                             parser_islands_isl_kt(c, t)->pointers = decl.pointer_depth;
                             parser_islands_isl_kt(c, t)->lvalue = true;
+                            parser_islands_isl_kt(c, t)->is_const = is_const;
 
 
                             if (decl.has_array_suffix) { parser_islands_isl_kt(c, t)->pointers++; parser_islands_isl_kt(c, t)->lvalue = false; }
@@ -2551,12 +2569,16 @@ static int parser_islands_scan_fields(Ctx *c, const KAst *ast, size_t first, siz
 static int parser_islands_field_type(Ctx *c, int t, keel_slice_char field) {
     if (t < 0) return -1;
     KType *k = parser_islands_isl_kt(c, t);
-    if (k->kind != KT_NAMED || !k->name.len) return -1;
+    if ((k->kind != KT_NAMED && k->kind != KT_MODIFIER) || !k->name.len) return -1;
     const KAst *ast = parser_islands_isl_ast_of(c, k->module);
     if (!ast || !ast->symbols) return -1;
+
+    bool modifier_ = k->kind == KT_MODIFIER;
+    if (modifier_ && ast != c->ast) return -1;
+    keel_slice_char owner = k->name;
     for (size_t i = 0; i < ast->nodes.len; i++) {
         const KAstNode *n = parser_islands_isl_node_at(ast, i);
-        if (n->kind != K_AST_TYPE || !k_symtab_same_name(parser_islands_isl_tok(ast, n->name_first), k->name)) continue;
+        if (n->kind != (modifier_ ? K_AST_MODIFIER : K_AST_TYPE) || !k_symtab_same_name(parser_islands_isl_tok(ast, n->name_first), owner)) continue;
         size_t open = n->first;
         while (open < n->end && !parser_islands_isl_punct(ast, open, "{")) open++;
         if (open == n->end) return -1;
@@ -2565,7 +2587,7 @@ static int parser_islands_field_type(Ctx *c, int t, keel_slice_char field) {
             if (parser_islands_isl_punct(ast, close, "{")) depth++;
             else if (parser_islands_isl_punct(ast, close, "}") && --depth == 0) break;
         }
-        return parser_islands_scan_fields(c, ast, open + 1, close, field);
+        return parser_islands_scan_fields(c, ast, open + 1, close, field, modifier_ ? t : -1);
     }
     return -1;
 }
@@ -2577,8 +2599,9 @@ static int parser_islands_index_type(Ctx *c, int t, size_t count) {
     if (k->kind == KT_ARRAY) {
         if (count > (size_t)k->rank) return -1;
         if (count == (size_t)k->rank) {
+            bool is_const = k->is_const;
             int e = parser_islands_kt_copy(c, k->elem);
-            if (e >= 0) parser_islands_isl_kt(c, e)->lvalue = true;
+            if (e >= 0) { parser_islands_isl_kt(c, e)->lvalue = true; parser_islands_isl_kt(c, e)->is_const = is_const; }
             return e;
         }
         int rest = parser_islands_kt_copy(c, t);
@@ -2596,6 +2619,27 @@ static int parser_islands_index_type(Ctx *c, int t, size_t count) {
         return p;
     }
     return -1;
+}
+
+
+static int parser_islands_view_type(Ctx *c, int t) {
+    if (t < 0) return -1;
+    KTypeKind kind = parser_islands_isl_kt(c, t)->kind;
+    const KModule *m = parser_islands_isl_kt(c, t)->module;
+    if (kind == KT_ARRAY) {
+        int elem = parser_islands_isl_kt(c, t)->elem;
+        m = parser_islands_isl_module_by_name(c->ast->symbols, "keel.array");
+        if (parser_islands_isl_kt(c, t)->rank != 1 || elem < 0 || !m) return -1;
+        t = parser_islands_isl_kt_new(c);
+        if (t < 0) return -1;
+        parser_islands_isl_kt(c, t)->kind = KT_MODIFIER;
+        parser_islands_isl_kt(c, t)->module = m;
+        parser_islands_isl_kt(c, t)->argc = 1;
+        parser_islands_isl_kt(c, t)->arg[0] = elem;
+    } else if (kind != KT_MODIFIER || !m) return -1;
+    const KAst *home = parser_islands_isl_ast_of(c, m);
+    Sig sig = parser_islands_isl_find_verb(home, diag_text("as_slice"), 3);
+    return sig.found ? parser_islands_isl_ret_type(c, home, sig.fn, t) : -1;
 }
 
 static bool parser_islands_first_arg(const KAst *a, size_t open, Range *out) {
@@ -2735,16 +2779,19 @@ static int parser_islands_isl_type_of(Ctx *c, Range r) {
             size_t close = parser_islands_isl_close_bracket(a, j, r.end);
             if (close == SIZE_MAX) return -1;
             size_t count = 1;
+            bool view = false;
             for (size_t k = j + 1, d = 0; k < close; k++) {
                 if (parser_islands_isl_punct(a, k, "(") || parser_islands_isl_punct(a, k, "[") || parser_islands_isl_punct(a, k, "{")) d++;
                 else if (parser_islands_isl_punct(a, k, ")") || parser_islands_isl_punct(a, k, "]") || parser_islands_isl_punct(a, k, "}")) d--;
                 else if (d == 0 && parser_islands_isl_punct(a, k, ",")) count++;
-                else if (d == 0 && parser_islands_isl_punct(a, k, "..")) return -1;
+                else if (d == 0 && parser_islands_isl_punct(a, k, "..")) view = true;
             }
-            t = parser_islands_index_type(c, t, count);
+            t = view ? parser_islands_view_type(c, t) : parser_islands_index_type(c, t, count);
             j = close + 1;
         } else if ((parser_islands_isl_punct(a, j, ".") || parser_islands_isl_punct(a, j, "->")) && parser_islands_isl_ident(a, j + 1)) {
+            bool base_const = parser_islands_isl_kt(c, t)->is_const;
             t = parser_islands_field_type(c, t, parser_islands_isl_tok(a, j + 1));
+            if (t >= 0 && base_const && !parser_islands_isl_kt(c, t)->pointers) parser_islands_isl_kt(c, t)->is_const = true;
             j += 2;
         } else {
             return -1;
@@ -4142,7 +4189,12 @@ static void parser_islands_traversal(Ctx *c, const KAstNode *n, size_t at, bool 
     Range b1 = { open + 1, commas ? comma[0] : colon }, b2 = { commas ? comma[0] + 1 : colon, colon };
     Range box = { colon + 1, close };
     bool literal = false, pointer = false;
-    for (size_t j = box.first; j < box.end; j++) if (parser_islands_isl_punct(a, j, "..")) literal = true;
+    depth = 0;
+    for (size_t j = box.first; j < box.end; j++) {
+        if (parser_islands_isl_punct(a, j, "(") || parser_islands_isl_punct(a, j, "[")) depth++;
+        else if (parser_islands_isl_punct(a, j, ")") || parser_islands_isl_punct(a, j, "]")) depth--;
+        else if (!depth && parser_islands_isl_punct(a, j, "..")) literal = true;
+    }
     for (size_t j = b1.first; j < b1.end; j++) if (parser_islands_isl_punct(a, j, "*")) pointer = true;
 
     Text d = { .ok = true };
@@ -4152,12 +4204,16 @@ static void parser_islands_traversal(Ctx *c, const KAstNode *n, size_t at, bool 
     parser_islands_isl_put_range(&d, a, box.first, box.end);
     const Local *l = box.end == box.first + 1 && parser_islands_isl_ident(a, box.first) ? parser_islands_isl_find_local(c, parser_islands_isl_tok(a, box.first)) : NULL;
     int chain = 0;
-    KTravContainer container = literal ? K_TRAV_RANGE_LITERAL : l && l->spec.text.len ? K_TRAV_TYPED : K_TRAV_UNTYPED;
-    keel_slice_char type_ = {0}, sym = {0}, verbs = {0};
+    KTraversal tr = { .container = literal ? K_TRAV_RANGE_LITERAL : K_TRAV_UNTYPED };
+    keel_slice_char sym = {0}, verbs = {0};
+    Text module_verbs = { .ok = true };
     IslChain ch;
-    if (container == K_TRAV_TYPED) {
-        type_ = l->spec.text;
-        parser_islands_isl_put_str(&d, " ("); parser_islands_isl_put(&d, l->spec.text.ptr, l->spec.text.len);
+    bool typed_local = !literal && l && l->spec.text.len;
+
+    int box_type = literal ? -1 : parser_islands_isl_type_of(c, box);
+    const KType *bk = box_type >= 0 ? parser_islands_isl_kt(c, box_type) : NULL;
+    if (typed_local || (bk && bk->kind != KT_ARRAY && bk->kind != KT_NONE)) {
+        if (typed_local) { parser_islands_isl_put_str(&d, " ("); parser_islands_isl_put(&d, l->spec.text.ptr, l->spec.text.len); }
 
 
 
@@ -4166,27 +4222,46 @@ static void parser_islands_traversal(Ctx *c, const KAstNode *n, size_t at, bool 
                                     *const ptr[] = { "IndexPtr" }, *const get[] = { "IndexGet", "IndexPtr" };
             const char *const *protos = cursor ? trav : binders == 1 ? cnt : pointer ? ptr : get;
             size_t np = cursor || binders == 1 || pointer ? 1 : 2;
-            chain = parser_islands_chain_of_local(c, l, protos, np, box, &ch);
+            chain = typed_local ? parser_islands_chain_of_local(c, l, protos, np, box, &ch)
+                  : bk->via ? parser_islands_isl_chain_search(c, bk->via, box_type, protos, np, box, &ch) : 0;
             if (chain > 0) {
-                parser_islands_isl_put_str(&d, " \xe2\x86\x92 "); parser_islands_isl_put_str(&d, ch.verbs);
-                if (strcmp(ch.verbs, ch.inst)) { parser_islands_isl_put_str(&d, "+"); parser_islands_isl_put_str(&d, ch.inst); }
+                if (typed_local) {
+                    parser_islands_isl_put_str(&d, " \xe2\x86\x92 "); parser_islands_isl_put_str(&d, ch.verbs);
+                    if (strcmp(ch.verbs, ch.inst)) { parser_islands_isl_put_str(&d, "+"); parser_islands_isl_put_str(&d, ch.inst); }
+                }
                 verbs = diag_text(ch.verbs);
                 sym = diag_text(ch.inst);
+                tr.chain = strcmp(ch.verbs, ch.inst) != 0;
             }
         }
-        parser_islands_isl_put_str(&d, ")");
-        if (chain <= 0) {
-            int t = parser_islands_isl_kt_written(c, l->spec.text);
-            if (t >= 0) {
-                sym = verbs = diag_text(parser_islands_isl_kt(c, t)->symbol);
+        if (typed_local) parser_islands_isl_put_str(&d, ")");
+        int t = typed_local ? parser_islands_isl_kt_written(c, l->spec.text) : box_type;
+        const KType *k = t >= 0 ? parser_islands_isl_kt(c, t) : NULL;
+        const KAst *home = chain > 0 ? ch.home : k ? parser_islands_isl_ast_of(c, k->module) : NULL;
+        if (chain <= 0 && k) {
+            sym = verbs = diag_text(k->symbol);
 
-                if (parser_islands_isl_kt(c, t)->kind == KT_MODIFIER)
-                    parser_islands_isl_record_seed(c, t, parser_islands_isl_kt(c, t)->symbol, K_CLOSURE_INSTANCE, parser_islands_isl_kt(c, t)->module);
+            if (k->kind == KT_MODIFIER)
+                parser_islands_isl_record_seed(c, t, k->symbol, K_CLOSURE_INSTANCE, k->module);
+
+            if (k->kind == KT_NAMED && k->name.len && (k->module || !c->inst_mode)) {
+                parser_islands_isl_put_module_prefix(&module_verbs, home);
+                if (module_verbs.ok && module_verbs.n < sizeof module_verbs.s) {
+                    verbs = (keel_slice_char){ module_verbs.n, module_verbs.s };
+                    tr.chain = true;
+                }
             }
         }
+        Sig sig = home ? parser_islands_isl_find_verb(home, diag_text(cursor ? "begin" : binders == 1 ? "first" : "length"), 1) : (Sig){0};
+        const KType *box_k = box_type >= 0 ? parser_islands_isl_kt(c, box_type) : NULL;
+        tr.by_pointer = box_k ? box_k->pointers > 0 : l->pointers > 0;
+        tr.is_const = box_k ? box_k->is_const : false;
+        tr.by_value = sig.found && sig.n && !sig.p[0].pointer;
+        tr.ptr_overloaded = pointer && home && parser_islands_isl_find_verb(home, diag_text("ptr"), 2).overloaded;
+
+        if (sym.len && (tr.by_pointer || tr.by_value || !box_k || box_k->lvalue)) tr.container = K_TRAV_TYPED;
     }
-    parser_islands_isl_emit_traversal(c, cursor ? K_ISLAND_WALK : K_ISLAND_FOREACH, at, &d, container, type_, sym, verbs,
-                       chain > 0 && strcmp(ch.verbs, ch.inst) != 0);
+    parser_islands_isl_emit_traversal(c, cursor ? K_ISLAND_WALK : K_ISLAND_FOREACH, at, &d, tr, sym, verbs);
 
     if (!pointer && b1.end > b1.first + 1) {
         KLexer lexer;
@@ -4209,11 +4284,11 @@ static void parser_islands_traversal(Ctx *c, const KAstNode *n, size_t at, bool 
         size_t last = b2.end - 1;
         while (last > b2.first && parser_islands_isl_punct(a, last - 1, "*")) last--;
         int b = last > b2.first ? parser_islands_isl_kt_written(c, parser_islands_isl_range_text(a, (Range){ b2.first, last })) : -1;
-        const KType *rk = r >= 0 ? parser_islands_isl_kt(c, r) : NULL, *bk = b >= 0 ? parser_islands_isl_kt(c, b) : NULL;
-        bool differ = rk && bk && *rk->symbol && *bk->symbol && strcmp(rk->symbol, bk->symbol) != 0;
+        const KType *rk = r >= 0 ? parser_islands_isl_kt(c, r) : NULL, *ck = b >= 0 ? parser_islands_isl_kt(c, b) : NULL;
+        bool differ = rk && ck && *rk->symbol && *ck->symbol && strcmp(rk->symbol, ck->symbol) != 0;
 
-        if (rk && bk && home == a && !*rk->symbol && rk->kind == KT_NAMED)
-            differ = bk->kind != KT_NAMED || (bk->module && parser_islands_isl_ast_of(c, bk->module) != a) || !k_symtab_same_name(rk->name, bk->name);
+        if (rk && ck && home == a && !*rk->symbol && rk->kind == KT_NAMED)
+            differ = ck->kind != KT_NAMED || (ck->module && parser_islands_isl_ast_of(c, ck->module) != a) || !k_symtab_same_name(rk->name, ck->name);
 
         if (chain > 0 && home != (k && k->module ? parser_islands_isl_ast_of(c, k->module) : NULL) && differ) differ = rk->kind == KT_NAMED && parser_islands_names_aggregate(home, rk->name);
         if (differ) {

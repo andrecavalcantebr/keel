@@ -2,10 +2,8 @@
 #include "emit/emit_traversals.h"
 #include "emit/emit_common.h"
 #include "emit/emit_mangle.h"
-#include "emit/emit_roles.h"
 #include "emit/emit_shared.h"
 #line 1 "emit/traversals.k"
-
 
 
 
@@ -94,9 +92,12 @@ static bool emit_traversals_analyze(const KAst *ast, size_t kw, emit_traversals_
     f->close = close;
     if (!emit_traversals_word(ast, f->colon, ":") || !emit_traversals_word_like(ast, f->type) || !emit_traversals_word_like(ast, f->binder)) return false;
 
-    size_t dots = NO_TOKEN, count = 0;
-    for (size_t i = f->colon + 1; i < close; i++)
-        if (emit_traversals_word(ast, i, "..")) { dots = i; count++; }
+    size_t dots = NO_TOKEN, count = 0, nest = 0;
+    for (size_t i = f->colon + 1; i < close; i++) {
+        if (emit_traversals_word(ast, i, "(") || emit_traversals_word(ast, i, "[")) nest++;
+        else if (emit_traversals_word(ast, i, ")") || emit_traversals_word(ast, i, "]")) nest--;
+        else if (!nest && emit_traversals_word(ast, i, "..")) { dots = i; count++; }
+    }
     if (count != 1 || dots == f->colon + 1 || dots + 1 == close) return false;
     f->dots = dots;
 
@@ -152,17 +153,6 @@ static bool emit_traversals_analyze(const KAst *ast, size_t kw, emit_traversals_
 
 
 
-
-
-
-
-
-
-
-
-
-
-
 static bool emit_traversals_read_body(const KAst *ast, size_t close, size_t *body, size_t *last, bool *braced) {
     size_t b = close + 1;
     if (b >= ast->tokens.len) return false;
@@ -188,83 +178,8 @@ static bool emit_traversals_read_body(const KAst *ast, size_t close, size_t *bod
 }
 
 
-
-
-static bool emit_traversals_ptr_overloaded_of(const KAst *ast, const char *name, size_t len, bool *known) {
-    *known = false;
-    if (!ast->symbols || len == 0) return false;
-    const KSymbol *s = names_resolve(ast->symbols, (keel_slice_char){ len, (char *)name });
-    if (!s || s->kind != K_SYM_MODIFIER || !s->origin || !s->origin->ast) return false;
-    *known = true;
-    return emit_roles_name_overloaded(s->origin->ast, "ptr", 3);
-}
-
-
-
-static size_t emit_traversals_written_name(const KAst *ast, size_t at, char *out, size_t cap) {
-    KToken t = emit_shared_tok(ast, at);
-    if (t.len > cap) return 0;
-    memcpy(out, t.ptr, t.len);
-    size_t n = t.len;
-    if (emit_traversals_word(ast, at + 1, ".") && emit_traversals_word_like(ast, at + 2)) {
-        KToken u = emit_shared_tok(ast, at + 2);
-        if (n + 1 + u.len > cap) return 0;
-        out[n++] = '.';
-        memcpy(out + n, u.ptr, u.len);
-        n += u.len;
-    }
-    return n;
-}
-
-
-
-
-
-static bool emit_traversals_analyze_call_over(const KAst *ast, size_t a, size_t close, emit_traversals_Over *o) {
-    for (size_t i = a + 2; i < close - 1; i++)
-        if (emit_traversals_word(ast, i, "[") || emit_traversals_word(ast, i, "..")) return false;
-    const KAstNode *fn = NULL;
-    KToken name = emit_shared_tok(ast, a);
-    for (size_t k = 0; k < ast->nodes.len && !fn; k++) {
-        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end || n->name_first < 2) continue;
-        KToken t = emit_shared_tok(ast, n->name_first);
-        if (t.len == name.len && memcmp(t.ptr, name.ptr, t.len) == 0) fn = n;
-    }
-    if (!fn) return false;
-    size_t n = fn->name_first;
-    if (!emit_traversals_word(ast, n - 1, "*") || emit_traversals_word(ast, n - 2, "*")) return false;
-    size_t s = fn->first;
-    while (s < n && (emit_traversals_word(ast, s, "pub") || emit_traversals_word(ast, s, "priv") || emit_traversals_word(ast, s, "inline") ||
-                     emit_traversals_word(ast, s, "static") || emit_traversals_word(ast, s, "extern"))) s++;
-    if (!emit_common_type_island_at(ast, s, &o->sym, &o->sym_len)) return false;
-    o->vsym = o->sym; o->vsym_len = o->sym_len; o->vdirect = false;
-
-    o->ptr_overloaded = false;
-    if (o->ptr_binder) {
-        char nm[128];
-        bool known = false;
-        size_t nl = emit_traversals_written_name(ast, s, nm, sizeof nm);
-        o->ptr_overloaded = nl && emit_traversals_ptr_overloaded_of(ast, nm, nl, &known);
-        if (!known) return false;
-    }
-    o->cont = a;
-    o->cont_end = close;
-    o->arr_var = false;
-    o->by_pointer = true;
-    o->value_copy = false;
-    return true;
-}
-
-
 static const char *emit_traversals_trav_text(const KAst *ast, size_t off) {
     return k_text_at(&ast->island_text, off);
-}
-
-
-static bool emit_traversals_trav_type_is(const KAst *ast, const KTraversal *tr, const char *name) {
-    size_t n = strlen(name);
-    return tr->container == K_TRAV_TYPED && tr->type_len == n && memcmp(emit_traversals_trav_text(ast, tr->type), name, n) == 0;
 }
 
 
@@ -278,135 +193,62 @@ static bool emit_traversals_trav_symbols(const KAst *ast, const KTraversal *tr, 
 }
 
 
+static size_t emit_traversals_header_colon(const KAst *ast, size_t open, size_t close) {
+    for (size_t i = open + 1; i < close; i++) {
+        if (emit_traversals_word(ast, i, "(") || emit_traversals_word(ast, i, "[")) return NO_TOKEN;
+        if (emit_traversals_word(ast, i, ":")) return i;
+    }
+    return NO_TOKEN;
+}
 
-static bool emit_traversals_analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, emit_traversals_Over *o) {
-    o->walk = emit_traversals_word(ast, kw, "walk");
+
+static bool emit_traversals_container_of(const KAst *ast, const KTraversal *tr, size_t colon, size_t close, emit_traversals_Over *o) {
+    if (!emit_traversals_trav_symbols(ast, tr, &o->sym, &o->sym_len, &o->vsym, &o->vsym_len, &o->vdirect)) return false;
+    o->cont = colon + 1;
+    o->cont_end = close;
+    o->by_pointer = tr->by_pointer;
+    o->value_copy = tr->by_value;
+    o->is_const = tr->is_const;
+    o->ptr_overloaded = tr->ptr_overloaded;
+    return o->cont < o->cont_end;
+}
+
+
+static bool emit_traversals_analyze_over(const KAst *ast, const KIsland *is, size_t kw, emit_traversals_Over *o) {
+    *o = (emit_traversals_Over){ .walk = emit_traversals_word(ast, kw, "walk") };
     if ((!emit_traversals_word(ast, kw, "foreach") && !o->walk) || !emit_traversals_word(ast, kw + 1, "(")) return false;
     size_t close = emit_traversals_closing(ast, kw + 1, "(", ")");
     if (close == NO_TOKEN) return false;
-    size_t comma = NO_TOKEN, colon = NO_TOKEN;
-    for (size_t i = kw + 2; i < close; i++) {
-        if (emit_traversals_word(ast, i, ",") && comma == NO_TOKEN) comma = i;
-        else if (emit_traversals_word(ast, i, ":")) colon = i;
-        else if (emit_traversals_word(ast, i, "..") || (colon == NO_TOKEN && (emit_traversals_word(ast, i, "(") || emit_traversals_word(ast, i, "[")))) return false;
-    }
-    bool call = colon != NO_TOKEN && emit_traversals_word_like(ast, colon + 1) && emit_traversals_word(ast, colon + 2, "(") &&
-                emit_traversals_closing(ast, colon + 2, "(", ")") == close - 1;
-    if (comma == NO_TOKEN || colon == NO_TOKEN || comma < kw + 4 || colon < comma + 3 || (colon + 2 != close && !call)) return false;
+    size_t comma = NO_TOKEN, colon = emit_traversals_header_colon(ast, kw + 1, close);
+    for (size_t i = kw + 2; colon != NO_TOKEN && i < colon && comma == NO_TOKEN; i++) if (emit_traversals_word(ast, i, ",")) comma = i;
+    if (comma == NO_TOKEN || comma < kw + 4 || colon < comma + 3) return false;
     o->vtype_a = kw + 2; o->vtype_b = comma - 1; o->value = comma - 1;
     o->itype_a = comma + 1; o->itype_b = colon - 1; o->index = colon - 1;
-    o->cont = colon + 1;
-    o->cont_end = o->cont + 1;
     o->close = close;
-    if (!emit_traversals_word_like(ast, o->value) || !emit_traversals_word_like(ast, o->index) || !emit_traversals_word_like(ast, o->cont)) return false;
-    o->ptr_binder = false;
-    o->is_const = false;
-    o->ptr_overloaded = false;
+    if (!emit_traversals_word_like(ast, o->value) || !emit_traversals_word_like(ast, o->index)) return false;
     for (size_t i = o->vtype_a; i < o->vtype_b && !o->walk; i++) if (emit_traversals_word(ast, i, "*")) o->ptr_binder = true;
     if (!emit_traversals_read_body(ast, close, &o->body, &o->last, &o->braced)) return false;
-    if (call) return !o->walk && emit_traversals_analyze_call_over(ast, colon + 1, close, o);
     const KTraversal *tr = emit_traversals_traversal(ast, is);
+    if (o->walk || tr->container != K_TRAV_UNTYPED) return emit_traversals_container_of(ast, tr, colon, close, o);
 
-    o->arr_var = false;
-    if (!o->walk && tr->container == K_TRAV_UNTYPED) {
-        o->arr_var = emit_common_array_dim0(ast, o->cont, &o->dim, &o->dim_len, &o->dim_binder);
-        if (o->arr_var) { o->value_copy = false; o->by_pointer = false; return true; }
-        return false;
-    }
-    if (!emit_traversals_trav_symbols(ast, tr, &o->sym, &o->sym_len, &o->vsym, &o->vsym_len, &o->vdirect)) return false;
-
-    if (o->ptr_binder) {
-        const char *tname = emit_traversals_trav_text(ast, tr->type);
-        size_t nl = 0;
-        while (nl < tr->type_len && tname[nl] != ' ' && tname[nl] != '(') nl++;
-        bool known = false;
-        o->ptr_overloaded = emit_traversals_ptr_overloaded_of(ast, tname, nl, &known);
-        if (!known) return false;
-    }
-
-    o->value_copy = emit_traversals_trav_type_is(ast, tr, "range") || emit_common_type_by_value(ast, o->sym, o->sym_len);
-
-    KToken c = emit_shared_tok(ast, o->cont);
-    bool found = false;
-    for (size_t i = fn->first + 1; i < kw && !found; i++) {
-        KToken t = emit_shared_tok(ast, i);
-        if (t.len != c.len || memcmp(t.ptr, c.ptr, c.len) != 0) continue;
-        o->is_const = emit_common_const_declared(ast, fn->first, i);
-        if (emit_traversals_word(ast, i - 1, "*")) { o->by_pointer = true; found = true; }
-        else if (emit_traversals_word_like(ast, i - 1) && (emit_traversals_word(ast, i + 1, "=") || emit_traversals_word(ast, i + 1, ";") || emit_traversals_word(ast, i + 1, ",") || emit_traversals_word(ast, i + 1, ")") ||
-                                          emit_traversals_word(ast, i + 1, ":"))) {
-            o->by_pointer = false; found = true;
-        }
-    }
-    return found && !(o->value_copy && o->by_pointer);
+    o->cont = colon + 1; o->cont_end = colon + 2;
+    if (o->cont_end != close || !emit_traversals_word_like(ast, o->cont)) return false;
+    o->arr_var = emit_common_array_dim0(ast, o->cont, &o->dim, &o->dim_len, &o->dim_binder);
+    return o->arr_var;
 }
 
 
 
-static bool emit_traversals_analyze_range_var(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, emit_traversals_RangeVar *r) {
+static bool emit_traversals_analyze_countable(const KAst *ast, const KIsland *is, size_t kw, emit_traversals_Over *o) {
+    *o = (emit_traversals_Over){0};
     if (!emit_traversals_word(ast, kw, "foreach") || !emit_traversals_word(ast, kw + 1, "(")) return false;
-    r->close = kw + 6;
-    if (!emit_traversals_word(ast, r->close, ")") || !emit_traversals_word(ast, kw + 4, ":")) return false;
-    if (!emit_traversals_word_like(ast, kw + 2) || !emit_traversals_word_like(ast, kw + 3) || !emit_traversals_word_like(ast, kw + 5)) return false;
-    r->type = kw + 2; r->binder = kw + 3; r->colon = kw + 4; r->cont = kw + 5;
-    if (!emit_traversals_trav_type_is(ast, emit_traversals_traversal(ast, is), "range")) return false;
-
-
-    KToken c = emit_shared_tok(ast, r->cont);
-    bool found = false;
-    r->by_pointer = false;
-    for (size_t i = fn->first + 1; i < kw && !found; i++) {
-        KToken t = emit_shared_tok(ast, i);
-        if (t.len != c.len || memcmp(t.ptr, c.ptr, c.len) != 0) continue;
-        if (emit_traversals_word(ast, i - 1, "*")) {
-            if (!emit_traversals_word(ast, i - 2, "range")) return false;
-            r->by_pointer = true;
-            found = true;
-            continue;
-        }
-        if (emit_traversals_word_like(ast, i - 1) && (emit_traversals_word(ast, i + 1, "=") || emit_traversals_word(ast, i + 1, ";") || emit_traversals_word(ast, i + 1, ",") || emit_traversals_word(ast, i + 1, ")")))
-            found = true;
-    }
-    if (!found) return false;
-    return emit_traversals_read_body(ast, r->close, &r->body, &r->last, &r->braced);
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-static bool emit_traversals_analyze_countable_var(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, emit_traversals_CountableVar *c) {
-    if (!emit_traversals_word(ast, kw, "foreach") || !emit_traversals_word(ast, kw + 1, "(")) return false;
-    c->close = kw + 6;
-    if (!emit_traversals_word(ast, c->close, ")") || !emit_traversals_word(ast, kw + 4, ":")) return false;
-    if (!emit_traversals_word_like(ast, kw + 2) || !emit_traversals_word_like(ast, kw + 3) || !emit_traversals_word_like(ast, kw + 5)) return false;
-    c->type = kw + 2; c->binder = kw + 3; c->colon = kw + 4; c->cont = kw + 5;
-    const KTraversal *tr = emit_traversals_traversal(ast, is);
-    if (emit_traversals_trav_type_is(ast, tr, "range")) return false;
-    if (!emit_traversals_trav_symbols(ast, tr, &c->sym, &c->sym_len, &c->vsym, &c->vsym_len, &c->vdirect)) return false;
-
-    KToken t = emit_shared_tok(ast, c->cont);
-    bool found = false;
-    for (size_t i = fn->first + 1; i < kw && !found; i++) {
-        KToken x = emit_shared_tok(ast, i);
-        if (x.len != t.len || memcmp(x.ptr, t.ptr, t.len) != 0) continue;
-        if (emit_traversals_word(ast, i - 1, "*")) { c->by_pointer = true; found = true; }
-        else if (emit_traversals_word_like(ast, i - 1) && (emit_traversals_word(ast, i + 1, "=") || emit_traversals_word(ast, i + 1, ";") || emit_traversals_word(ast, i + 1, ",") || emit_traversals_word(ast, i + 1, ")") ||
-                                          emit_traversals_word(ast, i + 1, ":"))) {
-            c->by_pointer = false; found = true;
-        }
-    }
-    if (!found) return false;
-    return emit_traversals_read_body(ast, c->close, &c->body, &c->last, &c->braced);
+    size_t close = emit_traversals_closing(ast, kw + 1, "(", ")");
+    size_t colon = close == NO_TOKEN ? NO_TOKEN : emit_traversals_header_colon(ast, kw + 1, close);
+    if (colon == NO_TOKEN || colon < kw + 4 || !emit_traversals_word_like(ast, colon - 1)) return false;
+    o->itype_a = kw + 2; o->itype_b = colon - 1; o->index = colon - 1;
+    for (size_t i = o->itype_a; i < o->itype_b; i++) if (!emit_traversals_word_like(ast, i) && !emit_traversals_word(ast, i, ".")) return false;
+    o->close = close;
+    return emit_traversals_container_of(ast, emit_traversals_traversal(ast, is), colon, close, o) && emit_traversals_read_body(ast, close, &o->body, &o->last, &o->braced);
 }
 
 
@@ -472,25 +314,50 @@ static const char *emit_traversals_container_value(Emit *e, size_t n, const emit
 }
 
 
-
-static void emit_traversals_body_brace_line(Emit *e, size_t n, const emit_traversals_Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
-    const KAst *ast = e->ast;
-    if (!o->braced) return;
-    size_t bo = emit_shared_tok_off(ast, o->body);
-    if (bo < a || bo >= b) return;
-    size_t vl;
-    const char *val = o->arr_var ? emit_traversals_array_value(e, o, &vl) : emit_traversals_container_value(e, n, o, &vl);
-    if (!val) return;
-    size_t ob = emit_shared_tok_end(ast, o->body);
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
+static bool emit_traversals_touches(const KAst *ast, size_t kw, const emit_traversals_Over *o, size_t a, size_t b) {
+    size_t last = emit_shared_tok_end(ast, o->last);
+    return (a <= emit_shared_tok_end(ast, o->body) && b > emit_shared_tok_off(ast, kw)) || (last >= a && last < b);
 }
 
 
 
 
-static void emit_traversals_edits_over_array(Emit *e, size_t n, const emit_traversals_Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
-    (void)n;
+static void emit_traversals_push_header(Emit *e, size_t kw, const emit_traversals_Over *o, const char *pre, size_t pl, const char *suf, size_t sl, size_t a, size_t b, Edit *ed, size_t *cnt) {
+    const KAst *ast = e->ast;
+    size_t at = emit_shared_tok_off(ast, kw), cont = emit_shared_tok_off(ast, o->cont), close = emit_shared_tok_off(ast, o->close);
+    emit_shared_drop_edits(ed, cnt, at, cont);
+    emit_shared_drop_edits(ed, cnt, close, close + 1);
+    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = cont - at, .text = pre, .text_len = pl });
+    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = close, .skip = 1, .text = suf, .text_len = sl });
+}
+
+
+
+static void emit_traversals_push_body(Emit *e, const emit_traversals_Over *o, const char *val, size_t vl, size_t a, size_t b, Edit *ed, size_t *cnt) {
+    const KAst *ast = e->ast;
+    size_t in = o->braced ? emit_shared_tok_end(ast, o->body) : emit_shared_tok_off(ast, o->body);
+    const char *open = o->braced ? " " : "{ ";
+    if (val || !o->braced) emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = in, .skip = 0, .text = open, .text_len = strlen(open) });
+    if (val) emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = in, .skip = 0, .text = val, .text_len = vl });
+    if (val && !o->braced) emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = in, .skip = 0, .text = " ", .text_len = 1 });
+    const char *close = o->braced ? " }" : " } }";
+    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, o->last), .skip = 0, .text = close, .text_len = strlen(close) });
+}
+
+
+static void emit_traversals_put_temporary(Emit *e, size_t n, const emit_traversals_Over *o) {
+    if (o->is_const && !o->value_copy) emit_traversals_put_s(e, "const ");
+    emit_shared_put_bytes(e, o->sym, o->sym_len);
+    emit_traversals_put_s(e, o->value_copy ? " keel__c" : " *keel__c"); emit_traversals_put_uint(e, n);
+    emit_traversals_put_s(e, " = ");
+    if (o->value_copy && o->by_pointer) emit_traversals_put_s(e, "*");
+    if (!o->value_copy && !o->by_pointer) emit_traversals_put_s(e, "&");
+}
+
+
+
+
+static void emit_traversals_edits_over_array(Emit *e, const emit_traversals_Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     size_t at = emit_shared_tok_off(ast, o->vtype_a - 2), end = emit_shared_tok_end(ast, o->close);
     e->n = 0;
@@ -509,86 +376,37 @@ static void emit_traversals_edits_over_array(Emit *e, size_t n, const emit_trave
     size_t vl;
     const char *val = emit_traversals_array_value(e, o, &vl);
     if (!val) return;
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
+    emit_shared_drop_edits(ed, cnt, at, end);
     emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
-    if (o->braced) {
-        size_t ob = emit_shared_tok_end(ast, o->body);
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-        size_t sb = emit_shared_tok_off(ast, o->body);
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
-    }
+    emit_traversals_push_body(e, o, val, vl, a, b, ed, cnt);
 }
 
 
 
 
-
-static void emit_traversals_edits_over(Emit *e, const KAstNode *fn, size_t kw, const emit_traversals_Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
-    const KAst *ast = e->ast;
-    size_t n = emit_shared_capture_ordinal(ast, fn, kw);
-    size_t at = emit_shared_tok_off(ast, kw), end = emit_shared_tok_end(ast, o->close);
-    if (at < a || at >= b) {
-        if (o->braced) emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-        emit_traversals_body_brace_line(e, n, o, a, b, ed, cnt);
-        return;
-    }
+static void emit_traversals_edits_over(Emit *e, size_t n, size_t kw, const emit_traversals_Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
     if (emit_shared_declared_at(e, o->value) || emit_shared_declared_at(e, o->index)) { e->ok = false; return; }
-    if (o->arr_var) { emit_traversals_edits_over_array(e, n, o, a, b, ed, cnt); return; }
+    if (o->arr_var) { emit_traversals_edits_over_array(e, o, a, b, ed, cnt); return; }
+    size_t pl, sl, vl;
     e->n = 0;
-    emit_shared_put_bytes(e, "{ ", 2);
-    if (o->is_const && !o->value_copy) emit_traversals_put_s(e, "const ");
-    emit_shared_put_bytes(e, o->sym, o->sym_len);
-    if (o->value_copy) emit_shared_put_bytes(e, " keel__c", 8);
-    else emit_shared_put_bytes(e, " *keel__c", 9);
-    emit_traversals_put_uint(e, n);
-    emit_shared_put_bytes(e, " = ", 3);
-    if (!o->by_pointer && !o->value_copy) emit_shared_put_bytes(e, "&", 1);
-    emit_shared_put_range(e, o->cont, o->cont_end);
-    emit_shared_put_bytes(e, "; size_t keel__n", 16); emit_traversals_put_uint(e, n);
-    emit_shared_put_bytes(e, " = ", 3);
-    emit_shared_put_bytes(e, o->vsym, o->vsym_len);
-    emit_shared_put_bytes(e, "_length(keel__c", 15); emit_traversals_put_uint(e, n);
-    emit_shared_put_bytes(e, "); for (", 8);
-    emit_shared_put_range(e, o->itype_a, o->itype_b);
-    emit_shared_put_bytes(e, " ", 1); emit_traversals_put_tok(e, o->index);
-    emit_shared_put_bytes(e, " = 0; ", 6); emit_traversals_put_tok(e, o->index);
-    emit_shared_put_bytes(e, " < keel__n", 10); emit_traversals_put_uint(e, n);
-    emit_shared_put_bytes(e, "; ", 2); emit_traversals_put_tok(e, o->index);
-    emit_shared_put_bytes(e, "++)", 3);
-    size_t hl;
-    const char *head = emit_traversals_take(e, &hl);
-    if (!head) return;
-    size_t vl;
-    const char *val = emit_traversals_container_value(e, n, o, &vl);
+    emit_traversals_put_s(e, "{ ");
+    emit_traversals_put_temporary(e, n, o);
+    const char *pre = emit_traversals_take(e, &pl);
+    if (!pre) return;
+    emit_traversals_put_s(e, "; size_t keel__n"); emit_traversals_put_uint(e, n);
+    emit_traversals_put_s(e, " = "); emit_shared_put_bytes(e, o->vsym, o->vsym_len);
+    emit_traversals_put_s(e, "_length(keel__c"); emit_traversals_put_uint(e, n);
+    emit_traversals_put_s(e, "); for ("); emit_shared_put_range(e, o->itype_a, o->itype_b);
+    emit_traversals_put_s(e, " "); emit_traversals_put_tok(e, o->index);
+    emit_traversals_put_s(e, " = 0; "); emit_traversals_put_tok(e, o->index);
+    emit_traversals_put_s(e, " < keel__n"); emit_traversals_put_uint(e, n);
+    emit_traversals_put_s(e, "; "); emit_traversals_put_tok(e, o->index);
+    emit_traversals_put_s(e, "++)");
+    const char *suf = emit_traversals_take(e, &sl);
+    const char *val = suf ? emit_traversals_container_value(e, n, o, &vl) : NULL;
     if (!val) return;
-
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
-    if (o->braced) {
-
-        size_t ob = emit_shared_tok_end(ast, o->body);
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-        size_t sb = emit_shared_tok_off(ast, o->body);
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
-    }
+    emit_traversals_push_header(e, kw, o, pre, pl, suf, sl, a, b, ed, cnt);
+    emit_traversals_push_body(e, o, val, vl, a, b, ed, cnt);
 }
 
 
@@ -657,49 +475,20 @@ static const char *emit_traversals_walk_value(Emit *e, size_t n, const emit_trav
 
 
 
-static void emit_traversals_walk_brace_line(Emit *e, size_t n, const emit_traversals_Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
+
+static void emit_traversals_edits_walk(Emit *e, size_t n, size_t kw, const emit_traversals_Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
-    if (!o->braced) return;
-    size_t bo = emit_shared_tok_off(ast, o->body);
-    if (bo < a || bo >= b) return;
-    char nx[NAME_CAP];
-    size_t nl;
-    if (!emit_traversals_verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "next", nx, NAME_CAP, &nl)) return;
-    size_t vl;
-    const char *val = emit_traversals_walk_value(e, n, o, nx, nl, &vl);
-    if (!val) return;
-    size_t ob = emit_shared_tok_end(ast, o->body);
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-}
-
-
-
-
-static void emit_traversals_edits_walk(Emit *e, const KAstNode *fn, size_t kw, const emit_traversals_Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
-    const KAst *ast = e->ast;
-    size_t n = emit_shared_capture_ordinal(ast, fn, kw);
-    size_t at = emit_shared_tok_off(ast, kw), end = emit_shared_tok_end(ast, o->close);
-    if (at < a || at >= b) {
-        if (o->braced) emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-        emit_traversals_walk_brace_line(e, n, o, a, b, ed, cnt);
-        return;
-    }
     if (emit_shared_declared_at(e, o->value) || emit_shared_declared_at(e, o->index)) { e->ok = false; return; }
     char vb[3][NAME_CAP];
-    size_t vl3[3];
+    size_t vl3[3], pl, sl, vl;
     if (!emit_traversals_verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "begin", vb[0], NAME_CAP, &vl3[0]) ||
         !emit_traversals_verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "has_next", vb[1], NAME_CAP, &vl3[1]) ||
         !emit_traversals_verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "next", vb[2], NAME_CAP, &vl3[2])) { e->ok = false; return; }
     e->n = 0;
     emit_traversals_put_s(e, "{   ");
-    if (o->is_const && !o->value_copy) emit_traversals_put_s(e, "const ");
-    emit_shared_put_bytes(e, o->sym, o->sym_len);
-
-    emit_traversals_put_s(e, o->value_copy ? " keel__c" : " *keel__c"); emit_traversals_put_uint(e, n);
-    emit_traversals_put_s(e, " = ");
-    if (!o->by_pointer && !o->value_copy) emit_traversals_put_s(e, "&");
-    emit_shared_put_range(e, o->cont, o->cont + 1);
+    emit_traversals_put_temporary(e, n, o);
+    const char *pre = emit_traversals_take(e, &pl);
+    if (!pre) return;
     emit_traversals_put_s(e, "; ");
 
 
@@ -734,169 +523,66 @@ static void emit_traversals_edits_walk(Emit *e, const KAstNode *fn, size_t kw, c
     emit_traversals_put_s(e, "(keel__c"); emit_traversals_put_uint(e, n);
     emit_traversals_put_s(e, ", &"); emit_traversals_put_tok(e, o->index);
     emit_traversals_put_s(e, "))");
-    size_t hl;
-    const char *head = emit_traversals_take(e, &hl);
-    if (!head) return;
-    size_t vl;
-    const char *val = emit_traversals_walk_value(e, n, o, vb[2], vl3[2], &vl);
+    const char *suf = emit_traversals_take(e, &sl);
+    const char *val = suf ? emit_traversals_walk_value(e, n, o, vb[2], vl3[2], &vl) : NULL;
     if (!val) return;
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
-    if (o->braced) {
-        size_t ob = emit_shared_tok_end(ast, o->body);
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-        size_t sb = emit_shared_tok_off(ast, o->body);
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
-    }
+    emit_traversals_push_header(e, kw, o, pre, pl, suf, sl, a, b, ed, cnt);
+    emit_traversals_push_body(e, o, val, vl, a, b, ed, cnt);
+}
+
+
+static void emit_traversals_put_bound(Emit *e, size_t n, const emit_traversals_Over *o, const char *verb, size_t len) {
+    emit_shared_put_bytes(e, verb, len);
+    emit_traversals_put_s(e, "(");
+    if (o->cont_end == o->cont + 1) {
+        emit_traversals_put_s(e, o->value_copy ? (o->by_pointer ? "*" : "") : o->by_pointer ? "" : "&");
+        emit_shared_put_range(e, o->cont, o->cont_end);
+    } else { emit_traversals_put_s(e, "keel__c"); emit_traversals_put_uint(e, n); }
+    emit_traversals_put_s(e, ")");
 }
 
 
 
 
-static void emit_traversals_edits_range_var(Emit *e, const KAstNode *fn, size_t kw, const emit_traversals_RangeVar *r, size_t a, size_t b, Edit *ed, size_t *cnt) {
+
+static void emit_traversals_edits_countable(Emit *e, size_t n, size_t kw, const emit_traversals_Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
-    size_t n = emit_shared_capture_ordinal(ast, fn, kw);
-    size_t at = emit_shared_tok_off(ast, kw), end = emit_shared_tok_end(ast, r->close);
-    if (at < a || at >= b) {
-        if (r->braced) emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, r->last), .skip = 0, .text = " }", .text_len = 2 });
-        return;
-    }
-    if (emit_shared_declared_at(e, r->binder)) { e->ok = false; return; }
-
+    if (emit_shared_declared_at(e, o->index)) { e->ok = false; return; }
+    char vf[NAME_CAP], vt[NAME_CAP];
+    size_t lf, lt, pl = 0, sl;
+    if (!emit_traversals_verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "first", vf, NAME_CAP, &lf) ||
+        !emit_traversals_verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "limit", vt, NAME_CAP, &lt)) { e->ok = false; return; }
+    bool variable = o->cont_end == o->cont + 1;
+    const char *pre = NULL;
     e->n = 0;
-    emit_traversals_put_s(e, "{ size_t keel__f"); emit_traversals_put_uint(e, n);
-    emit_traversals_put_s(e, " = keel_range_first("); if (r->by_pointer) emit_traversals_put_s(e, "*"); emit_shared_put_range(e, r->cont, r->cont + 1);
-    emit_traversals_put_s(e, "); size_t keel__l"); emit_traversals_put_uint(e, n);
-    emit_traversals_put_s(e, " = keel_range_limit("); if (r->by_pointer) emit_traversals_put_s(e, "*"); emit_shared_put_range(e, r->cont, r->cont + 1);
-    emit_traversals_put_s(e, "); for");
-    size_t hl;
-    const char *head = emit_traversals_take(e, &hl);
-    if (!head) return;
-
-    emit_traversals_put_s(e, "= keel__f"); emit_traversals_put_uint(e, n);
-    emit_traversals_put_s(e, "; "); emit_traversals_put_tok(e, r->binder);
+    emit_traversals_put_s(e, "{ ");
+    if (!variable) {
+        emit_traversals_put_temporary(e, n, o);
+        pre = emit_traversals_take(e, &pl);
+        if (!pre) return;
+        emit_traversals_put_s(e, "; ");
+    }
+    emit_traversals_put_s(e, "size_t keel__f"); emit_traversals_put_uint(e, n);
+    emit_traversals_put_s(e, " = "); emit_traversals_put_bound(e, n, o, vf, lf);
+    emit_traversals_put_s(e, "; size_t keel__l"); emit_traversals_put_uint(e, n);
+    emit_traversals_put_s(e, " = "); emit_traversals_put_bound(e, n, o, vt, lt);
+    emit_traversals_put_s(e, "; for (");
+    if (o->itype_b == o->itype_a + 1 && emit_traversals_word(ast, o->itype_a, "auto")) emit_traversals_put_s(e, "size_t");
+    else emit_shared_put_range(e, o->itype_a, o->itype_b);
+    emit_traversals_put_s(e, " "); emit_traversals_put_tok(e, o->index);
+    emit_traversals_put_s(e, " = keel__f"); emit_traversals_put_uint(e, n);
+    emit_traversals_put_s(e, "; "); emit_traversals_put_tok(e, o->index);
     emit_traversals_put_s(e, " < keel__l"); emit_traversals_put_uint(e, n);
-    size_t ql;
-    const char *range_text = emit_traversals_take(e, &ql);
-    if (!range_text) return;
-
-    emit_traversals_put_s(e, "; "); emit_traversals_put_tok(e, r->binder); emit_traversals_put_s(e, "++");
-    size_t cl;
-    const char *close_text = emit_traversals_take(e, &cl);
-    if (!close_text) return;
-
-
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit_shared_tok(ast, kw).len, .text = head, .text_len = hl });
-
-    if (emit_traversals_word(ast, r->type, "auto"))
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, r->type),
-            .skip = emit_shared_tok(ast, r->type).len, .text = "size_t", .text_len = 6 });
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, r->colon),
-        .skip = emit_shared_tok_end(ast, r->cont) - emit_shared_tok_off(ast, r->colon), .text = range_text, .text_len = ql });
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, r->close),
-        .skip = 0, .text = close_text, .text_len = cl });
-    if (r->braced) {
-
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, r->last),
-            .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, r->body),
-            .skip = 0, .text = "{ ", .text_len = 2 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, r->last),
-            .skip = 0, .text = " } }", .text_len = 4 });
-    }
-}
-
-
-
-
-
-static void emit_traversals_edits_countable_var(Emit *e, const KAstNode *fn, size_t kw, const emit_traversals_CountableVar *c, size_t a, size_t b, Edit *ed, size_t *cnt) {
-    const KAst *ast = e->ast;
-    size_t n = emit_shared_capture_ordinal(ast, fn, kw);
-    size_t at = emit_shared_tok_off(ast, kw), end = emit_shared_tok_end(ast, c->close);
-    if (at < a || at >= b) {
-        if (c->braced) emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, c->last), .skip = 0, .text = " }", .text_len = 2 });
-        return;
-    }
-    if (emit_shared_declared_at(e, c->binder)) { e->ok = false; return; }
-    char vf[NAME_CAP], vl_[NAME_CAP];
-    size_t lf, ll;
-    if (!emit_traversals_verb_symbol(e, c->vsym, c->vsym_len, c->vdirect, "first", vf, NAME_CAP, &lf) ||
-        !emit_traversals_verb_symbol(e, c->vsym, c->vsym_len, c->vdirect, "limit", vl_, NAME_CAP, &ll)) { e->ok = false; return; }
-
-    e->n = 0;
-    emit_traversals_put_s(e, "{ size_t keel__f"); emit_traversals_put_uint(e, n);
-    emit_traversals_put_s(e, " = "); emit_shared_put_bytes(e, vf, lf);
-    emit_traversals_put_s(e, "("); if (!c->by_pointer) emit_traversals_put_s(e, "&"); emit_shared_put_range(e, c->cont, c->cont + 1);
-    emit_traversals_put_s(e, "); size_t keel__l"); emit_traversals_put_uint(e, n);
-    emit_traversals_put_s(e, " = "); emit_shared_put_bytes(e, vl_, ll);
-    emit_traversals_put_s(e, "("); if (!c->by_pointer) emit_traversals_put_s(e, "&"); emit_shared_put_range(e, c->cont, c->cont + 1);
-    emit_traversals_put_s(e, "); for");
-    size_t hl;
-    const char *head = emit_traversals_take(e, &hl);
-    if (!head) return;
-
-    emit_traversals_put_s(e, "= keel__f"); emit_traversals_put_uint(e, n);
-    emit_traversals_put_s(e, "; "); emit_traversals_put_tok(e, c->binder);
-    emit_traversals_put_s(e, " < keel__l"); emit_traversals_put_uint(e, n);
-    size_t ql;
-    const char *range_text = emit_traversals_take(e, &ql);
-    if (!range_text) return;
-
-    emit_traversals_put_s(e, "; "); emit_traversals_put_tok(e, c->binder); emit_traversals_put_s(e, "++");
-    size_t cl;
-    const char *close_text = emit_traversals_take(e, &cl);
-    if (!close_text) return;
-
-
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit_shared_tok(ast, kw).len, .text = head, .text_len = hl });
-
-    if (emit_traversals_word(ast, c->type, "auto"))
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, c->type),
-            .skip = emit_shared_tok(ast, c->type).len, .text = "size_t", .text_len = 6 });
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, c->colon),
-        .skip = emit_shared_tok_end(ast, c->cont) - emit_shared_tok_off(ast, c->colon), .text = range_text, .text_len = ql });
-    emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, c->close),
-        .skip = 0, .text = close_text, .text_len = cl });
-    if (c->braced) {
-
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, c->last),
-            .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_off(ast, c->body),
-            .skip = 0, .text = "{ ", .text_len = 2 });
-        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit_shared_tok_end(ast, c->last),
-            .skip = 0, .text = " } }", .text_len = 4 });
-    }
-}
-
-static const KAstNode *emit_traversals_fn_of(const KAst *ast, size_t tok) {
-    for (size_t k = 0; k < ast->nodes.len; k++) {
-        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (n->kind == K_AST_FUNCTION && n->body_first != NO_TOKEN && n->body_end != NO_TOKEN &&
-            tok >= n->body_first && tok < n->body_end) return n;
-    }
-    return NULL;
+    emit_traversals_put_s(e, "; "); emit_traversals_put_tok(e, o->index);
+    emit_traversals_put_s(e, "++)");
+    const char *suf = emit_traversals_take(e, &sl);
+    if (!suf) return;
+    if (variable) {
+        size_t at = emit_shared_tok_off(ast, kw), end = emit_shared_tok_end(ast, o->close);
+        emit_shared_drop_edits(ed, cnt, at, end);
+        emit_shared_push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = suf, .text_len = sl });
+    } else emit_traversals_push_header(e, kw, o, pre, pl, suf, sl, a, b, ed, cnt);
+    emit_traversals_push_body(e, o, NULL, 0, a, b, ed, cnt);
 }
 
 void emit_traversals_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
@@ -905,15 +591,15 @@ void emit_traversals_edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t
         if (!emit_traversals_word(ast, kw, "foreach") && !emit_traversals_word(ast, kw, "walk")) continue;
         const KIsland *is = emit_traversals_island_at(ast, kw);
         emit_traversals_Over o;
-        if (is && emit_traversals_analyze_over(ast, is, kw, fn, &o)) {
-            if (o.walk) emit_traversals_edits_walk(e, fn, kw, &o, a, b, ed, cnt);
-            else emit_traversals_edits_over(e, fn, kw, &o, a, b, ed, cnt);
+        bool over = is && emit_traversals_analyze_over(ast, is, kw, &o);
+        if (over || (is && emit_traversals_analyze_countable(ast, is, kw, &o))) {
+            if (!emit_traversals_touches(ast, kw, &o, a, b)) continue;
+            size_t n = emit_shared_capture_ordinal(ast, fn, kw);
+            if (!over) emit_traversals_edits_countable(e, n, kw, &o, a, b, ed, cnt);
+            else if (o.walk) emit_traversals_edits_walk(e, n, kw, &o, a, b, ed, cnt);
+            else emit_traversals_edits_over(e, n, kw, &o, a, b, ed, cnt);
             continue;
         }
-        emit_traversals_RangeVar rv;
-        if (is && emit_traversals_analyze_range_var(ast, is, kw, fn, &rv)) { emit_traversals_edits_range_var(e, fn, kw, &rv, a, b, ed, cnt); continue; }
-        emit_traversals_CountableVar cv;
-        if (is && emit_traversals_analyze_countable_var(ast, is, kw, fn, &cv)) { emit_traversals_edits_countable_var(e, fn, kw, &cv, a, b, ed, cnt); continue; }
         emit_traversals_Foreach f;
 
 
@@ -980,13 +666,8 @@ const KTraversal *emit_traversals_traversal(const KAst *ast, const KIsland *is) 
 bool emit_traversals_handles_foreach(const KAst *ast, const KIsland *is) {
     if (is->kind != K_ISLAND_FOREACH && is->kind != K_ISLAND_WALK) return false;
     if (emit_traversals_traversal(ast, is)->container != K_TRAV_RANGE_LITERAL) {
-        const KAstNode *fn = emit_traversals_fn_of(ast, is->anchor);
         emit_traversals_Over o;
-        emit_traversals_RangeVar rv;
-        emit_traversals_CountableVar cv;
-        return fn && (emit_traversals_analyze_over(ast, is, is->anchor, fn, &o) ||
-                      emit_traversals_analyze_range_var(ast, is, is->anchor, fn, &rv) ||
-                      emit_traversals_analyze_countable_var(ast, is, is->anchor, fn, &cv));
+        return emit_traversals_analyze_over(ast, is, is->anchor, &o) || emit_traversals_analyze_countable(ast, is, is->anchor, &o);
     }
     emit_traversals_Foreach f;
     return emit_traversals_analyze(ast, is->anchor, &f);

@@ -8,15 +8,14 @@
 /* engine/emit/traversals.k — the `foreach` construction of a function body;
  * codegen design E5: one file per construction; backend §5.7, §5.3 rule 9.
  * Lowered here: `foreach (T b : A..B)` over a literal range, with one binder;
- * `foreach (T v, I i : c)` over a container variable `c`, with two binders and
- * the value binder by value (§5.7, rules 1 to 5); `foreach (T v, I i : f(args))`
- * over a call of a function of this module that returns `X *` (§5.7, rule 1: the
- * call is evaluated once, into the temporary); and `foreach (T b : r)` and
- * `foreach (T v, I i : r)` over a `range` variable `r`, by value or by pointer
- * (§5.7, rule 6 and the two-binder form), and `foreach (T b : c)` over a variable `c` of
- * another type that declares `first`/`limit` (Countable, §5.1; rule 6). Each with a body
- * that is a braced block or one simple statement. Every other `foreach` (a value binder by
- * pointer, a call returning a value) stays refused. */
+ * `foreach (T v, I i : c)` and `walk (T *p, C c : x)` over a container whose type pass 3 knows
+ * (KTraversal): a variable, a path of fields, an element, a view, a call. It goes to a temporary,
+ * evaluated once (§5.7, rules 1 to 5 and 8); `foreach (T b : c)` over one that declares
+ * `first`/`limit` (Countable, §5.1; rule 6), `range` among them; and two binders over an `array`
+ * variable (rule 7). Each with a body that is a braced block or one simple statement. An object
+ * with no address (a call that returns by value what the verbs take by pointer) and an `array`
+ * that is not a variable stay refused.
+ */
 module emit.traversals;
 
 import_c <string.h>;
@@ -87,9 +86,12 @@ priv bool analyze(const KAst *ast, size_t kw, Foreach *f) {
     f->close = close;
     if (!word(ast, f->colon, ":") || !word_like(ast, f->type) || !word_like(ast, f->binder)) return false;
 
-    size_t dots = NO_TOKEN, count = 0;
-    for (size_t i = f->colon + 1; i < close; i++)
-        if (word(ast, i, "..")) { dots = i; count++; }
+    size_t dots = NO_TOKEN, count = 0, nest = 0;
+    for (size_t i = f->colon + 1; i < close; i++) {     /* the `..` of `v[1..]`, in a bound, is an index's */
+        if (word(ast, i, "(") || word(ast, i, "[")) nest++;
+        else if (word(ast, i, ")") || word(ast, i, "]")) nest--;
+        else if (!nest && word(ast, i, "..")) { dots = i; count++; }
+    }
     if (count != 1 || dots == f->colon + 1 || dots + 1 == close) return false;
     f->dots = dots;
 
@@ -127,12 +129,12 @@ typedef struct {
     size_t value;               /* the value binder */
     size_t itype_a, itype_b;    /* the index binder's type */
     size_t index;
-    size_t cont;                /* the container variable */
+    size_t cont;                /* the container's first token */
     size_t close, body, last;
     bool braced;
     bool by_pointer;            /* the container is a pointer: no `&` */
     bool is_const;              /* its declaration is `const`: so is the temporary's pointee */
-    bool value_copy;            /* a `range` or a by-value modifier: the temporary is a copy, not a pointer */
+    bool value_copy;            /* the verbs take the object by value: the temporary is a copy, not a pointer */
     bool walk;                  /* `walk (T *p, C c : x)`: the cursor protocol, not the index one */
     bool ptr_binder;            /* `T *v`: the element's address (`ptr`), not a copy (`get`) */
     bool ptr_overloaded;        /* `ptr` is declared in more than one arity by the container's module: suffix `1` */
@@ -143,17 +145,6 @@ typedef struct {
     const char *vsym; size_t vsym_len; /* the prefix of its verbs: the instance, or the module a `typedef` chain stopped at */
     bool vdirect;                      /* the prefix is a module's, not an instance in the closure */
 } Over;
-
-/* `foreach (T b : r)` over a `range` variable (one binder): the parts, as token indices */
-typedef struct {
-    size_t type;                /* `auto`, or the written type of the binder */
-    size_t binder;
-    size_t colon;
-    size_t cont;                /* the range variable */
-    size_t close, body, last;
-    bool braced;
-    bool by_pointer;            /* `range *r`: the temporaries read `*r` */
-} RangeVar;
 
 /* the body after the `)` at close: a braced block or one simple statement */
 priv bool read_body(const KAst *ast, size_t close, size_t *body, size_t *last, bool *braced) {
@@ -180,84 +171,9 @@ priv bool read_body(const KAst *ast, size_t close, size_t *body, size_t *last, b
     return false;
 }
 
-/* whether the verb `ptr` of the modifier `name` as written (`vec`, `fv.vec`) is declared in
- * more than one arity by the module that declares the modifier (backend §2.1.1, rule 1).
- * *known is false when the name does not resolve to a declaring modifier. */
-priv bool ptr_overloaded_of(const KAst *ast, const char *name, size_t len, bool *known) {
-    *known = false;
-    if (!ast->symbols || len == 0) return false;
-    const KSymbol *s = names_resolve(ast->symbols, (keel_slice_char){ len, (char *)name });
-    if (!s || s->kind != K_SYM_MODIFIER || !s->origin || !s->origin->ast) return false;
-    *known = true;
-    return emit.roles.name_overloaded(s->origin->ast, "ptr", 3);
-}
-
-/* the name written at token `at`, with its `.` and second word when it is qualified
- * (`fv.vec`), into out: its length, or 0 when it does not fit */
-priv size_t written_name(const KAst *ast, size_t at, char *out, size_t cap) {
-    KToken t = emit.shared.tok(ast, at);
-    if (t.len > cap) return 0;
-    memcpy(out, t.ptr, t.len);
-    size_t n = t.len;
-    if (word(ast, at + 1, ".") && word_like(ast, at + 2)) {
-        KToken u = emit.shared.tok(ast, at + 2);
-        if (n + 1 + u.len > cap) return 0;
-        out[n++] = '.';
-        memcpy(out + n, u.ptr, u.len);
-        n += u.len;
-    }
-    return n;
-}
-
-/* the symbol and the pointer-ness of the call `f(args)` in [a, close), a call of a function
- * of this module that returns `X *` (the return type's own island gives `X`'s symbol): the
- * temporary takes the result (§5.7, rule 1). A value return, an unknown callee, and an
- * argument with `[` or `..` (its own islands are not copied) are refused. */
-priv bool analyze_call_over(const KAst *ast, size_t a, size_t close, Over *o) {
-    for (size_t i = a + 2; i < close - 1; i++)
-        if (word(ast, i, "[") || word(ast, i, "..")) return false;
-    const KAstNode *fn = NULL;
-    KToken name = emit.shared.tok(ast, a);
-    for (size_t k = 0; k < ast->nodes.len && !fn; k++) {
-        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (n->kind != K_AST_FUNCTION || n->name_first >= n->name_end || n->name_first < 2) continue;
-        KToken t = emit.shared.tok(ast, n->name_first);
-        if (t.len == name.len && memcmp(t.ptr, name.ptr, t.len) == 0) fn = n;
-    }
-    if (!fn) return false;
-    size_t n = fn->name_first;
-    if (!word(ast, n - 1, "*") || word(ast, n - 2, "*")) return false;   /* exactly one `*`: `X *` */
-    size_t s = fn->first;
-    while (s < n && (word(ast, s, "pub") || word(ast, s, "priv") || word(ast, s, "inline") ||
-                     word(ast, s, "static") || word(ast, s, "extern"))) s++;
-    if (!emit.common.type_island_at(ast, s, &o->sym, &o->sym_len)) return false;
-    o->vsym = o->sym; o->vsym_len = o->sym_len; o->vdirect = false;
-    /* the return's modifier written at s: the `ptr` suffix is its module's (§2.1.1, rule 1) */
-    o->ptr_overloaded = false;
-    if (o->ptr_binder) {
-        char nm[128];
-        bool known = false;
-        size_t nl = written_name(ast, s, nm, sizeof nm);
-        o->ptr_overloaded = nl && ptr_overloaded_of(ast, nm, nl, &known);
-        if (!known) return false;
-    }
-    o->cont = a;
-    o->cont_end = close;
-    o->arr_var = false;
-    o->by_pointer = true;      /* the temporary is a pointer: the call's result, no `&` */
-    o->value_copy = false;
-    return true;
-}
-
 /* the bytes at `off` in island_text, `len` long: a string of a KTraversal */
 priv const char *trav_text(const KAst *ast, size_t off) {
     return k_text_at(&ast->island_text, off);
-}
-
-/* whether the traversal's container type is written `name` */
-priv bool trav_type_is(const KAst *ast, const KTraversal *tr, const char *name) {
-    size_t n = strlen(name);
-    return tr->container == K_TRAV_TYPED && tr->type_len == n && memcmp(trav_text(ast, tr->type), name, n) == 0;
 }
 
 /* the container type's symbol and its verbs' prefix (KTraversal): false when it has no symbol */
@@ -270,136 +186,63 @@ priv bool trav_symbols(const KAst *ast, const KTraversal *tr, const char **sym, 
     return true;
 }
 
-/* `( T v , I i : c )` over a variable whose type pass 3 resolved (KTraversal), or over an
- * `array`; or the container is a call (analyze_call_over) */
-priv bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, Over *o) {
-    o->walk = word(ast, kw, "walk");
+/* the `:` that ends the binders of the header in (open, close), or NO_TOKEN */
+priv size_t header_colon(const KAst *ast, size_t open, size_t close) {
+    for (size_t i = open + 1; i < close; i++) {
+        if (word(ast, i, "(") || word(ast, i, "[")) return NO_TOKEN;
+        if (word(ast, i, ":")) return i;
+    }
+    return NO_TOKEN;
+}
+
+/* the container of the header, from KTraversal: its symbols, and what its temporary holds */
+priv bool container_of(const KAst *ast, const KTraversal *tr, size_t colon, size_t close, Over *o) {
+    if (!trav_symbols(ast, tr, &o->sym, &o->sym_len, &o->vsym, &o->vsym_len, &o->vdirect)) return false;
+    o->cont = colon + 1;
+    o->cont_end = close;
+    o->by_pointer = tr->by_pointer;
+    o->value_copy = tr->by_value;
+    o->is_const = tr->is_const;
+    o->ptr_overloaded = tr->ptr_overloaded;
+    return o->cont < o->cont_end;
+}
+
+/* `( T v , I i : c )`, over a container (KTraversal) or an `array` variable */
+priv bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, Over *o) {
+    *o = (Over){ .walk = word(ast, kw, "walk") };
     if ((!word(ast, kw, "foreach") && !o->walk) || !word(ast, kw + 1, "(")) return false;
     size_t close = closing(ast, kw + 1, "(", ")");
     if (close == NO_TOKEN) return false;
-    size_t comma = NO_TOKEN, colon = NO_TOKEN;
-    for (size_t i = kw + 2; i < close; i++) {
-        if (word(ast, i, ",") && comma == NO_TOKEN) comma = i;
-        else if (word(ast, i, ":")) colon = i;
-        else if (word(ast, i, "..") || (colon == NO_TOKEN && (word(ast, i, "(") || word(ast, i, "[")))) return false;
-    }
-    bool call = colon != NO_TOKEN && word_like(ast, colon + 1) && word(ast, colon + 2, "(") &&
-                closing(ast, colon + 2, "(", ")") == close - 1;
-    if (comma == NO_TOKEN || colon == NO_TOKEN || comma < kw + 4 || colon < comma + 3 || (colon + 2 != close && !call)) return false;
+    size_t comma = NO_TOKEN, colon = header_colon(ast, kw + 1, close);
+    for (size_t i = kw + 2; colon != NO_TOKEN && i < colon && comma == NO_TOKEN; i++) if (word(ast, i, ",")) comma = i;
+    if (comma == NO_TOKEN || comma < kw + 4 || colon < comma + 3) return false;
     o->vtype_a = kw + 2; o->vtype_b = comma - 1; o->value = comma - 1;
     o->itype_a = comma + 1; o->itype_b = colon - 1; o->index = colon - 1;
-    o->cont = colon + 1;
-    o->cont_end = o->cont + 1;
     o->close = close;
-    if (!word_like(ast, o->value) || !word_like(ast, o->index) || !word_like(ast, o->cont)) return false;
-    o->ptr_binder = false;
-    o->is_const = false;
-    o->ptr_overloaded = false;
+    if (!word_like(ast, o->value) || !word_like(ast, o->index)) return false;
     for (size_t i = o->vtype_a; i < o->vtype_b && !o->walk; i++) if (word(ast, i, "*")) o->ptr_binder = true;
     if (!read_body(ast, close, &o->body, &o->last, &o->braced)) return false;
-    if (call) return !o->walk && analyze_call_over(ast, colon + 1, close, o);
     const KTraversal *tr = traversal(ast, is);
+    if (o->walk || tr->container != K_TRAV_UNTYPED) return container_of(ast, tr, colon, close, o);
     /* over an `array` variable, pass 3 knows no keel type: `sl, i : steps` */
-    o->arr_var = false;
-    if (!o->walk && tr->container == K_TRAV_UNTYPED) {
-        o->arr_var = emit.common.array_dim0(ast, o->cont, &o->dim, &o->dim_len, &o->dim_binder);
-        if (o->arr_var) { o->value_copy = false; o->by_pointer = false; return true; }
-        return false;
-    }
-    if (!trav_symbols(ast, tr, &o->sym, &o->sym_len, &o->vsym, &o->vsym_len, &o->vdirect)) return false;
-    /* the written modifier: the written type up to its first space (`fv.vec i32` gives `fv.vec`) */
-    if (o->ptr_binder) {
-        const char *tname = trav_text(ast, tr->type);
-        size_t nl = 0;
-        while (nl < tr->type_len && tname[nl] != ' ' && tname[nl] != '(') nl++;
-        bool known = false;
-        o->ptr_overloaded = ptr_overloaded_of(ast, tname, nl, &known);
-        if (!known) return false;
-    }
-    /* a range has no storage to point to: its temporary is a copy (the golden 015) */
-    o->value_copy = trav_type_is(ast, tr, "range") || emit.common.type_by_value(ast, o->sym, o->sym_len);
-    /* by value or by pointer: the declaration `<type> c` or `<type> *c` in the function */
-    KToken c = emit.shared.tok(ast, o->cont);
-    bool found = false;
-    for (size_t i = fn->first + 1; i < kw && !found; i++) {
-        KToken t = emit.shared.tok(ast, i);
-        if (t.len != c.len || memcmp(t.ptr, c.ptr, c.len) != 0) continue;
-        o->is_const = emit.common.const_declared(ast, fn->first, i);
-        if (word(ast, i - 1, "*")) { o->by_pointer = true; found = true; }
-        else if (word_like(ast, i - 1) && (word(ast, i + 1, "=") || word(ast, i + 1, ";") || word(ast, i + 1, ",") || word(ast, i + 1, ")") ||
-                                          word(ast, i + 1, ":"))) {   /* the last, a `parallel` binder */
-            o->by_pointer = false; found = true;
-        }
-    }
-    return found && !(o->value_copy && o->by_pointer);
+    o->cont = colon + 1; o->cont_end = colon + 2;
+    if (o->cont_end != close || !word_like(ast, o->cont)) return false;
+    o->arr_var = emit.common.array_dim0(ast, o->cont, &o->dim, &o->dim_len, &o->dim_binder);
+    return o->arr_var;
 }
 
-/* `( T b : r )` over a variable `r` of type `range`:
- * the one-binder form (§5.7, rule 6). False for every other header. */
-priv bool analyze_range_var(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, RangeVar *r) {
+/* `( T b : c )` over a container that declares `first` and `limit` (spec §5.1, Countable), `range`
+ * among them: the one-binder form (§5.7, rule 6). The binder is the index of the loop. */
+priv bool analyze_countable(const KAst *ast, const KIsland *is, size_t kw, Over *o) {
+    *o = (Over){0};
     if (!word(ast, kw, "foreach") || !word(ast, kw + 1, "(")) return false;
-    r->close = kw + 6;
-    if (!word(ast, r->close, ")") || !word(ast, kw + 4, ":")) return false;
-    if (!word_like(ast, kw + 2) || !word_like(ast, kw + 3) || !word_like(ast, kw + 5)) return false;
-    r->type = kw + 2; r->binder = kw + 3; r->colon = kw + 4; r->cont = kw + 5;
-    if (!trav_type_is(ast, traversal(ast, is), "range")) return false;
-    /* the range by value (`range r`) or by pointer (`range *r`, its declaration): the temporaries
-     * read `r` or `*r` (§5.7, rule 6); any other use of the name before the loop is refused */
-    KToken c = emit.shared.tok(ast, r->cont);
-    bool found = false;
-    r->by_pointer = false;
-    for (size_t i = fn->first + 1; i < kw && !found; i++) {
-        KToken t = emit.shared.tok(ast, i);
-        if (t.len != c.len || memcmp(t.ptr, c.ptr, c.len) != 0) continue;
-        if (word(ast, i - 1, "*")) {
-            if (!word(ast, i - 2, "range")) return false;
-            r->by_pointer = true;
-            found = true;
-            continue;
-        }
-        if (word_like(ast, i - 1) && (word(ast, i + 1, "=") || word(ast, i + 1, ";") || word(ast, i + 1, ",") || word(ast, i + 1, ")")))
-            found = true;
-    }
-    if (!found) return false;
-    return read_body(ast, r->close, &r->body, &r->last, &r->braced);
-}
-
-/* `foreach (T b : c)` over a variable `c` of a type other than `range` that declares `first` and
- * `limit` (spec §5.1, CountableVar): the one-binder form (§5.7, rule 6), the bounds read by the type's
- * own verbs, whose prefix pass 3 resolved (KTraversal). False for
- * every other header, and for `range`, which analyze_range_var takes. */
-typedef struct {
-    size_t type, binder, colon, cont;
-    size_t close, body, last;
-    bool braced;
-    bool by_pointer;            /* `T *c`: the verbs take `c`; by value they take `&c` */
-    const char *sym; size_t sym_len;   /* the container's type symbol */
-    const char *vsym; size_t vsym_len; bool vdirect;   /* the verbs' prefix, as in Over */
-} CountableVar;
-
-priv bool analyze_countable_var(const KAst *ast, const KIsland *is, size_t kw, const KAstNode *fn, CountableVar *c) {
-    if (!word(ast, kw, "foreach") || !word(ast, kw + 1, "(")) return false;
-    c->close = kw + 6;
-    if (!word(ast, c->close, ")") || !word(ast, kw + 4, ":")) return false;
-    if (!word_like(ast, kw + 2) || !word_like(ast, kw + 3) || !word_like(ast, kw + 5)) return false;
-    c->type = kw + 2; c->binder = kw + 3; c->colon = kw + 4; c->cont = kw + 5;
-    const KTraversal *tr = traversal(ast, is);
-    if (trav_type_is(ast, tr, "range")) return false;   /* analyze_range_var's */
-    if (!trav_symbols(ast, tr, &c->sym, &c->sym_len, &c->vsym, &c->vsym_len, &c->vdirect)) return false;
-    /* by pointer (`T *c` in the function) or by value (`T c`): the same declaration scan as analyze_over */
-    KToken t = emit.shared.tok(ast, c->cont);
-    bool found = false;
-    for (size_t i = fn->first + 1; i < kw && !found; i++) {
-        KToken x = emit.shared.tok(ast, i);
-        if (x.len != t.len || memcmp(x.ptr, t.ptr, t.len) != 0) continue;
-        if (word(ast, i - 1, "*")) { c->by_pointer = true; found = true; }
-        else if (word_like(ast, i - 1) && (word(ast, i + 1, "=") || word(ast, i + 1, ";") || word(ast, i + 1, ",") || word(ast, i + 1, ")") ||
-                                          word(ast, i + 1, ":"))) {
-            c->by_pointer = false; found = true;
-        }
-    }
-    if (!found) return false;
-    return read_body(ast, c->close, &c->body, &c->last, &c->braced);
+    size_t close = closing(ast, kw + 1, "(", ")");
+    size_t colon = close == NO_TOKEN ? NO_TOKEN : header_colon(ast, kw + 1, close);
+    if (colon == NO_TOKEN || colon < kw + 4 || !word_like(ast, colon - 1)) return false;
+    o->itype_a = kw + 2; o->itype_b = colon - 1; o->index = colon - 1;
+    for (size_t i = o->itype_a; i < o->itype_b; i++) if (!word_like(ast, i) && !word(ast, i, ".")) return false;
+    o->close = close;
+    return container_of(ast, traversal(ast, is), colon, close, o) && read_body(ast, close, &o->body, &o->last, &o->braced);
 }
 
 /* the island of the `foreach` at token `kw`, or NULL */
@@ -464,26 +307,51 @@ priv const char *container_value(Emit *e, size_t n, const Over *o, size_t *vl) {
     return take(e, vl);
 }
 
-/* Allman (backend §5.7, rule 5): the body's `{` on a line of its own, in the line [a, b), takes
- * the binder's declaration after it; the header is on another line (its `foreach` writes the block) */
-priv void body_brace_line(Emit *e, size_t n, const Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
+/* whether the line [a, b) holds a byte of the header, or an end of the body: the only lines a traversal edits */
+priv bool touches(const KAst *ast, size_t kw, const Over *o, size_t a, size_t b) {
+    size_t last = emit.shared.tok_end(ast, o->last);
+    return (a <= emit.shared.tok_end(ast, o->body) && b > emit.shared.tok_off(ast, kw)) || (last >= a && last < b);
+}
+
+/* the header `foreach (binders : cont)`: the binders give way to `pre`, the container stays where it
+ * is, with what its own constructions became, and the `)` gives way to `suf`. The tokens before and
+ * after the container were renamed by the module's rules: those edits go. */
+priv void push_header(Emit *e, size_t kw, const Over *o, const char *pre, size_t pl, const char *suf, size_t sl, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
-    if (!o->braced) return;
-    size_t bo = emit.shared.tok_off(ast, o->body);
-    if (bo < a || bo >= b) return;
-    size_t vl;
-    const char *val = o->arr_var ? array_value(e, o, &vl) : container_value(e, n, o, &vl);
-    if (!val) return;
-    size_t ob = emit.shared.tok_end(ast, o->body);
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
+    size_t at = emit.shared.tok_off(ast, kw), cont = emit.shared.tok_off(ast, o->cont), close = emit.shared.tok_off(ast, o->close);
+    emit.shared.drop_edits(ed, cnt, at, cont);
+    emit.shared.drop_edits(ed, cnt, close, close + 1);
+    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = cont - at, .text = pre, .text_len = pl });
+    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = close, .skip = 1, .text = suf, .text_len = sl });
+}
+
+/* the body: `{` -> `{ T v = ...;` (also on a line of its own, Allman: backend §5.7, rule 5), and its `}`
+ * closes the outer block too; one statement takes the braces. `val` is NULL when the loop declares the binder */
+priv void push_body(Emit *e, const Over *o, const char *val, size_t vl, size_t a, size_t b, Edit *ed, size_t *cnt) {
+    const KAst *ast = e->ast;
+    size_t in = o->braced ? emit.shared.tok_end(ast, o->body) : emit.shared.tok_off(ast, o->body);
+    const char *open = o->braced ? " " : "{ ";
+    if (val || !o->braced) emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = in, .skip = 0, .text = open, .text_len = strlen(open) });
+    if (val) emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = in, .skip = 0, .text = val, .text_len = vl });
+    if (val && !o->braced) emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = in, .skip = 0, .text = " ", .text_len = 1 });
+    const char *close = o->braced ? " }" : " } }";
+    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, o->last), .skip = 0, .text = close, .text_len = strlen(close) });
+}
+
+/* the temporary of the container, up to its value: `S *keel__c<N> = &` (backend §5.7, rules 1 and 8) */
+priv void put_temporary(Emit *e, size_t n, const Over *o) {
+    if (o->is_const && !o->value_copy) put_s(e, "const ");
+    emit.shared.put_bytes(e, o->sym, o->sym_len);
+    put_s(e, o->value_copy ? " keel__c" : " *keel__c"); put_uint(e, n);
+    put_s(e, " = ");
+    if (o->value_copy && o->by_pointer) put_s(e, "*");
+    if (!o->value_copy && !o->by_pointer) put_s(e, "&");
 }
 
 /* `foreach (T v, I i : arr) body` over an `array` variable (spec §4.2: C syntax, no verbs):
  *   { for (I i = 0; i < N; i++) { T v = arr[i]; body } }       (T *v = &arr[i] for a pointer binder)
  * N is the dimension as the declaration writes it, or `keel__<binder>` for a parameter. */
-priv void edits_over_array(Emit *e, size_t n, const Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
-    (void)n;
+priv void edits_over_array(Emit *e, const Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     size_t at = emit.shared.tok_off(ast, o->vtype_a - 2), end = emit.shared.tok_end(ast, o->close);   /* from the `foreach` */
     e->n = 0;
@@ -502,86 +370,37 @@ priv void edits_over_array(Emit *e, size_t n, const Over *o, size_t a, size_t b,
     size_t vl;
     const char *val = array_value(e, o, &vl);
     if (!val) return;
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
+    emit.shared.drop_edits(ed, cnt, at, end);
     emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
-    if (o->braced) {
-        size_t ob = emit.shared.tok_end(ast, o->body);
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-        size_t sb = emit.shared.tok_off(ast, o->body);
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
-    }
+    push_body(e, o, val, vl, a, b, ed, cnt);
 }
 
 /* `foreach (T v, I i : c) body` (§5.7):
  *   { S *keel__c<N> = &c; size_t keel__n<N> = S_length(keel__c<N>); for (I i = 0; i < keel__n<N>; i++) { T v = S_get(keel__c<N>, i); body } }
- * The header becomes the text up to the value binder's line; a simple body gets
- * the braces around it. All of it is on the line of the `foreach` (rule 5). */
-priv void edits_over(Emit *e, const KAstNode *fn, size_t kw, const Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
-    const KAst *ast = e->ast;
-    size_t n = emit.shared.capture_ordinal(ast, fn, kw);
-    size_t at = emit.shared.tok_off(ast, kw), end = emit.shared.tok_end(ast, o->close);
-    if (at < a || at >= b) {            /* not the header's line: the block's `}` may close the outer block here */
-        if (o->braced) emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-        body_brace_line(e, n, o, a, b, ed, cnt);
-        return;
-    }
+ * The header is on the line of the `foreach` (rule 5). */
+priv void edits_over(Emit *e, size_t n, size_t kw, const Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
     if (emit.shared.declared_at(e, o->value) || emit.shared.declared_at(e, o->index)) { e->ok = false; return; }
-    if (o->arr_var) { edits_over_array(e, n, o, a, b, ed, cnt); return; }
+    if (o->arr_var) { edits_over_array(e, o, a, b, ed, cnt); return; }
+    size_t pl, sl, vl;
     e->n = 0;
-    emit.shared.put_bytes(e, "{ ", 2);
-    if (o->is_const && !o->value_copy) put_s(e, "const ");
-    emit.shared.put_bytes(e, o->sym, o->sym_len);
-    if (o->value_copy) emit.shared.put_bytes(e, " keel__c", 8);
-    else emit.shared.put_bytes(e, " *keel__c", 9);
-    put_uint(e, n);
-    emit.shared.put_bytes(e, " = ", 3);
-    if (!o->by_pointer && !o->value_copy) emit.shared.put_bytes(e, "&", 1);
-    emit.shared.put_range(e, o->cont, o->cont_end);
-    emit.shared.put_bytes(e, "; size_t keel__n", 16); put_uint(e, n);
-    emit.shared.put_bytes(e, " = ", 3);
-    emit.shared.put_bytes(e, o->vsym, o->vsym_len);
-    emit.shared.put_bytes(e, "_length(keel__c", 15); put_uint(e, n);
-    emit.shared.put_bytes(e, "); for (", 8);
-    emit.shared.put_range(e, o->itype_a, o->itype_b);
-    emit.shared.put_bytes(e, " ", 1); put_tok(e, o->index);
-    emit.shared.put_bytes(e, " = 0; ", 6); put_tok(e, o->index);
-    emit.shared.put_bytes(e, " < keel__n", 10); put_uint(e, n);
-    emit.shared.put_bytes(e, "; ", 2); put_tok(e, o->index);
-    emit.shared.put_bytes(e, "++)", 3);
-    size_t hl;
-    const char *head = take(e, &hl);
-    if (!head) return;
-    size_t vl;
-    const char *val = container_value(e, n, o, &vl);   /* the value binder: `T v = S_get(keel__c<N>, i);` */
+    put_s(e, "{ ");
+    put_temporary(e, n, o);
+    const char *pre = take(e, &pl);
+    if (!pre) return;
+    put_s(e, "; size_t keel__n"); put_uint(e, n);
+    put_s(e, " = "); emit.shared.put_bytes(e, o->vsym, o->vsym_len);
+    put_s(e, "_length(keel__c"); put_uint(e, n);
+    put_s(e, "); for ("); emit.shared.put_range(e, o->itype_a, o->itype_b);
+    put_s(e, " "); put_tok(e, o->index);
+    put_s(e, " = 0; "); put_tok(e, o->index);
+    put_s(e, " < keel__n"); put_uint(e, n);
+    put_s(e, "; "); put_tok(e, o->index);
+    put_s(e, "++)");
+    const char *suf = take(e, &sl);
+    const char *val = suf ? container_value(e, n, o, &vl) : NULL;   /* the value binder: `T v = S_get(keel__c<N>, i);` */
     if (!val) return;
-    /* the header's tokens were renamed by the module's rules: they are all replaced */
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
-    if (o->braced) {
-        /* `{` -> `{ T v = ...;`, and the block's `}` closes the outer block too */
-        size_t ob = emit.shared.tok_end(ast, o->body);
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-        size_t sb = emit.shared.tok_off(ast, o->body);
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
-    }
+    push_header(e, kw, o, pre, pl, suf, sl, a, b, ed, cnt);
+    push_body(e, o, val, vl, a, b, ed, cnt);
 }
 
 /* the symbol of a verb of the container's protocol: `<instance>_<verb>` for an instance of the
@@ -648,51 +467,22 @@ priv const char *walk_value(Emit *e, size_t n, const Over *o, const char *next, 
     return take(e, vl);
 }
 
-/* Allman (backend §5.7, rule 5), for a walk: the body's `{` on a line of its own, in the line [a, b),
- * takes the binder's declaration after it, as body_brace_line does for a foreach */
-priv void walk_brace_line(Emit *e, size_t n, const Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
-    const KAst *ast = e->ast;
-    if (!o->braced) return;
-    size_t bo = emit.shared.tok_off(ast, o->body);
-    if (bo < a || bo >= b) return;
-    char nx[NAME_CAP];
-    size_t nl;
-    if (!verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "next", nx, NAME_CAP, &nl)) return;
-    size_t vl;
-    const char *val = walk_value(e, n, o, nx, nl, &vl);
-    if (!val) return;
-    size_t ob = emit.shared.tok_end(ast, o->body);
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-}
-
 /* `walk (T *p, C c : x) body` (§5.11):
  *   {   S *keel__c<N> = x; C c = S_begin(keel__c<N>); while (S_has_next(keel__c<N>, &c)) { T *p = S_next(keel__c<N>, &c); body } }
  * on the line of the `walk`. The cursor is written with its type; the verbs are the container's. */
-priv void edits_walk(Emit *e, const KAstNode *fn, size_t kw, const Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
+priv void edits_walk(Emit *e, size_t n, size_t kw, const Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
-    size_t n = emit.shared.capture_ordinal(ast, fn, kw);
-    size_t at = emit.shared.tok_off(ast, kw), end = emit.shared.tok_end(ast, o->close);
-    if (at < a || at >= b) {            /* not the header's line: the block's `}` may close the outer block here */
-        if (o->braced) emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-        walk_brace_line(e, n, o, a, b, ed, cnt);
-        return;
-    }
     if (emit.shared.declared_at(e, o->value) || emit.shared.declared_at(e, o->index)) { e->ok = false; return; }
     char vb[3][NAME_CAP];
-    size_t vl3[3];
+    size_t vl3[3], pl, sl, vl;
     if (!verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "begin", vb[0], NAME_CAP, &vl3[0]) ||
         !verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "has_next", vb[1], NAME_CAP, &vl3[1]) ||
         !verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "next", vb[2], NAME_CAP, &vl3[2])) { e->ok = false; return; }
     e->n = 0;
     put_s(e, "{   ");
-    if (o->is_const && !o->value_copy) put_s(e, "const ");
-    emit.shared.put_bytes(e, o->sym, o->sym_len);
-    /* a container that is a value (`slice`) is copied, and its verbs take the copy */
-    put_s(e, o->value_copy ? " keel__c" : " *keel__c"); put_uint(e, n);
-    put_s(e, " = ");
-    if (!o->by_pointer && !o->value_copy) put_s(e, "&");
-    emit.shared.put_range(e, o->cont, o->cont + 1);
+    put_temporary(e, n, o);
+    const char *pre = take(e, &pl);
+    if (!pre) return;
     put_s(e, "; ");
     /* `lst.cursor` and `app.sf.cursor` name the module's own type, as one token or as several: only
      * the name is written, mangled (the qualifier is the module's dotted name, e->module) */
@@ -727,169 +517,66 @@ priv void edits_walk(Emit *e, const KAstNode *fn, size_t kw, const Over *o, size
     put_s(e, "(keel__c"); put_uint(e, n);
     put_s(e, ", &"); put_tok(e, o->index);
     put_s(e, "))");
-    size_t hl;
-    const char *head = take(e, &hl);
-    if (!head) return;
-    size_t vl;
-    const char *val = walk_value(e, n, o, vb[2], vl3[2], &vl);
+    const char *suf = take(e, &sl);
+    const char *val = suf ? walk_value(e, n, o, vb[2], vl3[2], &vl) : NULL;
     if (!val) return;
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = head, .text_len = hl });
-    if (o->braced) {
-        size_t ob = emit.shared.tok_end(ast, o->body);
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = " ", .text_len = 1 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = ob, .skip = 0, .text = val, .text_len = vl });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, o->last), .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-        size_t sb = emit.shared.tok_off(ast, o->body);
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = "{ ", .text_len = 2 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = val, .text_len = vl });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = sb, .skip = 0, .text = " ", .text_len = 1 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, o->last), .skip = 0, .text = " } }", .text_len = 4 });
-    }
+    push_header(e, kw, o, pre, pl, suf, sl, a, b, ed, cnt);
+    push_body(e, o, val, vl, a, b, ed, cnt);
 }
 
-/* `foreach (T b : r) body` over a range variable (§5.7, rule 6):
- *   { size_t keel__f<N> = keel_range_first(r); size_t keel__l<N> = keel_range_limit(r); for (T b = keel__f<N>; b < keel__l<N>; b++) body }
- * The header is on the line of the `foreach` (rule 5). */
-priv void edits_range_var(Emit *e, const KAstNode *fn, size_t kw, const RangeVar *r, size_t a, size_t b, Edit *ed, size_t *cnt) {
-    const KAst *ast = e->ast;
-    size_t n = emit.shared.capture_ordinal(ast, fn, kw);
-    size_t at = emit.shared.tok_off(ast, kw), end = emit.shared.tok_end(ast, r->close);
-    if (at < a || at >= b) {            /* not the header's line: the block's `}` may close the `for` here */
-        if (r->braced) emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, r->last), .skip = 0, .text = " }", .text_len = 2 });
-        return;
-    }
-    if (emit.shared.declared_at(e, r->binder)) { e->ok = false; return; }
-    /* `foreach` -> the two temporaries, then `for` */
-    e->n = 0;
-    put_s(e, "{ size_t keel__f"); put_uint(e, n);
-    put_s(e, " = keel_range_first("); if (r->by_pointer) put_s(e, "*"); emit.shared.put_range(e, r->cont, r->cont + 1);
-    put_s(e, "); size_t keel__l"); put_uint(e, n);
-    put_s(e, " = keel_range_limit("); if (r->by_pointer) put_s(e, "*"); emit.shared.put_range(e, r->cont, r->cont + 1);
-    put_s(e, "); for");
-    size_t hl;
-    const char *head = take(e, &hl);
-    if (!head) return;
-    /* `: r` -> `= keel__f<N>; b < keel__l<N>` */
-    put_s(e, "= keel__f"); put_uint(e, n);
-    put_s(e, "; "); put_tok(e, r->binder);
-    put_s(e, " < keel__l"); put_uint(e, n);
-    size_t ql;
-    const char *range_text = take(e, &ql);
-    if (!range_text) return;
-    /* `)` -> `; b++)` */
-    put_s(e, "; "); put_tok(e, r->binder); put_s(e, "++");
-    size_t cl;
-    const char *close_text = take(e, &cl);
-    if (!close_text) return;
-
-    /* the header's tokens were renamed by the module's rules: they are all replaced */
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit.shared.tok(ast, kw).len, .text = head, .text_len = hl });
-    /* auto -> size_t; a written type stays */
-    if (word(ast, r->type, "auto"))
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, r->type),
-            .skip = emit.shared.tok(ast, r->type).len, .text = "size_t", .text_len = 6 });
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, r->colon),
-        .skip = emit.shared.tok_end(ast, r->cont) - emit.shared.tok_off(ast, r->colon), .text = range_text, .text_len = ql });
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, r->close),
-        .skip = 0, .text = close_text, .text_len = cl });
-    if (r->braced) {
-        /* the block's `}` closes the `for` as well */
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, r->last),
-            .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-        /* one statement: a block around it, closed after its `;` */
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, r->body),
-            .skip = 0, .text = "{ ", .text_len = 2 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, r->last),
-            .skip = 0, .text = " } }", .text_len = 4 });
-    }
+/* `<verb>(c)` of a countable container: of its temporary, or of the variable itself */
+priv void put_bound(Emit *e, size_t n, const Over *o, const char *verb, size_t len) {
+    emit.shared.put_bytes(e, verb, len);
+    put_s(e, "(");
+    if (o->cont_end == o->cont + 1) {
+        put_s(e, o->value_copy ? (o->by_pointer ? "*" : "") : o->by_pointer ? "" : "&");
+        emit.shared.put_range(e, o->cont, o->cont_end);
+    } else { put_s(e, "keel__c"); put_uint(e, n); }
+    put_s(e, ")");
 }
 
-/* `foreach (T b : c) body` over a Countable variable (§5.7, rule 6):
+/* `foreach (T b : c) body` over a Countable (§5.7, rule 6), `range` among them:
  *   { size_t keel__f<N> = S_first(c); size_t keel__l<N> = S_limit(c); for (T b = keel__f<N>; b < keel__l<N>; b++) body }
- * `c` is passed as `&c` by value, as `c` when it is a pointer. The header is on the line of the
- * `foreach` (rule 5). */
-priv void edits_countable_var(Emit *e, const KAstNode *fn, size_t kw, const CountableVar *c, size_t a, size_t b, Edit *ed, size_t *cnt) {
+ * A container that is not a variable goes to a temporary first (`S *keel__c<N> = &x->c;`): it is
+ * evaluated once. The header is on the line of the `foreach` (rule 5). */
+priv void edits_countable(Emit *e, size_t n, size_t kw, const Over *o, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
-    size_t n = emit.shared.capture_ordinal(ast, fn, kw);
-    size_t at = emit.shared.tok_off(ast, kw), end = emit.shared.tok_end(ast, c->close);
-    if (at < a || at >= b) {            /* not the header's line: the block's `}` may close the `for` here */
-        if (c->braced) emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, c->last), .skip = 0, .text = " }", .text_len = 2 });
-        return;
-    }
-    if (emit.shared.declared_at(e, c->binder)) { e->ok = false; return; }
-    char vf[NAME_CAP], vl_[NAME_CAP];
-    size_t lf, ll;
-    if (!verb_symbol(e, c->vsym, c->vsym_len, c->vdirect, "first", vf, NAME_CAP, &lf) ||
-        !verb_symbol(e, c->vsym, c->vsym_len, c->vdirect, "limit", vl_, NAME_CAP, &ll)) { e->ok = false; return; }
-    /* the bounds: `first` and `limit` of the container, by pointer or of its address */
+    if (emit.shared.declared_at(e, o->index)) { e->ok = false; return; }
+    char vf[NAME_CAP], vt[NAME_CAP];
+    size_t lf, lt, pl = 0, sl;
+    if (!verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "first", vf, NAME_CAP, &lf) ||
+        !verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "limit", vt, NAME_CAP, &lt)) { e->ok = false; return; }
+    bool variable = o->cont_end == o->cont + 1;
+    const char *pre = NULL;
     e->n = 0;
-    put_s(e, "{ size_t keel__f"); put_uint(e, n);
-    put_s(e, " = "); emit.shared.put_bytes(e, vf, lf);
-    put_s(e, "("); if (!c->by_pointer) put_s(e, "&"); emit.shared.put_range(e, c->cont, c->cont + 1);
-    put_s(e, "); size_t keel__l"); put_uint(e, n);
-    put_s(e, " = "); emit.shared.put_bytes(e, vl_, ll);
-    put_s(e, "("); if (!c->by_pointer) put_s(e, "&"); emit.shared.put_range(e, c->cont, c->cont + 1);
-    put_s(e, "); for");
-    size_t hl;
-    const char *head = take(e, &hl);
-    if (!head) return;
-    /* `: c` -> `= keel__f<N>; b < keel__l<N>` */
-    put_s(e, "= keel__f"); put_uint(e, n);
-    put_s(e, "; "); put_tok(e, c->binder);
+    put_s(e, "{ ");
+    if (!variable) {
+        put_temporary(e, n, o);
+        pre = take(e, &pl);
+        if (!pre) return;
+        put_s(e, "; ");
+    }
+    put_s(e, "size_t keel__f"); put_uint(e, n);
+    put_s(e, " = "); put_bound(e, n, o, vf, lf);
+    put_s(e, "; size_t keel__l"); put_uint(e, n);
+    put_s(e, " = "); put_bound(e, n, o, vt, lt);
+    put_s(e, "; for (");
+    if (o->itype_b == o->itype_a + 1 && word(ast, o->itype_a, "auto")) put_s(e, "size_t");   /* a written type stays */
+    else emit.shared.put_range(e, o->itype_a, o->itype_b);
+    put_s(e, " "); put_tok(e, o->index);
+    put_s(e, " = keel__f"); put_uint(e, n);
+    put_s(e, "; "); put_tok(e, o->index);
     put_s(e, " < keel__l"); put_uint(e, n);
-    size_t ql;
-    const char *range_text = take(e, &ql);
-    if (!range_text) return;
-    /* `)` -> `; b++)` */
-    put_s(e, "; "); put_tok(e, c->binder); put_s(e, "++");
-    size_t cl;
-    const char *close_text = take(e, &cl);
-    if (!close_text) return;
-
-    /* the header's tokens are all replaced, as in edits_range_var */
-    size_t j = 0;
-    for (size_t k = 0; k < *cnt; k++)
-        if (ed[k].at < at || ed[k].at >= end) ed[j++] = ed[k];
-    *cnt = j;
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = emit.shared.tok(ast, kw).len, .text = head, .text_len = hl });
-    /* auto -> size_t; a written type stays */
-    if (word(ast, c->type, "auto"))
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, c->type),
-            .skip = emit.shared.tok(ast, c->type).len, .text = "size_t", .text_len = 6 });
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, c->colon),
-        .skip = emit.shared.tok_end(ast, c->cont) - emit.shared.tok_off(ast, c->colon), .text = range_text, .text_len = ql });
-    emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, c->close),
-        .skip = 0, .text = close_text, .text_len = cl });
-    if (c->braced) {
-        /* the block's `}` closes the `for` as well */
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, c->last),
-            .skip = 0, .text = " }", .text_len = 2 });
-    } else {
-        /* one statement: a block around it, closed after its `;` */
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_off(ast, c->body),
-            .skip = 0, .text = "{ ", .text_len = 2 });
-        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = emit.shared.tok_end(ast, c->last),
-            .skip = 0, .text = " } }", .text_len = 4 });
-    }
-}
-
-priv const KAstNode *fn_of(const KAst *ast, size_t tok) {
-    for (size_t k = 0; k < ast->nodes.len; k++) {
-        const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if (n->kind == K_AST_FUNCTION && n->body_first != NO_TOKEN && n->body_end != NO_TOKEN &&
-            tok >= n->body_first && tok < n->body_end) return n;
-    }
-    return NULL;
+    put_s(e, "; "); put_tok(e, o->index);
+    put_s(e, "++)");
+    const char *suf = take(e, &sl);
+    if (!suf) return;
+    if (variable) {
+        size_t at = emit.shared.tok_off(ast, kw), end = emit.shared.tok_end(ast, o->close);
+        emit.shared.drop_edits(ed, cnt, at, end);
+        emit.shared.push_in_line(e, ed, cnt, a, b, (Edit){ .kind = EDIT_TEXT, .at = at, .skip = end - at, .text = suf, .text_len = sl });
+    } else push_header(e, kw, o, pre, pl, suf, sl, a, b, ed, cnt);
+    push_body(e, o, NULL, 0, a, b, ed, cnt);
 }
 
 pub void edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
@@ -898,15 +585,15 @@ pub void edits_foreach(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed
         if (!word(ast, kw, "foreach") && !word(ast, kw, "walk")) continue;
         const KIsland *is = island_at(ast, kw);
         Over o;
-        if (is && analyze_over(ast, is, kw, fn, &o)) {
-            if (o.walk) edits_walk(e, fn, kw, &o, a, b, ed, cnt);
-            else edits_over(e, fn, kw, &o, a, b, ed, cnt);
+        bool over = is && analyze_over(ast, is, kw, &o);
+        if (over || (is && analyze_countable(ast, is, kw, &o))) {
+            if (!touches(ast, kw, &o, a, b)) continue;
+            size_t n = emit.shared.capture_ordinal(ast, fn, kw);
+            if (!over) edits_countable(e, n, kw, &o, a, b, ed, cnt);
+            else if (o.walk) edits_walk(e, n, kw, &o, a, b, ed, cnt);
+            else edits_over(e, n, kw, &o, a, b, ed, cnt);
             continue;
         }
-        RangeVar rv;
-        if (is && analyze_range_var(ast, is, kw, fn, &rv)) { edits_range_var(e, fn, kw, &rv, a, b, ed, cnt); continue; }
-        CountableVar cv;
-        if (is && analyze_countable_var(ast, is, kw, fn, &cv)) { edits_countable_var(e, fn, kw, &cv, a, b, ed, cnt); continue; }
         Foreach f;
         /* Support has validated the island; this plan is the single analysis
          * needed here, rather than calling handles_foreach to build and drop it. */
@@ -973,13 +660,8 @@ pub const KTraversal *traversal(const KAst *ast, const KIsland *is) {
 pub bool handles_foreach(const KAst *ast, const KIsland *is) {
     if (is->kind != K_ISLAND_FOREACH && is->kind != K_ISLAND_WALK) return false;
     if (traversal(ast, is)->container != K_TRAV_RANGE_LITERAL) {
-        const KAstNode *fn = fn_of(ast, is->anchor);
         Over o;
-        RangeVar rv;
-        CountableVar cv;
-        return fn && (analyze_over(ast, is, is->anchor, fn, &o) ||
-                      analyze_range_var(ast, is, is->anchor, fn, &rv) ||
-                      analyze_countable_var(ast, is, is->anchor, fn, &cv));
+        return analyze_over(ast, is, is->anchor, &o) || analyze_countable(ast, is, is->anchor, &o);
     }
     Foreach f;
     return analyze(ast, is->anchor, &f);

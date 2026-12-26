@@ -113,6 +113,9 @@ priv void lines_constblock(Emit *e, size_t ln, size_t a, size_t b, bool pre) {
 void edits_constblock(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     if (e->opt.c23) return;
     const KAst *ast = e->ast;
+    size_t c = fn->body_first;   /* with no `constexpr` in the body, no name in it is a use of one */
+    while (c < fn->body_end && !emit.shared.text_is(emit.shared.tok(ast, c), "constexpr")) c++;
+    if (c >= fn->body_end) return;
     for (size_t i = fn->body_first; i < fn->body_end && e->ok; i++) {
         size_t at = emit.shared.tok_off(ast, i);
         bool here = at >= a && at < b;

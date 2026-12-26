@@ -67,6 +67,9 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
 **Ferramenta** (`cgen`)
 
+- A geração de um módulo com muitos usos de outros módulos deixou de crescer com o
+  quadrado do tamanho: cada linha emitida classificava todos os usos da função.
+  O `parser/islands.k` do cgen (7 mil linhas) passou de 2,8 s para 0,8 s (achado N).
 - Um erro no corpo de um genérico que só os argumentos da instância mostram é
   diagnosticado, na linha do genérico: `slice.from(s->a, s->n)`, sem o tipo, dá
   `not-a-container-expression`, como num módulo comum. Antes chegava cru ao C (achado P).

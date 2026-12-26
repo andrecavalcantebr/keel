@@ -347,6 +347,25 @@ bool emit_uses_handles_ref(const KAst *ast, const KIsland *is) {
     return is->kind == K_ISLAND_REF && is->anchor + 1 < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, is->anchor), "ref");
 }
 
+
+
+static bool emit_uses_reaches(const KAst *ast, const KIsland *is, size_t a, size_t b) {
+    size_t at = emit_shared_tok_off(ast, is->anchor);
+    if (at >= b) return false;
+    if (at >= a) return true;
+    if (is->kind != K_ISLAND_CALL) return false;
+    size_t depth = 0;
+    for (size_t i = is->anchor; i < ast->tokens.len && emit_shared_tok_off(ast, i) < a; i++) {
+        KToken t = emit_shared_tok(ast, i);
+        if (t.len != 1) continue;
+        char c = t.ptr[0];
+        if (c == '(' || c == '[' || c == '{') depth++;
+        else if (c == ')' || c == ']' || c == '}') { if (depth-- == 0) return false; }
+        else if (c == ';' && depth == 0) return false;
+    }
+    return true;
+}
+
 void emit_uses_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     const char *align = e->opt.c23 ? "alignof(" : "_Alignof(";
@@ -366,6 +385,7 @@ void emit_uses_edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *
                 emit_shared_push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = to - at });
             continue;
         }
+        if (!emit_uses_reaches(ast, is, a, b)) continue;
         if (!emit_uses_handles_use(ast, is)) {
 
             Detail o;

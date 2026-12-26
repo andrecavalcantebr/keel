@@ -41,6 +41,8 @@ pub bool starts_with(KToken t, const char *prefix) {
 }
 
 pub bool spelled(KToken t, const char *s) {
+    /* the first byte decides most of the comparisons; only a splice may stand before the logical one */
+    if (t.len > 0 && t.ptr[0] != '\\' && t.ptr[0] != s[0]) return false;
     size_t end;
     return spelled_prefix(t, s, &end) && lexer.peek.at(t, end, NULL) < 0;
 }

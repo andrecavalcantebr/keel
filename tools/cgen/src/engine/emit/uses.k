@@ -335,6 +335,25 @@ pub bool handles_ref(const KAst *ast, const KIsland *is) {
     return is->kind == K_ISLAND_REF && is->anchor + 1 < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, is->anchor), "ref");
 }
 
+/* whether a use can edit the line [a, b): a type or a name only where it is written, a call from its name to
+   the end of its statement. Asked before the use is classified, which costs much more, line by line. */
+priv bool reaches(const KAst *ast, const KIsland *is, size_t a, size_t b) {
+    size_t at = emit.shared.tok_off(ast, is->anchor);
+    if (at >= b) return false;
+    if (at >= a) return true;
+    if (is->kind != K_ISLAND_CALL) return false;
+    size_t depth = 0;
+    for (size_t i = is->anchor; i < ast->tokens.len && emit.shared.tok_off(ast, i) < a; i++) {
+        KToken t = emit.shared.tok(ast, i);
+        if (t.len != 1) continue;
+        char c = t.ptr[0];
+        if (c == '(' || c == '[' || c == '{') depth++;
+        else if (c == ')' || c == ']' || c == '}') { if (depth-- == 0) return false; }
+        else if (c == ';' && depth == 0) return false;
+    }
+    return true;
+}
+
 pub void edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, size_t *cnt) {
     const KAst *ast = e->ast;
     const char *align = e->opt.c23 ? "alignof(" : "_Alignof(";
@@ -354,6 +373,7 @@ pub void edits_uses(Emit *e, const KAstNode *n, size_t a, size_t b, Edit *ed, si
                 emit.shared.push_edit(e, ed, cnt, (Edit){ .kind = EDIT_DROP, .at = at, .skip = to - at });
             continue;
         }
+        if (!reaches(ast, is, a, b)) continue;
         if (!handles_use(ast, is)) {
             /* a call of the module's own verb: the name is renamed by emit/core.k, the `&` are here */
             Detail o;

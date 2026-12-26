@@ -118,6 +118,9 @@ static void emit_constexpr_block_lines_constblock(Emit *e, size_t ln, size_t a, 
 void emit_constexpr_block_edits_constblock(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt) {
     if (e->opt.c23) return;
     const KAst *ast = e->ast;
+    size_t c = fn->body_first;
+    while (c < fn->body_end && !emit_shared_text_is(emit_shared_tok(ast, c), "constexpr")) c++;
+    if (c >= fn->body_end) return;
     for (size_t i = fn->body_first; i < fn->body_end && e->ok; i++) {
         size_t at = emit_shared_tok_off(ast, i);
         bool here = at >= a && at < b;

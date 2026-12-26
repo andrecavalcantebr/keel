@@ -67,7 +67,6 @@ o git. A próxima letra livre é **U**; letra usada não se repete.
 | Achado | Tipo | Falta |
 | :-- | :-- | :-- |
 | [G](G-macro-de-recursos-tarde-demais.md): macro de teste de recursos sai tarde demais | emissor | estudo futuro |
-| [N](N-tempo-de-geracao.md): tempo de geração | desempenho | perfil |
 | [S](S-travessia-de-array-em-campo.md): `foreach` sobre um `array` guardado num campo | limite do emissor | texto do backend |
 
 ## Recusados, adiados ou não reproduzidos

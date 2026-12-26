@@ -134,9 +134,8 @@ void emit_elses_edits_else(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         emit_elses_ElseParts x;
-        if (!emit_elses_analyze_else(ast, is, &x)) continue;
         size_t at = is->anchor;
-        if (at < fn->first || at >= fn->end) continue;
+        if (at < fn->first || at >= fn->end || !emit_elses_analyze_else(ast, is, &x)) continue;
         size_t at_off = emit_shared_tok_off(ast, at), tail_off = emit_shared_tok_off(ast, at + 1);
         bool else_here = at_off >= a && at_off < b;
 
@@ -190,9 +189,8 @@ void emit_elses_edits_else_tail(Emit *e, const KAstNode *fn, size_t a, size_t b,
     for (size_t k = 0; k < ast->islands.len; k++) {
         const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, k);
         emit_elses_ElseParts x;
-        if (!emit_elses_analyze_else(ast, is, &x)) continue;
         size_t at = is->anchor;
-        if (at < fn->first || at >= fn->end) continue;
+        if (at < fn->first || at >= fn->end || !emit_elses_analyze_else(ast, is, &x)) continue;
         if (x.exit || emit_elses_same_line(ast, at, at + 1)) continue;
         size_t tail_off = emit_shared_tok_off(ast, at + 1);
         if (tail_off < a || tail_off >= b) continue;

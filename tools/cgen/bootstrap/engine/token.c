@@ -45,6 +45,8 @@ bool token_starts_with(KToken t, const char *prefix) {
 }
 
 bool token_spelled(KToken t, const char *s) {
+
+    if (t.len > 0 && t.ptr[0] != '\\' && t.ptr[0] != s[0]) return false;
     size_t end;
     return token_spelled_prefix(t, s, &end) && lexer_peek_at(t, end, NULL) < 0;
 }

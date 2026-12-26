@@ -2350,15 +2350,15 @@ os demais parâmetros e retornos conservam os tipos das tabelas de chamadas.
 | `array.as_slice`, `array.ptr` | vetor | retorno |
 | `buffer.push`, `buffer.pop` | receptor | retorno endereço |
 
-Exemplos de assinatura no módulo correspondente:
+Exemplos de assinatura no módulo correspondente; o receptor dos verbos que só leem é `const` *(desde 0.6.0)*:
 
 ```keel
-pub child T *ptr(parent buffer *b, size_t i);
-pub child slice as_slice(parent buffer *b, size_t a, size_t c);
-pub child cursor begin(parent buffer *b);
-pub child T *next(parent buffer *b, cursor *c);
-pub child slice partition(parent buffer *b, size_t k, size_t w);
-pub child outcome buffer clone(parent arena *a, buffer *b);
+pub child T *ptr(parent const buffer *b, size_t i);
+pub child slice as_slice(parent const buffer *b, size_t a, size_t c);
+pub child cursor begin(parent const buffer *b);
+pub child T *next(parent const buffer *b, cursor *c);
+pub child slice partition(parent const buffer *b, size_t k, size_t w);
+pub child outcome buffer clone(parent arena *a, const buffer *b);
 ```
 
 Um construtor sobre arena transmite a procedência dessa arena ao produto
@@ -2847,12 +2847,12 @@ bitbuffer(3) u8 h = bitbuffer.from(&store[0], 100);
 
 `bitbuffer` e `bitslice` atendem `IndexGet`, `Sliceable` e `Partitionable`. Não atendem `IndexPtr` nem `Traversable`: um elemento de `W` bits não tem endereço.
 
-Os papéis seguem a §5.3: em `as_slice` e `partition`, o receptor é `parent` e a vista, `child`; em `clone` e `make`, a arena é `parent` e o resultado, `child`.
+Os papéis seguem a §5.3: em `as_slice` e `partition`, o receptor é `parent` e a vista, `child`; em `clone` e `make`, a arena é `parent` e o resultado, `child`. O receptor dos verbos que só leem é `const` *(desde 0.6.0)*.
 
 ```keel
-pub child bitslice(W) T as_slice(parent bitbuffer *b, size_t a, size_t c);
-pub child bitslice(W) T partition(parent bitbuffer *b, size_t k, size_t w);
-pub child outcome bitbuffer clone(parent arena *a, bitbuffer *b);
+pub child bitslice(W) T as_slice(parent const bitbuffer *b, size_t a, size_t c);
+pub child bitslice(W) T partition(parent const bitbuffer *b, size_t k, size_t w);
+pub child outcome bitbuffer clone(parent arena *a, const bitbuffer *b);
 pub child bitbuffer make(parent arena *a, size_t cap);
 ```
 
@@ -2945,7 +2945,7 @@ pub bool from_arena(child invalidates pool *p, parent arena *a, size_t cap);
 pub child entity alloc(parent pool *p);
 pub void free(parent pool *p, consumes entity e);
 pub void reset(invalidates pool *p);
-pub child T *ptr(parent pool *p, entity e);
+pub child T *ptr(parent const pool *p, entity e);   // const desde 0.6.0
 ```
 
 `from_arena` segue o mesmo papel de `arena.from_array`/`from_parent`: a arena

@@ -139,9 +139,24 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
   (backend §4.3.2, regra 3). Antes dependia da ordem alfabética dos módulos.
 
 - O `typedef` de um escalar que aparece só por ponteiro é repetido na instância
-  (`typedef u32 s3_Id;`), no lugar do `#include` do módulo que o declara: um módulo
+  (backend §4.3.2, regra 2; `typedef u32 s3_Id;`), no lugar do `#include` do módulo que o declara: um módulo
   pode declarar `pub typedef u32 Id;` e guardar `slice.slice Id` por valor (achado H;
-  golden 091). Um `enum` (`tags`) continua sem essa saída.
+  golden 091).
+
+- Diagnóstico novo da ferramenta, `instance-of-own-type`: um tipo do módulo guarda por
+  valor uma instância que precisa de outro tipo do mesmo módulo já definido
+  (`slice.slice kind` com `tags kind`, `outcome.outcome P` com `P` um `struct`). Os
+  dois headers se incluiriam, e o C gerado não compilava. O hint dá a saída: o tipo
+  num módulo próprio, ou o contêiner por ponteiro (achado H).
+
+- O argumento de um módulo com `dim` ou `tags` além de `type` chega ao `.type.h` da
+  instância (`dm.s(4) geo.P`); o cgen errava a conta do parâmetro e não incluía o
+  tipo.
+
+- O bootstrap a partir da distribuição (`cgen-tool-spec.md`, §8): `lib/src` traz o
+  `kgen.sh`, e o `gen-k/` distribuído é escrito pelo cgen da própria versão, de modo
+  que um cgen reconstruído o reproduz byte a byte
+  (`test/cgen/cli/dist_bootstrap.sh`).
 
 - Os campos do modificador de um genérico trazem o tipo de outro módulo: por valor o
   `#include`, por ponteiro a declaração adiantada, e a instância citada só num campo

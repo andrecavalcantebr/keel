@@ -1168,6 +1168,129 @@ priv size_t modifier_instances(Ctx *c, const KAst *home, const KAstNode *m, int 
     return n;
 }
 
+/* whether C can name the type of the declaration `n` before defining it (backend §4.3.2, rule 2): a struct
+   or union, by a declaration ahead, or the `typedef` of a scalar, by repeating it; not an enum, an array, a
+   pointer to a function or a type of C (the rule of emit/use_paths.k, declared_ahead) */
+priv bool named_ahead(const KAst *a, const KAstNode *n, int depth) {
+    size_t k = n->first;
+    if (n->kind != K_AST_TYPE || n->name_first >= n->name_end || depth == 0) return false;
+    if (isl_word(a, k, "pub") || isl_word(a, k, "priv")) k++;
+    if (!isl_word(a, k, "typedef")) return true;     /* `struct Ok { … };`, used as `struct Ok`: the tag is enough */
+    k++;
+    if (!isl_punct(a, n->name_first + 1, ";") && !isl_punct(a, n->name_first + 1, ",")) return false;   /* `four[4]` */
+    if (isl_word(a, k, "struct") || isl_word(a, k, "union"))
+        return isl_punct(a, n->name_first - 1, "}") || isl_punct(a, n->name_first - 1, ",") || n->name_first == k + 2;
+    if (!isl_punct(a, n->name_first + 1, ";")) return false;
+    static const char *const PLAIN[] = { "const", "volatile", "signed", "unsigned", "short", "int", "long", "float", "double" };
+    for (size_t j = k; j < n->name_first; j++) {
+        KToken t = isl_tok(a, j);
+        bool plain = isl_punct(a, j, "*") || names_primitive((keel_slice_char){ t.len, (char *)t.ptr });
+        for (size_t q = 0; q < sizeof PLAIN / sizeof *PLAIN && !plain; q++) plain = isl_word(a, j, PLAIN[q]);
+        if (plain) continue;
+        for (size_t q = 0; n->name_first == k + 1 && q < a->nodes.len; q++) {   /* `typedef Id Key;` */
+            const KAstNode *d = isl_node_at(a, q);
+            if (d != n && d->kind == K_AST_TYPE && d->name_first < d->name_end && k_symtab_same_name(isl_tok(a, d->name_first), t))
+                return named_ahead(a, d, depth - 1);
+        }
+        return false;
+    }
+    return true;
+}
+
+/* the declaration of this module whose C symbol is `sym`, past the qualifiers a symbol carries as prefixes */
+priv const KAstNode *own_type(const KAst *a, const char *sym, size_t len) {
+    static const char *const QUAL[] = { "const_", "volatile_", "atomic_" };
+    for (size_t q = 0; q < sizeof QUAL / sizeof *QUAL; ) {
+        size_t w = strlen(QUAL[q]);
+        if (len > w && memcmp(sym, QUAL[q], w) == 0) { sym += w; len -= w; q = 0; }
+        else q++;
+    }
+    for (size_t i = 0; i < a->nodes.len; i++) {
+        const KAstNode *n = isl_node_at(a, i);
+        if ((n->kind != K_AST_TYPE && n->kind != K_AST_TAGS) || n->name_first >= n->name_end) continue;
+        const KSymbol *s = names_resolve(a->symbols, isl_tok(a, n->name_first));
+        char buf[K_SYMBOL_MAX];
+        size_t w = s ? names_mangle(s, (keel_slice_char){ sizeof buf, buf }) : 0;
+        if (w == len && w <= sizeof buf && memcmp(buf, sym, w) == 0) return n;
+    }
+    return NULL;
+}
+
+/* how the fields of modifier `mod` of `home` hold the argument `k`, counted over the `tags` binders and
+   then the `type` ones: 0 not at all, 1 only by pointer, 2 by value (emit/instances.k, binder_use) */
+priv int argument_held(const KAst *home, keel_slice_char mod, size_t k) {
+    const KAstNode *m = isl_module_node(home);
+    KToken name = {0};
+    size_t q = 0;
+    for (size_t j = m->tags_first; j < m->tags_end && !name.len; j++)
+        if (isl_ident(home, j) && !isl_word(home, j, "tags") && q++ == k) name = isl_tok(home, j);
+    for (size_t j = m->type_first; j < m->type_end && !name.len; j++)
+        if (isl_ident(home, j) && !isl_word(home, j, "type") && q++ == k) name = isl_tok(home, j);
+    int held = 0;
+    for (size_t i = 0; name.len && i < home->nodes.len; i++) {
+        const KAstNode *n = isl_node_at(home, i);
+        if (n->kind != K_AST_MODIFIER || n->name_first >= n->name_end || !k_symtab_same_name(isl_tok(home, n->name_first), mod)) continue;
+        for (size_t j = n->name_first + 1; j < n->end; j++)
+            if (isl_ident(home, j) && k_symtab_same_name(isl_tok(home, j), name)) {
+                if (!isl_punct(home, j + 1, "*")) return 2;
+                held = 1;
+            }
+    }
+    return held;
+}
+
+/* the type of this module whose definition the .type.h of the closure entry `at` needs, or NULL */
+priv const KAstNode *needs_own_type(const KAst *a, size_t at, int depth) {
+    const KClosure *e = keel_buffer_KClosure_ptr(&a->closure, at);
+    if (e->kind != K_CLOSURE_INSTANCE || !e->module || !e->module->ast || depth == 0) return NULL;
+    for (size_t k = 0; k < e->argc; k++) {
+        int held = argument_held(e->module->ast, e->modifier, k);
+        if (e->arg_instance[k] >= 0) {
+            const KAstNode *n = held == 2 ? needs_own_type(a, (size_t)e->arg_instance[k], depth - 1) : NULL;
+            if (n) return n;
+            continue;
+        }
+        const KAstNode *n = held ? own_type(a, a->closure_text.ptr + e->arg_text[k], e->arg_len[k]) : NULL;
+        if (n && (held == 2 || !named_ahead(a, n, 8))) return n;
+    }
+    return NULL;
+}
+
+/* A type of the module that holds an instance by value includes its .type.h; when that one needs a type of
+   this module defined, the two headers would include each other, and the C compiler would not know the type. */
+priv void check_own_type_instances(Ctx *c) {
+    static const char ARROW[] = " \xE2\x86\x92 ";
+    KAst *a = c->ast;
+    for (size_t i = 0; i < a->islands.len; i++) {   /* the types of the fields: `slice.slice kind → keel_slice_m_kind` */
+        const KIsland *is = keel_buffer_KIsland_ptr(&a->islands, i);
+        if (is->kind != K_ISLAND_TYPE) continue;
+        const KAstNode *holder = NULL;
+        for (size_t k = 0; k < a->nodes.len && !holder; k++) {
+            const KAstNode *n = isl_node_at(a, k);
+            if (n->kind == K_AST_TYPE && !n->is_draft && is->anchor >= n->first && is->anchor < n->end) holder = n;
+        }
+        if (!holder) continue;
+        const char *text = a->island_text.ptr + is->text;
+        size_t left = 0;
+        while (left + 5 <= is->text_len && memcmp(text + left, ARROW, 5) != 0) left++;
+        if (left + 5 > is->text_len) continue;
+        const char *sym = text + left + 5;
+        size_t len = is->text_len - left - 5, end = is->anchor, blanks = 0;
+        for (size_t k = 0; k < left; k++) blanks += text[k] == ' ';
+        for (size_t seen = 0; seen < left - blanks && end < a->tokens.len; end++) seen += isl_tok(a, end).len;
+        if (isl_punct(a, end, "*")) continue;
+        for (size_t k = 0; k < a->closure.len; k++) {
+            const KClosure *e = keel_buffer_KClosure_ptr(&a->closure, k);
+            if (e->symbol_len != len || memcmp(e->symbol, sym, len) != 0) continue;
+            const KAstNode *n = needs_own_type(a, k, 8);
+            if (n && n->first != holder->first)     /* a type that holds itself is a layout-cycle */
+                isl_diag3(c, K_DIAG_INSTANCE_OF_OWN_TYPE, isl_tok(a, is->anchor), isl_range_text(a, (Range){ is->anchor, end }),
+                          isl_tok(a, n->name_first), isl_tok(a, n->name_first));
+            break;
+        }
+    }
+}
+
 /* Parser §5, codegen §7.3: an instance comes out whole, so the instances its
    fields and its available verbs mention come with it, until nothing new appears. The seeds
    are the instances the module writes (`inst`) and the ones its calls take;
@@ -1598,6 +1721,7 @@ pub bool collect(KAst *a, KDiagnosticSink *diag, bool for_generation) {
         isl_walk(&ctx, n);
     }
     if (!ctx.failed) close_instances(&ctx);
+    if (!ctx.failed) check_own_type_instances(&ctx);
     return !ctx.failed;
 }
 

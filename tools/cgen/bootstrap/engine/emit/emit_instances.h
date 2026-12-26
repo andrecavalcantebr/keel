@@ -18,7 +18,7 @@ bool emit_instances_is_unit_typedef(const Emit *e, const KAstNode *d);
 size_t emit_instances_unit_symbol(const KAst *user, const KClosure *c, char *buf, size_t cap);
 #line 218 "emit/instances.k"
 keel_slice_char emit_instances_closure_file_symbol(const KAst *user, const KClosure *c, char *buf, size_t cap);
-#line 513 "emit/instances.k"
+#line 514 "emit/instances.k"
 int emit_instances_binder_use(const Emit *e, size_t k);
 #line 700 "emit/instances.k"
 bool emit_instances_instance_of(const KAst *ast, const KClosure *c, KEmitInstance *inst);

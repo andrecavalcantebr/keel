@@ -205,6 +205,8 @@ def parse_args(argv):
     mode.add_argument('--list', action='store_true',
                       help='print each identifier of keel-spec §6.2 with its severity, '
                            'debug rows included (for test/diag.py)')
+    mode.add_argument('--list-own', action='store_true',
+                      help='print the identifiers of the tool that the translation emits')
     return ap.parse_args(argv)
 
 
@@ -214,6 +216,10 @@ def main(argv=None):
     if args.list:
         for ident, severity in rows:
             print(ident, severity)
+        return 0
+    if args.list_own:
+        for ident in engine_tool_names():
+            print(ident, 'error')
         return 0
     outputs = [(OUT, render(rows)), (OUT_MESSAGES, render_messages(messages(rows)))]
     if args.check:

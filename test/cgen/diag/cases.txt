@@ -66,3 +66,4 @@ provenance-nested v.k
 roles-two v.k
 provenance-alias v.k
 unknown-argument-type u.k
+own-type own.k

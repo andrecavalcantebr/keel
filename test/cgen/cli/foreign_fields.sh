@@ -78,6 +78,25 @@ pub inline i32 field(const S *s) { return s->g->x; }
 pub inline i32 param(const geo.P *p) { return p->x; }
 pub inline i32 local(const void *v) { const geo.P *p = v; return p->x; }
 KEEL
+# the argument reaches its binder past the module's `dim` and `tags`
+cat > "$d/dm.k" <<'KEEL'
+module dm dim N type T;
+pub modifier s byref { T v[N]; }
+pub inline size_t len(const s *x) { return x ? N : 0; }
+KEEL
+cat > "$d/tm.k" <<'KEEL'
+module tm tags K type T;
+pub modifier s byref { T v; K k; }
+pub inline size_t len(const s *x) { return x ? 1 : 0; }
+KEEL
+cat > "$d/args.k" <<'KEEL'
+module args;
+import geo as geo;
+import dm as dm;
+import tm as tm;
+pub typedef struct { dm.s(4) geo.P a; tm.s geo.kind geo.P b; } S;
+pub size_t f(const S *s) { return dm.len(s->a) + tm.len(s->b); }
+KEEL
 cat > "$d/run.k" <<'KEEL'
 module run;
 import geo as geo;
@@ -102,6 +121,8 @@ for std in c11 c2x; do
     done
     "$cgen" --base-dir "$base" -I "$d" --dest-dir "$g" -std=$std -Wall -Wextra -Werror -c "$d/all.k" -o "$d/all.o" > "$d/out" 2>&1 ||
         { cat "$d/out"; fail "$std: all of them together"; }
+    "$cgen" --base-dir "$base" -I "$d" --dest-dir "$g" -std=$std -Wall -Wextra -Werror -c "$d/args.k" -o "$d/args.o" > "$d/out" 2>&1 ||
+        { cat "$d/out"; fail "$std: an argument after dim or tags"; }
     "$cgen" --base-dir "$base" -I "$d" --dest-dir "$g" -std=$std -Wall -Wextra -Werror "$d/run.k" -o "$d/run-$std" > "$d/out" 2>&1 ||
         { cat "$d/out"; fail "$std: run"; }
     "$d/run-$std" || fail "$std: wrong result"

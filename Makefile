@@ -26,13 +26,11 @@ HULL_ARCHIVE := extra/hull-$(HULL_VERSION).tar.gz
 dist:
 	$(MAKE) -C tools/cgen release
 	rm -rf $(DIST)
-	mkdir -p $(DIST)/bin $(DIST)/lib/base $(DIST)/lib/src $(DIST)/lib/extra $(DIST)/doc $(DIST)/editors
+	mkdir -p $(DIST)/bin $(DIST)/lib/extra $(DIST)/doc $(DIST)/editors
 	cp tools/cgen/cgen-release $(DIST)/bin/cgen
-	cp -r base/. $(DIST)/lib/base/
+	$(MAKE) dist-src DIST=$(DIST) DIST_CGEN=$(DIST)/bin/cgen
 	sha256sum -c $(HULL_ARCHIVE).sha256
 	tar -xzf $(HULL_ARCHIVE) -C $(DIST)/lib/extra/
-	cp -r tools/cgen/src tools/cgen/gen-k $(DIST)/lib/src/
-	cp tools/dist/build.sh $(DIST)/lib/src/
 	cp tools/dist/install.sh tools/dist/uninstall.sh $(DIST)/
 	cp tools/dist/README.md $(DIST)/INSTALL.md
 	sed -E \
@@ -47,6 +45,18 @@ dist:
 	  "$$($(DIST)/bin/cgen --cgen-version | head -n1)" "$$(git describe --tags --always --dirty)" \
 	  "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" > $(DIST)/VERSION
 	@echo "ok: $(DIST)/ ($$($(DIST)/bin/cgen --cgen-version | head -n1))"
+
+# lib/ of the distribution: the base, and the cgen's source with its C already generated. The gen-k/ here is
+# what DIST_CGEN, the cgen of this version, writes from the .k, and not the one its stage 0 wrote: so a cgen
+# rebuilt from it writes the same again (cgen-tool-spec §8; test/cgen/cli/dist_bootstrap.sh).
+DIST_CGEN ?= tools/cgen/cgen
+
+dist-src:
+	mkdir -p $(DIST)/lib/base $(DIST)/lib/src
+	cp -r base/. $(DIST)/lib/base/
+	cp -r tools/cgen/src $(DIST)/lib/src/
+	cp tools/dist/build.sh tools/cgen/kgen.sh $(DIST)/lib/src/
+	sh $(DIST)/lib/src/kgen.sh $(DIST_CGEN) $(DIST)/lib/src/gen-k
 
 release:
 	@test -n "$(VERSION)" || { echo "uso: make release VERSION=x.y.z" >&2; exit 1; }
@@ -66,4 +76,4 @@ clean:
 	rm -rf $(DIST)
 	$(MAKE) -C tools/cgen clean
 
-.PHONY: dist release check clean
+.PHONY: dist dist-src release check clean

@@ -8,6 +8,9 @@
 # already generated, and the C that cgen generated from the modules written in keel, in gen-k/). Writes ./cgen.
 #
 #   ./build.sh [compiler]    (default: cc)
+#
+# After a change in a .k: ./kgen.sh ./cgen gen-k, and ./build.sh again; twice when the change alters the C
+# the cgen writes.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 cc=${1:-cc}

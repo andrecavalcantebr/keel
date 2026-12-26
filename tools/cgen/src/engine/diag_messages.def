@@ -160,4 +160,5 @@
     X(PARSE_FAILED, "malformed or truncated declaration") \
     X(LOAD_FAILED, "cannot load module `%s`") \
     X(TAGS_LIMIT_EXCEEDED, "`tags %s` has more than %s constants, the most the cgen holds in one set: split it into smaller sets") \
-    X(EXTENT_LIMIT_EXCEEDED, "`extent %s` has more than %s groups `[k, n]`, the most the cgen holds in one extent: split it into smaller extents")
+    X(EXTENT_LIMIT_EXCEEDED, "`extent %s` has more than %s groups `[k, n]`, the most the cgen holds in one extent: split it into smaller extents") \
+    X(INSTANCE_OF_OWN_TYPE, "`%s` needs the definition of `%s`, and both are in this module: their headers would include each other; declare `%s` in a module of its own, or hold the container by pointer")

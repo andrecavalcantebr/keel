@@ -558,7 +558,7 @@ A fronteira de arquivo fica entre L1 e o resto:
 **Regras**
 
 1. `modulo.h` é o único include de uso: é o que o `.c` do usuário escreve. O `.type.h` existe para os headers gerados.
-2. `.type.h` inclui só `.type.h` gerado, e só do tipo que aparece por valor. Tipo por ponteiro leva declaração adiantada escrita no próprio arquivo. Os `import_c` são de fora (§4.1).
+2. `.type.h` inclui só `.type.h` gerado, e só do tipo que aparece por valor. Tipo por ponteiro leva declaração adiantada escrita no próprio arquivo. Os `import_c` são de fora (§4.1). *(desde 0.6.0)* O `typedef` de um escalar não tem declaração adiantada em C: o arquivo o repete idêntico (`typedef u32 s3_Id;`), o que o C aceita desde o C11. Um `enum` não tem essa saída, e o arquivo inclui o `.type.h` dele.
 3. `.h` tem quatro seções, nesta ordem:
    1. o `#include` do próprio `.type.h` e do `.type.h` de todo tipo que apareça por valor nas assinaturas ou nos corpos;
    2. os protótipos e as declarações `extern`;
@@ -596,9 +596,9 @@ typedef struct keel_outcome_keel_buffer_keel_outcome_i32 {
 #include "keel_outcome_i32.type.h"                              /*     get devolve T   */
 #include "keel_outcome_keel_buffer_keel_outcome_i32.type.h"     /*     clone devolve   */
 static inline keel_outcome_i32                                  /* 2.2 */
-    keel_buffer_keel_outcome_i32_get(keel_buffer_keel_outcome_i32 *b, size_t i);
+    keel_buffer_keel_outcome_i32_get(const keel_buffer_keel_outcome_i32 *b, size_t i);
 static inline keel_outcome_keel_buffer_keel_outcome_i32
-    keel_buffer_keel_outcome_i32_clone(keel_arena *a, keel_buffer_keel_outcome_i32 *b);
+    keel_buffer_keel_outcome_i32_clone(keel_arena *a, const keel_buffer_keel_outcome_i32 *b);
 #include "keel_outcome_keel_buffer_keel_outcome_i32.h"          /* 2.3 clone chama win */
 /* 2.4 corpos */
 
@@ -1522,10 +1522,10 @@ keel_outcome_u32 r =
 typedef struct keel_buffer_cursor { size_t i; } keel_buffer_cursor;
 
 /* keel/keel_buffer_i32.h — from the instance; the prototypes, then the bodies */
-static inline keel_buffer_cursor keel_buffer_i32_begin(keel_buffer_i32 *b);
-static inline bool  keel_buffer_i32_has_next(keel_buffer_i32 *b, keel_buffer_cursor *c);
-static inline i32  *keel_buffer_i32_next(keel_buffer_i32 *b, keel_buffer_cursor *c);
-static inline keel_slice_i32 keel_buffer_i32_partition(keel_buffer_i32 *b,
+static inline keel_buffer_cursor keel_buffer_i32_begin(const keel_buffer_i32 *b);
+static inline bool  keel_buffer_i32_has_next(const keel_buffer_i32 *b, keel_buffer_cursor *c);
+static inline i32  *keel_buffer_i32_next(const keel_buffer_i32 *b, keel_buffer_cursor *c);
+static inline keel_slice_i32 keel_buffer_i32_partition(const keel_buffer_i32 *b,
                                                        size_t k, size_t w);
 ```
 
@@ -1598,7 +1598,7 @@ outcome i32 v = buffer.at(xs, idx) else return -1;
 
 ```c
 //C gerado
-static inline keel_outcome_i32 keel_buffer_i32_at(keel_buffer_i32 *b, size_t i) {
+static inline keel_outcome_i32 keel_buffer_i32_at(const keel_buffer_i32 *b, size_t i) {
     keel_outcome_i32 r = {0};
     return i < b->len ? keel_outcome_i32_win1(&r, b->ptr[i]) : keel_outcome_i32_none(&r);
 }

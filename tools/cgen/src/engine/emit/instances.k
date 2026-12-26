@@ -507,18 +507,22 @@ priv bool instance_supported(const Emit *e) {
     return named || (!has_modifier(ast) && !e->inst->modifier.len);
 }
 
-/* How the modifier's fields hold type binder k: 0 not at all, 1 only by
- * pointer, 2 by value */
+/* How the modifier's fields hold argument k of the instance, counted over the
+ * `tags` binders and then the `type` ones (a `dim` is no argument): 0 not at
+ * all, 1 only by pointer, 2 by value */
 pub int binder_use(const Emit *e, size_t k);
 pub int binder_use(const Emit *e, size_t k) {
     const KAst *ast = e->ast;
     const KAstNode *m = keel_buffer_KAstNode_ptr(&ast->nodes, ast->module);
     KToken name = {0};
     size_t q = 0;
-    for (size_t j = m->type_first; j < m->type_end; j++) {
+    for (size_t j = m->tags_first; j < m->tags_end && !name.len; j++) {
         KToken x = emit.shared.tok(ast, j);
-        if (!token_is_ident(x) || emit.shared.text_is(x, "type")) continue;
-        if (q++ == k) { name = x; break; }
+        if (token_is_ident(x) && !emit.shared.text_is(x, "tags") && q++ == k) name = x;
+    }
+    for (size_t j = m->type_first; j < m->type_end && !name.len; j++) {
+        KToken x = emit.shared.tok(ast, j);
+        if (token_is_ident(x) && !emit.shared.text_is(x, "type") && q++ == k) name = x;
     }
     if (!name.len) return 0;
     int use = 0;
@@ -641,11 +645,7 @@ priv void emit_type_header(Emit *e) {
                 /* A plain type of a module (a `typedef` of `box`). By value, its .type.h. By pointer, the
                  * declaration ahead, which also lets the module that declares the type hold the
                  * instance by value; a type C cannot declare ahead (a scalar) needs its .type.h. */
-                const KAstNode *mn = keel_buffer_KAstNode_ptr(&e->ast->nodes, e->ast->module);
-                size_t pre = 0;   /* the `dim` and `tags` binders come before the `type` ones in the arguments */
-                for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (token_is_ident(emit.shared.tok(e->ast, j))) pre++;
-                for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (token_is_ident(emit.shared.tok(e->ast, j))) pre++;
-                int bu = e->inst->user && k >= pre ? binder_use(e, k - pre) : 0;
+                int bu = e->inst->user ? binder_use(e, k) : 0;
                 if (bu == 2 || (bu == 1 && !arg_is_tag_ref(e, k))) {
                     keel_slice_char arg = arg_name(e, k);
                     char name[NAME_CAP];

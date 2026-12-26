@@ -787,6 +787,18 @@ link. `doc/`, `editors/` e `gdb/` não são lidos pelo `cgen`.
 compilador C para reconstruir o cgen; um cgen já instalado só é preciso para
 gerar `gen-k/` de novo, depois de mudar um `.k`.
 
+**O bootstrap.** *(desde 0.6.0)* O cgen é escrito em keel, e só um cgen traduz
+keel. Por isso o C já gerado acompanha o fonte:
+
+1. o compilador C compila `gen-k/` e o C escrito à mão, e o resultado é um cgen;
+2. esse cgen traduz os `.k` de `lib/src` e escreve `gen-k/` de novo;
+3. o compilador C compila o novo `gen-k/`.
+
+Para reconstruir, basta o passo 1. Os passos 2 e 3 servem a quem muda um `.k`, e
+se repetem quando a mudança altera o C que o cgen emite, porque o cgen do passo 1
+ainda emite o antigo. Sem mudança nos `.k`, o passo 2 reproduz o `gen-k/`
+distribuído, byte a byte.
+
 **Resolução da base, nesta ordem:**
 
 1. `--base-dir <dir>`, se passado.

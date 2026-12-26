@@ -523,16 +523,20 @@ static bool emit_instances_instance_supported(const Emit *e) {
 
 
 
+
 int emit_instances_binder_use(const Emit *e, size_t k);
 int emit_instances_binder_use(const Emit *e, size_t k) {
     const KAst *ast = e->ast;
     const KAstNode *m = keel_buffer_KAstNode_ptr(&ast->nodes, ast->module);
     KToken name = {0};
     size_t q = 0;
-    for (size_t j = m->type_first; j < m->type_end; j++) {
+    for (size_t j = m->tags_first; j < m->tags_end && !name.len; j++) {
         KToken x = emit_shared_tok(ast, j);
-        if (!token_is_ident(x) || emit_shared_text_is(x, "type")) continue;
-        if (q++ == k) { name = x; break; }
+        if (token_is_ident(x) && !emit_shared_text_is(x, "tags") && q++ == k) name = x;
+    }
+    for (size_t j = m->type_first; j < m->type_end && !name.len; j++) {
+        KToken x = emit_shared_tok(ast, j);
+        if (token_is_ident(x) && !emit_shared_text_is(x, "type") && q++ == k) name = x;
     }
     if (!name.len) return 0;
     int use = 0;
@@ -655,11 +659,7 @@ static void emit_instances_emit_type_header(Emit *e) {
 
 
 
-                const KAstNode *mn = keel_buffer_KAstNode_ptr(&e->ast->nodes, e->ast->module);
-                size_t pre = 0;
-                for (size_t j = mn->dim_first; j < mn->dim_end; j++) if (token_is_ident(emit_shared_tok(e->ast, j))) pre++;
-                for (size_t j = mn->tags_first; j < mn->tags_end; j++) if (token_is_ident(emit_shared_tok(e->ast, j))) pre++;
-                int bu = e->inst->user && k >= pre ? emit_instances_binder_use(e, k - pre) : 0;
+                int bu = e->inst->user ? emit_instances_binder_use(e, k) : 0;
                 if (bu == 2 || (bu == 1 && !emit_instances_arg_is_tag_ref(e, k))) {
                     keel_slice_char arg = emit_instances_arg_name(e, k);
                     char name[NAME_CAP];

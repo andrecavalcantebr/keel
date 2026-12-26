@@ -45,8 +45,8 @@ def expected(root):
     return want
 
 
-def severities():
-    out = subprocess.run([sys.executable, str(repo / 'tools/cgen/gen-diags.py'), '--list'],
+def severities(option='--list'):
+    out = subprocess.run([sys.executable, str(repo / 'tools/cgen/gen-diags.py'), option],
                          capture_output=True, text=True, check=True).stdout
     return dict(line.split() for line in out.splitlines())
 
@@ -56,7 +56,7 @@ def run_case(name, source):
     result = subprocess.run([str(binary), '--base-dir', str(base), '-I', '.', '--stop-after=parse', source],
                             cwd=root, capture_output=True, text=True, timeout=20)
     got = Counter()
-    kinds = severities()
+    kinds = severities() | severities('--list-own')
     errors = 0
     want = expected(root)
     marked = {ident for (_, _, ident) in want}
@@ -100,7 +100,7 @@ def coverage():
     seen = covered()
     catalog = [i for i, s in kinds.items() if s != 'debug']
     missing = [i for i in catalog if i not in seen]
-    unknown = sorted(seen - set(kinds))
+    unknown = sorted(seen - set(kinds) - set(severities('--list-own')))
     return len(catalog) - len(missing), len(catalog), missing, unknown
 
 

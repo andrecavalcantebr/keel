@@ -82,7 +82,7 @@ pub typedef struct KClosure {
     size_t arg_spell[K_CLOSURE_ARGS], arg_spell_len[K_CLOSURE_ARGS];   /* and its C spelling: `const char` for `const_char` */
     int arg_instance[K_CLOSURE_ARGS];   /* the closure entry of an argument that is an instance, or -1 */
     KClosureOrigin origin;
-    int from;                           /* K_CLOSURE_VERB: the entry whose verb brought it */
+    int from;                           /* K_CLOSURE_VERB: the entry whose verb, or whose fields (`arity` is SIZE_MAX), brought it */
     slice.slice char verb;               /* that verb, as its module spells it */
     size_t arity;
     size_t unavailable_first, unavailable_count;   /* in KAst.unavailable */

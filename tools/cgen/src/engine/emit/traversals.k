@@ -131,6 +131,7 @@ typedef struct {
     size_t close, body, last;
     bool braced;
     bool by_pointer;            /* the container is a pointer: no `&` */
+    bool is_const;              /* its declaration is `const`: so is the temporary's pointee */
     bool value_copy;            /* a `range` or a by-value modifier: the temporary is a copy, not a pointer */
     bool walk;                  /* `walk (T *p, C c : x)`: the cursor protocol, not the index one */
     bool ptr_binder;            /* `T *v`: the element's address (`ptr`), not a copy (`get`) */
@@ -292,6 +293,7 @@ priv bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KAst
     o->close = close;
     if (!word_like(ast, o->value) || !word_like(ast, o->index) || !word_like(ast, o->cont)) return false;
     o->ptr_binder = false;
+    o->is_const = false;
     o->ptr_overloaded = false;
     for (size_t i = o->vtype_a; i < o->vtype_b && !o->walk; i++) if (word(ast, i, "*")) o->ptr_binder = true;
     if (!read_body(ast, close, &o->body, &o->last, &o->braced)) return false;
@@ -322,6 +324,7 @@ priv bool analyze_over(const KAst *ast, const KIsland *is, size_t kw, const KAst
     for (size_t i = fn->first + 1; i < kw && !found; i++) {
         KToken t = emit.shared.tok(ast, i);
         if (t.len != c.len || memcmp(t.ptr, c.ptr, c.len) != 0) continue;
+        o->is_const = emit.common.const_declared(ast, fn->first, i);
         if (word(ast, i - 1, "*")) { o->by_pointer = true; found = true; }
         else if (word_like(ast, i - 1) && (word(ast, i + 1, "=") || word(ast, i + 1, ";") || word(ast, i + 1, ",") || word(ast, i + 1, ")") ||
                                           word(ast, i + 1, ":"))) {   /* the last, a `parallel` binder */
@@ -535,6 +538,7 @@ priv void edits_over(Emit *e, const KAstNode *fn, size_t kw, const Over *o, size
     if (o->arr_var) { edits_over_array(e, n, o, a, b, ed, cnt); return; }
     e->n = 0;
     emit.shared.put_bytes(e, "{ ", 2);
+    if (o->is_const && !o->value_copy) put_s(e, "const ");
     emit.shared.put_bytes(e, o->sym, o->sym_len);
     if (o->value_copy) emit.shared.put_bytes(e, " keel__c", 8);
     else emit.shared.put_bytes(e, " *keel__c", 9);
@@ -682,6 +686,7 @@ priv void edits_walk(Emit *e, const KAstNode *fn, size_t kw, const Over *o, size
         !verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "next", vb[2], NAME_CAP, &vl3[2])) { e->ok = false; return; }
     e->n = 0;
     put_s(e, "{   ");
+    if (o->is_const && !o->value_copy) put_s(e, "const ");
     emit.shared.put_bytes(e, o->sym, o->sym_len);
     /* a container that is a value (`slice`) is copied, and its verbs take the copy */
     put_s(e, o->value_copy ? " keel__c" : " *keel__c"); put_uint(e, n);

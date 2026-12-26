@@ -63,8 +63,8 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 - O cgen passa a ser compilado contra a base que distribui (`base/keel`), gerada
   por ele mesmo, e `tools/transform`, que gerava uma base de apoio à parte, sai
   do repositório. Os índices do motor são checados pela base também no release.
-  Em `lib/src` da distribuição não há mais `gen/`: a base vem em `gen-k/`. Sem
-  mudança normativa.
+  Em `lib/src` da distribuição não há mais `gen/`: a base vem em `gen-k/`. A
+  descrição de `lib/src` (`cgen-tool-spec.md`, §8) diz o que ele traz hoje.
 
 - A chamada a um verbo cujo parâmetro `parent` escreve os `dim` do próprio
   módulo em parênteses, em alguma ordem (`parent mat(C,R) T fonte`), seleciona
@@ -137,6 +137,33 @@ Este arquivo não é normativo. Em caso de dúvida, vale o normativo.
 
 - O `.h` inclui o `.h` do contêiner que um corpo `pub inline` só indexa ou percorre
   (backend §4.3.2, regra 3). Antes dependia da ordem alfabética dos módulos.
+
+- O `typedef` de um escalar que aparece só por ponteiro é repetido na instância
+  (`typedef u32 s3_Id;`), no lugar do `#include` do módulo que o declara: um módulo
+  pode declarar `pub typedef u32 Id;` e guardar `slice.slice Id` por valor (achado H;
+  golden 091). Um `enum` (`tags`) continua sem essa saída.
+
+- Os campos do modificador de um genérico trazem o tipo de outro módulo: por valor o
+  `#include`, por ponteiro a declaração adiantada, e a instância citada só num campo
+  passa a ser gerada (`arena.arena *owner`, `slice.slice u8 v`). Antes o C não
+  conhecia o tipo; `pool.pool` num campo de `struct` não compilava. `array` marca
+  também um campo de modificador, e o tipo do elemento de um campo `array` é
+  traduzido (`test/cgen/cli/foreign_fields.sh`).
+
+- O `.h` inclui o `.type.h` do agregado de outro módulo que um corpo `pub inline` lê
+  por ponteiro: um campo, um parâmetro ou um local (backend §4.3.2, regra 3).
+
+- `foreach`, `walk` e `parallel` sobre um contêiner `const` guardam o `const` no
+  ponteiro temporário.
+
+**Base** (`base/keel`)
+
+- Os verbos que só leem recebem o contêiner `const`: `length`, `capacity`, `get`, `ptr`,
+  `at`, `as_slice`, `begin`, `has_next`, `next`, `partition` e a fonte de `clone` em
+  `keel.buffer`; os mesmos, no que há, e `bytes` em `keel.bitbuffer`; `ptr` e `at` em
+  `keel.pool` (achado I; `test/cgen/cli/const_container.sh`). O `const` é do descritor,
+  e não dos elementos: `ptr` ainda devolve `T *`, como em `keel.slice`. Quem já
+  chamava esses verbos não muda nada.
 
 ## 0.5.0 (2026-11-29)
 

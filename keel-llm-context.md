@@ -741,12 +741,15 @@ pub inline buffer of(T *p, size_t n) {             // over an array, starts full
     return (buffer){ p ? n : 0, p ? n : 0, p };
 }
 
-pub inline size_t length(buffer *b) { return b->len; }
-pub inline size_t capacity(buffer *b) { return b->cap; }
-pub inline T      get(buffer *b, size_t i) { KEEL_CHECK(i < b->len, "index-out-of-length"); return b->ptr[i]; }
+// a verb that only reads takes `const buffer *`. The `const` is of the
+// descriptor, not of the elements: `ptr` and `next` still give a `T *`, as in
+// `slice`. Elements that must not be written are a `slice const T`.
+pub inline size_t length(const buffer *b) { return b->len; }
+pub inline size_t capacity(const buffer *b) { return b->cap; }
+pub inline T      get(const buffer *b, size_t i) { KEEL_CHECK(i < b->len, "index-out-of-length"); return b->ptr[i]; }
 pub inline void   set(buffer *b, size_t i, T v) { KEEL_CHECK(i < b->len, "set-out-of-length"); b->ptr[i] = v; }
-pub inline T     *ptr(buffer *b) { return b->ptr; }
-pub inline T     *ptr(buffer *b, size_t i) { KEEL_CHECK(i < b->len, "index-out-of-length"); return &b->ptr[i]; }
+pub inline T     *ptr(const buffer *b) { return b->ptr; }
+pub inline T     *ptr(const buffer *b, size_t i) { KEEL_CHECK(i < b->len, "index-out-of-length"); return &b->ptr[i]; }
 
 pub inline child T *push(parent buffer *b) {               // NULL when full
     if (b->len == b->cap) return NULL;
@@ -766,23 +769,23 @@ pub inline child T *pop(parent buffer *b) {                // NULL when empty
 
 pub inline void clear(buffer *b) { b->len = 0; }
 
-pub inline outcome T at(buffer *b, size_t i) {              // checked, even in release
+pub inline outcome T at(const buffer *b, size_t i) {              // checked, even in release
     outcome T r = {0};
     return i < b->len ? outcome.win(r, b->ptr[i]) : outcome.none(r);
 }
 
-pub inline slice.slice as_slice(buffer *b) {
+pub inline slice.slice as_slice(const buffer *b) {
     return (slice.slice){ b->len, b->ptr };
 }
 
-pub inline slice.slice as_slice(buffer *b, size_t a, size_t c) {
+pub inline slice.slice as_slice(const buffer *b, size_t a, size_t c) {
     if (c > b->len) c = b->len; if (a > c) a = c;
     return (slice.slice){ c - a, b->ptr + a };
 }
 
-pub inline slice.slice as_slice(buffer *b, range r) { return as_slice(b, r.first, r.limit); }
+pub inline slice.slice as_slice(const buffer *b, range r) { return as_slice(b, r.first, r.limit); }
 
-pub inline child outcome buffer clone(parent arena *a, buffer *b) {  // allocates in `a`
+pub inline child outcome buffer clone(parent arena *a, const buffer *b) {  // allocates in `a`
     outcome buffer r = {0};
     T *data = arena.alloc(a, T, b->cap);
     if (!data) return outcome.none(r);
@@ -790,12 +793,12 @@ pub inline child outcome buffer clone(parent arena *a, buffer *b) {  // allocate
     return outcome.win(r, (buffer){ b->cap, b->len, data });
 }
 
-pub inline cursor begin(buffer *b) { (void)b; return (cursor){0}; }
-pub inline bool   has_next(buffer *b, cursor *c) { return c->i < b->len; }
-pub inline T     *next(buffer *b, cursor *c) { return &b->ptr[c->i++]; }
+pub inline cursor begin(const buffer *b) { (void)b; return (cursor){0}; }
+pub inline bool   has_next(const buffer *b, cursor *c) { return c->i < b->len; }
+pub inline T     *next(const buffer *b, cursor *c) { return &b->ptr[c->i++]; }
 
 // `k` disjoint parts covering the buffer; the high-index one may come out empty.
-pub inline slice.slice partition(buffer *b, size_t k, size_t w) {
+pub inline slice.slice partition(const buffer *b, size_t k, size_t w) {
     if (k == 0) return (slice.slice){0, b->ptr};
     size_t step = b->len / k + (b->len % k ? 1 : 0);
     size_t lo = w * step;
@@ -1098,11 +1101,11 @@ pub inline bitbuffer of(u8 *p, size_t n) {
     return (bitbuffer){ p ? n : 0, p ? n : 0, p };
 }
 
-pub inline size_t length(bitbuffer *b) { return b->len; }
-pub inline size_t capacity(bitbuffer *b) { return b->cap; }
-pub inline size_t bytes(bitbuffer *b) { return bits.bytes(b->cap, W); }
+pub inline size_t length(const bitbuffer *b) { return b->len; }
+pub inline size_t capacity(const bitbuffer *b) { return b->cap; }
+pub inline size_t bytes(const bitbuffer *b) { return bits.bytes(b->cap, W); }
 
-pub inline T get(bitbuffer *b, size_t i) {
+pub inline T get(const bitbuffer *b, size_t i) {
     KEEL_CHECK(i < b->len, "index-out-of-length");
     return (T)bits.read(b->words, i * W, W);
 }
@@ -1131,29 +1134,29 @@ pub inline outcome T pop(bitbuffer *b) {
 pub inline void clear(bitbuffer *b) { b->len = 0; }
 
 // the only accessor checked in release (spec §5.8).
-pub inline outcome T at(bitbuffer *b, size_t i) {
+pub inline outcome T at(const bitbuffer *b, size_t i) {
     outcome T r = {0};
     return i < b->len ? outcome.win(r, (T)bits.read(b->words, i * W, W)) : outcome.none(r);
 }
 
 // slicing is a memory verb, not a view verb (rationale, "Memória e visão").
-pub inline child bitslice.bitslice(W) T as_slice(parent bitbuffer *b) {
+pub inline child bitslice.bitslice(W) T as_slice(parent const bitbuffer *b) {
     return (bitslice.bitslice(W) T){ b->len, 0, b->words };
 }
 
-pub inline child bitslice.bitslice(W) T as_slice(parent bitbuffer *b, size_t a, size_t c) {
+pub inline child bitslice.bitslice(W) T as_slice(parent const bitbuffer *b, size_t a, size_t c) {
     if (c > b->len) c = b->len;
     if (a > c) a = c;
     size_t pos = a * W;
     return (bitslice.bitslice(W) T){ c - a, pos & 7, b->words + (pos >> 3) };
 }
 
-pub inline child bitslice.bitslice(W) T as_slice(parent bitbuffer *b, range r) {
+pub inline child bitslice.bitslice(W) T as_slice(parent const bitbuffer *b, range r) {
     return as_slice(b, r.first, r.limit);
 }
 
 // allocates in `a`, copies the source's length (spec §5.8); the arena's memory is never const.
-pub inline child outcome bitbuffer clone(parent arena *a, bitbuffer *b) {
+pub inline child outcome bitbuffer clone(parent arena *a, const bitbuffer *b) {
     outcome bitbuffer r = {0};
     u8 *data = arena.alloc(a, u8, bits.bytes(b->cap, W));
     if (!data) return outcome.none(r);
@@ -1163,7 +1166,7 @@ pub inline child outcome bitbuffer clone(parent arena *a, bitbuffer *b) {
 }
 
 // `k` disjoint parts covering the container; see `bitslice.partition`.
-pub inline child bitslice.bitslice(W) T partition(parent bitbuffer *b, size_t k, size_t w) {
+pub inline child bitslice.bitslice(W) T partition(parent const bitbuffer *b, size_t k, size_t w) {
     return bitslice.partition(as_slice(b), k, w);
 }
 ```
@@ -1419,7 +1422,7 @@ pub inline void reset(invalidates pool *p) {
 
 // checked in debug, like `buffer.ptr`: a bad index, or a generation that does
 // not match the slot's, is an `entity` that is stale or never was one.
-pub inline child T *ptr(parent pool *p, entity e) {
+pub inline child T *ptr(parent const pool *p, entity e) {
     check_region(p);
     KEEL_CHECK(e.index < p->cap && e.gen == p->gen[e.index], "entity-generation-mismatch");
     return &p->data[e.index];
@@ -1428,7 +1431,7 @@ pub inline child T *ptr(parent pool *p, entity e) {
 // checked in every build, like `buffer.at`: no `check_region` here, because
 // `at` promises no UB even in release — both checks fold into the one
 // condition that decides `NONE`, still O(1).
-pub inline outcome T at(parent pool *p, entity e) {
+pub inline outcome T at(parent const pool *p, entity e) {
     outcome T r = {0};
     if (p->stamp == arena.generation(p->owner) && e.index < p->cap && e.gen == p->gen[e.index])
         return outcome.win(r, p->data[e.index]);

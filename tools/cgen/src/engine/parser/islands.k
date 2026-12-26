@@ -1148,8 +1148,28 @@ priv bool pool(Ctx *c, const char *p, size_t n, size_t *at) {
     return true;
 }
 
+/* the instances the fields of modifier `m` of `home` name, read as the instance `inst`: the
+   .type.h of the instance includes or declares each one (backend §4.3.2, rule 2) */
+priv size_t modifier_instances(Ctx *c, const KAst *home, const KAstNode *m, int inst, int *found, size_t cap) {
+    size_t n = 0, open = m->name_end;
+    while (open < m->end && !isl_punct(home, open, "{")) open++;
+    for (size_t i = open + 1; i < m->end; i++) {
+        if (!(isl_punct(home, i - 1, "{") || isl_punct(home, i - 1, ";"))) continue;
+        size_t at = isl_word(home, i, "array") ? i + 1 : i, e = at, depth = 0;
+        for (; e < m->end; e++) {   /* the first declarator: `buffer_n(2) T *a, b` */
+            if (isl_punct(home, e, "(")) depth++;
+            else if (isl_punct(home, e, ")") && depth) depth--;
+            else if (!depth && (isl_punct(home, e, ";") || isl_punct(home, e, ",") || isl_punct(home, e, "[") || isl_punct(home, e, "}"))) break;
+        }
+        if (e >= m->end || e < at + 2 || !isl_ident(home, e - 1)) continue;   /* a pointer to a function names no type here */
+        for (e--; e > at && isl_punct(home, e - 1, "*"); e--) {}
+        if (e > at) n = isl_instances_in(c, isl_kt_from_home(c, home, isl_range_text(home, (Range){ at, e }), inst), found, n, cap, 0);
+    }
+    return n;
+}
+
 /* Parser §5, codegen §7.3: an instance comes out whole, so the instances its
-   available verbs mention come with it, until nothing new appears. The seeds
+   fields and its available verbs mention come with it, until nothing new appears. The seeds
    are the instances the module writes (`inst`) and the ones its calls take;
    the result is KAst.closure, with the verbs each instance loses in
    KAst.unavailable (cgen-tool §5.2 prints them). */
@@ -1189,15 +1209,17 @@ priv void close_instances(Ctx *c) {
         if (!home || home == a) continue;
         for (size_t i = 0; i < home->nodes.len; i++) {
             const KAstNode *fn = isl_node_at(home, i);
-            if (fn->kind != K_AST_FUNCTION) continue;
+            bool fields = fn->kind == K_AST_MODIFIER && fn->name_first < fn->name_end && k_symtab_same_name(isl_tok(home, fn->name_first), k->name);
+            if (fn->kind != K_AST_FUNCTION && !fields) continue;
             Param p[K_PARAMS_MAX];
-            size_t np = isl_params_of(home, fn, p, K_PARAMS_MAX, NULL);
+            size_t np = fields ? 0 : isl_params_of(home, fn, p, K_PARAMS_MAX, NULL);
             if (np == SIZE_MAX || (np && p[0].is_protocol)) continue;     /* of the module, not of an instance */
             const char *cause = NULL;
-            if (!isl_verb_available(c, home, fn, inst[q], &cause)) continue;
+            if (!fields && !isl_verb_available(c, home, fn, inst[q], &cause)) continue;
             int pinned = c->type_count;
             int found[16];
-            size_t nf = isl_instances_in(c, isl_ret_type(c, home, fn, inst[q]), found, 0, 16, 0);
+            size_t nf = fields ? modifier_instances(c, home, fn, inst[q], found, 16)
+                               : isl_instances_in(c, isl_ret_type(c, home, fn, inst[q]), found, 0, 16, 0);
             for (size_t m = 0; m < np; m++) {
                 if (p[m].is_type || p[m].is_array) continue;
                 Range r = isl_param_type(home, &p[m]);
@@ -1239,7 +1261,7 @@ priv void close_instances(Ctx *c) {
                 origin[count] = K_CLOSURE_VERB;
                 from[count] = (int)q;
                 verb[count] = isl_tok(home, fn->name_first);
-                arity[count] = np;
+                arity[count] = fields ? SIZE_MAX : np;
                 inst[count++] = t;
             }
         }
@@ -5317,7 +5339,8 @@ priv void isl_struct_fields(Ctx *c, const KAstNode *n) {
         size_t at = i;
         while (isl_word(a, at, "const") || isl_word(a, at, "volatile")) at++;
         if (isl_word(a, at, "struct") || isl_word(a, at, "union") || isl_word(a, at, "enum")) at++;
-        if (!isl_ident(a, at) || isl_word(a, at, "array")) continue;
+        if (isl_word(a, at, "array")) at++;
+        if (!isl_ident(a, at)) continue;
         specifier_island(c, at);
     }
 }

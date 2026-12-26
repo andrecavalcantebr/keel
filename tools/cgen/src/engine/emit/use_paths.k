@@ -172,9 +172,45 @@ priv size_t aggregate_of(const KAst *ast, keel_slice_char mod, const KAstNode *n
     return tl <= cap - at ? at + tl : 0;
 }
 
-/* The aggregate behind the type `sym`, as the declaration ahead writes it (`struct geom_Point`,
- * for `typedef struct geom_Point geom_Point;`), or 0 when C has none for it: a type held only by
- * pointer takes that declaration, and not the include of its .type.h (backend §4.3.2, rule 2). */
+/* The scalar behind a `typedef` of module `m`, as the declaration ahead repeats it (`u32`, for
+ * `typedef u32 s3_Id;`; C takes the same `typedef` twice since C11), or 0: an enum, an array, a
+ * function, a type of C that is not a primitive one, or a name of the language. A `typedef` of
+ * another one of the same module (`typedef Id Key;`) goes down the chain, at most `depth` links. */
+priv size_t alias_of(const KAst *m, keel_slice_char mod, const KAstNode *n, char *out, size_t cap, int depth) {
+    size_t k = n->first + (emit.shared.is_visibility(emit.shared.tok(m, n->first)) ? 1 : 0);
+    if (!emit.shared.text_is(emit.shared.tok(m, k), "typedef") || n->name_first < k + 2) return 0;
+    if (!emit.shared.text_is(emit.shared.tok(m, n->name_first + 1), ";")) return 0;   /* `Id v[4]`, `A, B` */
+    size_t at = 0;
+    for (size_t j = ++k; j < n->name_first; j++) {
+        KToken t = emit.shared.tok(m, j);
+        keel_slice_char word = { t.len, (char *)t.ptr };
+        static const char *const PLAIN[] = { "*", "const", "volatile", "signed", "unsigned", "short", "int", "long", "float", "double" };
+        bool plain = names_primitive(word) != NULL;
+        for (size_t q = 0; q < sizeof PLAIN / sizeof *PLAIN && !plain; q++) plain = emit.shared.text_is(t, PLAIN[q]);
+        if (!plain) {
+            if (n->name_first != k + 1 || depth == 0) return 0;   /* only the bare name of another `typedef` */
+            for (size_t q = 0; q < m->nodes.len; q++) {
+                const KAstNode *d = keel_buffer_KAstNode_ptr(&m->nodes, q);
+                if (d->kind != K_AST_TYPE || d == n || d->name_first >= d->name_end) continue;
+                KToken x = emit.shared.tok(m, d->name_first);
+                if (x.len != t.len || memcmp(x.ptr, t.ptr, t.len) != 0) continue;
+                size_t al = aggregate_of(m, mod, d, out, cap);
+                return al ? al : alias_of(m, mod, d, out, cap, depth - 1);
+            }
+            return 0;
+        }
+        if (at + t.len + 1 > cap) return 0;
+        if (at) out[at++] = ' ';
+        memcpy(out + at, t.ptr, t.len);
+        at += t.len;
+    }
+    return at;
+}
+
+/* What the declaration ahead of the type `sym` writes before its name: the aggregate behind it
+ * (`struct geom_Point`, for `typedef struct geom_Point geom_Point;`), or the scalar (`u32`), or 0 when
+ * C has none for it (an enum): a type held only by pointer takes that declaration, and not the
+ * include of its .type.h (backend §4.3.2, rule 2). */
 size_t declared_ahead(const KAst *ast, const char *sym, size_t len, char *out, size_t cap) {
     for (size_t c = 0; c < ast->closure.len; c++) {   /* an instance of a modifier is a struct with its own symbol */
         const KClosure *k = keel_buffer_KClosure_ptr(&ast->closure, c);
@@ -199,7 +235,10 @@ size_t declared_ahead(const KAst *ast, const char *sym, size_t len, char *out, s
             if (n->kind != K_AST_TYPE || n->name_first >= n->name_end || emit.generic.generic_out(m, n)) continue;
             KToken t = emit.shared.tok(m, n->name_first);
             ml = emit.mangle.decl(mods[q]->name, (keel_slice_char){ t.len, (char *)t.ptr }, true, (keel_slice_char){ sizeof ms, ms });
-            if (ml == len && memcmp(ms, sym, len) == 0) return aggregate_of(m, mods[q]->name, n, out, cap);
+            if (ml == len && memcmp(ms, sym, len) == 0) {
+                size_t al = aggregate_of(m, mods[q]->name, n, out, cap);
+                return al ? al : alias_of(m, mods[q]->name, n, out, cap, 8);
+            }
         }
     }
     return 0;

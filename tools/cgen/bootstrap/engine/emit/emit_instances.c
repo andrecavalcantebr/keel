@@ -1,5 +1,6 @@
 /* emit/emit_instances.c — generated from emit/instances.k by cgen, C11 profile. */
 #include "emit/emit_instances.h"
+#include "emit/emit_arrays.h"
 #include "emit/emit_decls.h"
 #include "emit/emit_generic.h"
 #include "emit/emit_lines.h"
@@ -308,10 +309,10 @@ static void emit_instances_put_span(Emit *e, const KAstNode *n, size_t a, size_t
 
         const KAstNode *own = emit_shared_declared_at(e, i);
         size_t x = own && emit_generic_generic_out(ast, own) ? ned : 0;
-        while (x < ned && !(ed[x].at == off && ed[x].kind == EDIT_TEXT && ed[x].skip > 0)) x++;
+        while (x < ned && !(ed[x].at == off && (ed[x].kind == EDIT_TEXT || ed[x].kind == EDIT_DROP) && ed[x].skip > 0)) x++;
         if (x < ned) {
             emit_instances_put_gap(e, pos, off);
-            emit_shared_put_bytes(e, ed[x].text, ed[x].text_len);
+            if (ed[x].kind == EDIT_TEXT) emit_shared_put_bytes(e, ed[x].text, ed[x].text_len);
             pos = off + ed[x].skip;
             while (i + 1 < n->end && emit_shared_tok_off(ast, i + 1) < pos) i++;
             continue;
@@ -348,6 +349,7 @@ static void emit_instances_emit_modifier(Emit *e, const KAstNode *n) {
     Edit ed[MAX_EDITS];
     size_t ned = 0;
     emit_uses_edits_uses(e, n, a, b, ed, &ned);
+    emit_arrays_edits_struct_arrays(e, n, a, b, ed, &ned);
     emit_shared_sort_edits(ed, 0, ned);
     e->n = 0;
     emit_shared_put_bytes(e, "typedef struct ", 15);
@@ -380,6 +382,7 @@ static void emit_instances_emit_typedef(Emit *e, const KAstNode *n) {
     Edit ed[MAX_EDITS];
     size_t ned = 0;
     emit_uses_edits_uses(e, n, a, b, ed, &ned);
+    emit_arrays_edits_struct_arrays(e, n, a, b, ed, &ned);
     emit_shared_sort_edits(ed, 0, ned);
     e->n = 0;
 
@@ -685,6 +688,7 @@ static void emit_instances_emit_type_header(Emit *e) {
                 emit_instances_raw(e, "typedef struct "); emit_instances_raw_slice(e, e->inst->arg[k]); emit_instances_raw(e, " "); emit_instances_raw_slice(e, e->inst->arg[k]); emit_instances_raw(e, ";\n");
             }
         }
+        if (!e->inst->unit_len) emit_uses_instance_field_types(e, pass, &ahead);
     }
 
 

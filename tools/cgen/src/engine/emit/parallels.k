@@ -63,6 +63,7 @@ typedef struct {
     const char *sym; size_t sym_len;        /* the container's instance */
     const char *part; size_t part_len;      /* the partition verb's symbol */
     bool part_wants_pointer;                /* its own first parameter: byref or not (§4.8 regra 5) */
+    bool is_const;              /* the container's declaration is `const` */
     bool by_pointer;
     bool one_line;                  /* the header, the body and the `}` stand on one line */
     size_t target;
@@ -226,6 +227,7 @@ priv bool analyze(Emit *e, const KAst *ast, const KIsland *is, const KAstNode *f
     for (size_t i = fn->first + 1; i < p->kw && !found; i++) {
         KToken x = emit.shared.tok(ast, i);
         if (x.len != c.len || memcmp(x.ptr, c.ptr, c.len) != 0) continue;
+        p->is_const = emit.common.const_declared(ast, fn->first, i);
         if (word(ast, i - 1, "*")) { p->by_pointer = true; found = true; }
         else if (ident(ast, i - 1)) { p->by_pointer = false; found = true; }
     }
@@ -345,6 +347,7 @@ void edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, s
             q = LIT(w, q, " };\n");
             q = spaces(w, q, ind_n);
             q = LIT(w, q, "{   ");
+            if (p.is_const) q = LIT(w, q, "const ");
             q = put(w, q, p.sym, p.sym_len);
             q = LIT(w, q, " *keel__c");
             q = put_uint(w, q, N);

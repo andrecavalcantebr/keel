@@ -10,7 +10,7 @@ verificação (regra 4): num verbo da base, a do verbo, e não a do chamador.
   (keel/buffer.k, linhas 37 e 38).
 - 3: o `as_slice` de três parâmetros recebe a verificação de intervalo que o
   backend injeta (regra 7a), com `#line` antes dela, na linha da declaração do
-  verbo (keel/buffer.k:73): é a posição que o `abort` relata (regra 4; backend
+  verbo (keel/buffer.k:76): é a posição que o `abort` relata (regra 4; backend
   §6, decisão do André em 2026-10-29).
 - 4: o índice sobre `array` passa por `keel_index`, do prelúdio
   (keel.k:54).

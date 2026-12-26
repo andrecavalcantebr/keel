@@ -32,6 +32,7 @@ typedef struct emit_traversals_Over {
     size_t close, body, last;
     bool braced;
     bool by_pointer;
+    bool is_const;
     bool value_copy;
     bool walk;
     bool ptr_binder;
@@ -43,7 +44,7 @@ typedef struct emit_traversals_Over {
     const char *vsym; size_t vsym_len;
     bool vdirect;
 } emit_traversals_Over;
-#line 147 "emit/traversals.k"
+#line 148 "emit/traversals.k"
 typedef struct emit_traversals_RangeVar {
     size_t type;
     size_t binder;
@@ -53,7 +54,7 @@ typedef struct emit_traversals_RangeVar {
     bool braced;
     bool by_pointer;
 } emit_traversals_RangeVar;
-#line 368 "emit/traversals.k"
+#line 371 "emit/traversals.k"
 typedef struct emit_traversals_CountableVar {
     size_t type, binder, colon, cont;
     size_t close, body, last;

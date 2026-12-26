@@ -49,6 +49,27 @@ bool emit_common_detail_of(const KAst *ast, const KIsland *is, Detail *d) {
 
 
 
+
+bool emit_common_const_declared(const KAst *ast, size_t from, size_t at) {
+    size_t first = at, depth = 0;
+    while (first > from) {
+        KToken t = emit_shared_tok(ast, first - 1);
+        if (emit_shared_text_is(t, ")") || emit_shared_text_is(t, "]")) depth++;
+        else if (emit_shared_text_is(t, "(") || emit_shared_text_is(t, "[")) { if (!depth) break; depth--; }
+        else if (!depth && (emit_shared_text_is(t, ";") || emit_shared_text_is(t, "{") || emit_shared_text_is(t, "}") ||
+                            emit_shared_text_is(t, ",") || emit_shared_text_is(t, ":"))) break;
+        first--;
+    }
+    for (; first < at; first++) {
+        KToken t = emit_shared_tok(ast, first);
+        if (emit_shared_text_is(t, "const")) return true;
+        if (!emit_shared_text_is(t, "volatile") && !emit_shared_text_is(t, "static") && !emit_shared_text_is(t, "register")) return false;
+    }
+    return false;
+}
+
+
+
 bool emit_common_array_dim0(const KAst *ast, size_t tok, const char **p, size_t *len, bool *binder) {
     if (binder) *binder = false;
     KToken t = emit_shared_tok(ast, tok);

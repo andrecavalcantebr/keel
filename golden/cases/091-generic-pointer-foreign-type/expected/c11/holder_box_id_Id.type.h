@@ -3,8 +3,8 @@
 #define HOLDER_BOX_ID_ID_TYPE_H
 
 #include "keel.type.h"
-#include "id.type.h"
 
+typedef i32 id_Id;
 #line 3 "holder.k"
 typedef struct holder_box_id_Id { id_Id *ptr; } holder_box_id_Id;
 

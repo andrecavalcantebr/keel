@@ -12,5 +12,11 @@
 #include "engine/symtab.h"
 #line 39 "emit/uses.k"
 #define NO_TOKEN ((size_t)-1)
+#line 566 "emit/uses.k"
+typedef struct emit_uses_FieldTypes {
+    Includes s;
+    size_t rank[MAX_INCLUDES];
+    size_t ahead[MAX_INCLUDES], na;
+} emit_uses_FieldTypes;
 
 #endif /* EMIT_EMIT_USES_TYPE_H */

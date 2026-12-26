@@ -162,7 +162,9 @@ pub size_t tree(const KAst *a, const char *path, keel_slice_char output) {
         else {
             const KClosure *f=keel_buffer_KClosure_ptr(&a->closure,(size_t)e->from);
             for(size_t j=0;j<f->symbol_len;j++)put_c(&o,f->symbol[j]);
-            put_c(&o,'.');put_token(&o,e->verb);put_c(&o,'/');put_uint(&o,e->arity);
+            put_c(&o,'.');
+            if(e->arity==SIZE_MAX)put_s(&o,"fields");
+            else { put_token(&o,e->verb);put_c(&o,'/');put_uint(&o,e->arity); }
         }
         put_c(&o,'\n');
     }

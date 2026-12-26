@@ -162,6 +162,7 @@ static bool emit_traversals_analyze(const KAst *ast, size_t kw, emit_traversals_
 
 
 
+
 static bool emit_traversals_read_body(const KAst *ast, size_t close, size_t *body, size_t *last, bool *braced) {
     size_t b = close + 1;
     if (b >= ast->tokens.len) return false;
@@ -299,6 +300,7 @@ static bool emit_traversals_analyze_over(const KAst *ast, const KIsland *is, siz
     o->close = close;
     if (!emit_traversals_word_like(ast, o->value) || !emit_traversals_word_like(ast, o->index) || !emit_traversals_word_like(ast, o->cont)) return false;
     o->ptr_binder = false;
+    o->is_const = false;
     o->ptr_overloaded = false;
     for (size_t i = o->vtype_a; i < o->vtype_b && !o->walk; i++) if (emit_traversals_word(ast, i, "*")) o->ptr_binder = true;
     if (!emit_traversals_read_body(ast, close, &o->body, &o->last, &o->braced)) return false;
@@ -329,6 +331,7 @@ static bool emit_traversals_analyze_over(const KAst *ast, const KIsland *is, siz
     for (size_t i = fn->first + 1; i < kw && !found; i++) {
         KToken t = emit_shared_tok(ast, i);
         if (t.len != c.len || memcmp(t.ptr, c.ptr, c.len) != 0) continue;
+        o->is_const = emit_common_const_declared(ast, fn->first, i);
         if (emit_traversals_word(ast, i - 1, "*")) { o->by_pointer = true; found = true; }
         else if (emit_traversals_word_like(ast, i - 1) && (emit_traversals_word(ast, i + 1, "=") || emit_traversals_word(ast, i + 1, ";") || emit_traversals_word(ast, i + 1, ",") || emit_traversals_word(ast, i + 1, ")") ||
                                           emit_traversals_word(ast, i + 1, ":"))) {
@@ -542,6 +545,7 @@ static void emit_traversals_edits_over(Emit *e, const KAstNode *fn, size_t kw, c
     if (o->arr_var) { emit_traversals_edits_over_array(e, n, o, a, b, ed, cnt); return; }
     e->n = 0;
     emit_shared_put_bytes(e, "{ ", 2);
+    if (o->is_const && !o->value_copy) emit_traversals_put_s(e, "const ");
     emit_shared_put_bytes(e, o->sym, o->sym_len);
     if (o->value_copy) emit_shared_put_bytes(e, " keel__c", 8);
     else emit_shared_put_bytes(e, " *keel__c", 9);
@@ -689,6 +693,7 @@ static void emit_traversals_edits_walk(Emit *e, const KAstNode *fn, size_t kw, c
         !emit_traversals_verb_symbol(e, o->vsym, o->vsym_len, o->vdirect, "next", vb[2], NAME_CAP, &vl3[2])) { e->ok = false; return; }
     e->n = 0;
     emit_traversals_put_s(e, "{   ");
+    if (o->is_const && !o->value_copy) emit_traversals_put_s(e, "const ");
     emit_shared_put_bytes(e, o->sym, o->sym_len);
 
     emit_traversals_put_s(e, o->value_copy ? " keel__c" : " *keel__c"); emit_traversals_put_uint(e, n);

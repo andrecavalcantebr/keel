@@ -295,10 +295,10 @@ priv void put_span(Emit *e, const KAstNode *n, size_t a, size_t b, bool vis_stat
            island the parser put there */
         const KAstNode *own = emit.shared.declared_at(e, i);
         size_t x = own && emit.generic.generic_out(ast, own) ? ned : 0;
-        while (x < ned && !(ed[x].at == off && ed[x].kind == EDIT_TEXT && ed[x].skip > 0)) x++;
+        while (x < ned && !(ed[x].at == off && (ed[x].kind == EDIT_TEXT || ed[x].kind == EDIT_DROP) && ed[x].skip > 0)) x++;
         if (x < ned) {
             put_gap(e, pos, off);
-            emit.shared.put_bytes(e, ed[x].text, ed[x].text_len);
+            if (ed[x].kind == EDIT_TEXT) emit.shared.put_bytes(e, ed[x].text, ed[x].text_len);
             pos = off + ed[x].skip;
             while (i + 1 < n->end && emit.shared.tok_off(ast, i + 1) < pos) i++;
             continue;
@@ -335,6 +335,7 @@ priv void emit_modifier(Emit *e, const KAstNode *n) {
     Edit ed[MAX_EDITS];
     size_t ned = 0;
     emit.uses.edits_uses(e, n, a, b, ed, &ned);
+    emit.arrays.edits_struct_arrays(e, n, a, b, ed, &ned);
     emit.shared.sort_edits(ed, 0, ned);
     e->n = 0;
     emit.shared.put_bytes(e, "typedef struct ", 15);
@@ -367,6 +368,7 @@ priv void emit_typedef(Emit *e, const KAstNode *n) {
     Edit ed[MAX_EDITS];
     size_t ned = 0;
     emit.uses.edits_uses(e, n, a, b, ed, &ned);
+    emit.arrays.edits_struct_arrays(e, n, a, b, ed, &ned);
     emit.shared.sort_edits(ed, 0, ned);
     e->n = 0;
     /* `typedef struct { … } Name;`: the anonymous struct takes the tag of its first
@@ -672,6 +674,7 @@ priv void emit_type_header(Emit *e) {
                 raw(e, "typedef struct "); raw_slice(e, e->inst->arg[k]); raw(e, " "); raw_slice(e, e->inst->arg[k]); raw(e, ";\n");
             }
         }
+        if (!e->inst->unit_len) emit.uses.instance_field_types(e, pass, &ahead);
     }
     /* without a modifier the instance defines no type: the header only
      * includes keel.type.h (backend §5.2, rule 8) */

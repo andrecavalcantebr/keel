@@ -24,11 +24,12 @@ typedef struct emit_parallels_Par {
     const char *sym; size_t sym_len;
     const char *part; size_t part_len;
     bool part_wants_pointer;
+    bool is_const;
     bool by_pointer;
     bool one_line;
     size_t target;
 } emit_parallels_Par;
-#line 294 "emit/parallels.k"
+#line 296 "emit/parallels.k"
 #define LIT(w, q, s) emit_parallels_put(w, q, s, sizeof s - 1)
 
 #endif /* EMIT_EMIT_PARALLELS_TYPE_H */

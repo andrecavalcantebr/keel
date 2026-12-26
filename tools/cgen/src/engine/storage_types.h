@@ -7,9 +7,8 @@
  */
 /* engine/storage_types.h — the types of storage.k and their buffers under the short names the C bodies
  * of the engine use. The functions behind them are the real base's (base/keel/buffer.k), so an index
- * past the length stops at KEEL_CHECK. The cast is the one thing the bridge adds: the verbs of
- * `buffer` take a `buffer *`, and most of the engine reads through a `const KAst *`. It goes away
- * module by module, as the bodies come to call `buffer.ptr` themselves (cgen-em-keel §5, level 2). */
+ * past the length stops at KEEL_CHECK. The bridge adds only the short names. It goes away module by
+ * module, as the bodies come to call `buffer.ptr` themselves (cgen-em-keel §5, level 2). */
 #ifndef CGEN_STORAGE_TYPES_H
 #define CGEN_STORAGE_TYPES_H
 #include "engine/storage_kinds.h"
@@ -34,7 +33,7 @@
         return keel_buffer_storage_##T##_of(p, n); \
     } \
     static inline T *keel_buffer_##T##_ptr(const keel_buffer_##T *b, size_t i) { \
-        return keel_buffer_storage_##T##_ptr1((keel_buffer_##T *)b, i); \
+        return keel_buffer_storage_##T##_ptr1(b, i); \
     }
 K_STORAGE_BUFFER(KSymbol)
 K_STORAGE_BUFFER(KLexeme)

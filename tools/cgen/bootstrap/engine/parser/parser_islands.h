@@ -4,9 +4,9 @@
 
 #include "parser/parser_islands.type.h"
 
-#line 1480 "parser/islands.k"
+#line 1502 "parser/islands.k"
 bool parser_islands_collect(KAst *a, KDiagnosticSink *diag, bool for_generation);
-#line 1607 "parser/islands.k"
+#line 1629 "parser/islands.k"
 bool parser_islands_collect_instance(KAst *a, const KIslandInstance *inst, KDiagnosticSink *diag,
                                 bool for_generation);
 

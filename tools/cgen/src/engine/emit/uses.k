@@ -555,6 +555,230 @@ pub void h_forward_decls(Emit *e) {
     }
 }
 
+/* whether the declaration ahead `t` is of a struct or a union: a scalar repeated is already whole */
+priv bool is_aggregate(const char *t, size_t len) {
+    return (len > 7 && memcmp(t, "struct ", 7) == 0) || (len > 6 && memcmp(t, "union ", 6) == 0);
+}
+
+/* The types of other modules the fields of a .type.h name, in the order of the imports and then of the
+ * first use: the .type.h of each one held by value, and the islands whose type, held by pointer, is
+ * declared ahead, once each (backend §4.3.2, rule 2). */
+typedef struct {
+    Includes s;
+    size_t rank[MAX_INCLUDES];
+    size_t ahead[MAX_INCLUDES], na;
+} FieldTypes;
+
+/* whether the declaration goes to the .type.h being written: a type of the module, or, of an instance,
+ * its modifier and the typedefs that name a binder */
+priv bool field_node(const Emit *e, const KAstNode *n) {
+    if (!e->inst) return n->kind == K_AST_TYPE && !emit.decls.skip(e, n);
+    return (n->kind == K_AST_TYPE || n->kind == K_AST_MODIFIER) && !emit.shared.is_extent(e->ast, n) &&
+           emit.generic.generic_out(e->ast, n) && !emit.generic.other_modifier(e, n);
+}
+
+/* the declaration ahead of a type: an instance's tree has an empty closure, and the types its binders
+ * reach are the program's */
+priv size_t ahead_of(const Emit *e, const Detail *d, char *out, size_t cap) {
+    size_t n = emit.use_paths.declared_ahead(e->ast, d->sym, d->sym_len, out, cap);
+    return n || !e->inst || !e->inst->user ? n : emit.use_paths.declared_ahead(e->inst->user, d->sym, d->sym_len, out, cap);
+}
+
+/* whether the instance's .type.h already has the type: it is the instance, one of its module's
+ * modifiers, or one of its arguments (emit/instances.k writes those) */
+priv bool written_by_instance(const Emit *e, const KIsland *is, const Detail *d) {
+    if (!e->inst) return false;
+    if (emit.use_paths.own_instance(e, d->sym, d->sym_len) || emit.generic.names_modifier(e->ast, emit.shared.tok(e->ast, is->anchor))) return true;
+    for (size_t k = 0; k < e->inst->argc; k++)
+        if (e->inst->arg[k].len == d->sym_len && memcmp(e->inst->arg[k].ptr, d->sym, d->sym_len) == 0) return emit_instances_binder_use(e, k) == 2;
+    return false;
+}
+
+priv bool field_types(Emit *e, FieldTypes *f) {
+    const KAst *ast = e->ast;
+    f->s.n = 0;
+    f->na = 0;
+    for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
+        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
+        if (is->kind != K_ISLAND_TYPE || !handles_use(ast, is)) continue;
+        bool field = false;
+        for (size_t k = 0; k < ast->nodes.len && !field; k++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+            field = is->anchor >= n->first && is->anchor < n->end && field_node(e, n);
+        }
+        if (!field) continue;
+        Detail d;
+        emit.common.detail_of(ast, is, &d);
+        if (written_by_instance(e, is, &d)) continue;
+        size_t end = span_end(ast, is->anchor, &d);
+        char path[NAME_CAP];
+        if (end < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, end), "*")) {
+            KToken before = is->anchor > 0 ? emit.shared.tok(ast, is->anchor - 1) : (KToken){0};
+            if (emit.shared.text_is(before, "struct") || emit.shared.text_is(before, "union")) continue;   /* the tag is enough */
+            if (ahead_of(e, &d, path, sizeof path)) {
+                bool seen = false;
+                for (size_t k = 0; k < f->na && !seen; k++) {
+                    Detail o;
+                    emit.common.detail_of(ast, keel_buffer_KIsland_ptr(&ast->islands, f->ahead[k]), &o);
+                    seen = o.sym_len == d.sym_len && memcmp(o.sym, d.sym, d.sym_len) == 0;
+                }
+                if (seen) continue;
+                if (f->na == MAX_INCLUDES) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+                f->ahead[f->na++] = i;
+                continue;
+            }
+        }
+        size_t pl = header_of_use(ast, is, &d, ".type.h", path, sizeof path);
+        if (!pl && e->inst && e->inst->user) pl = emit.use_paths.header_of(e->inst->user, d.sym, d.sym_len, ".type.h", path, sizeof path);
+        if (!pl) { e->ok = false; return false; }
+        size_t before = f->s.n;
+        if (!emit.use_paths.add_include(&f->s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+        if (f->s.n > before) f->rank[f->s.n - 1] = emit.use_paths.import_rank(ast, d.sym, d.sym_len);
+    }
+    Includes *s = &f->s;
+    size_t *rank = f->rank;
+    for (size_t i = 1; i < s->n; i++)
+        for (size_t j = i; j > 0 && rank[j - 1] > rank[j]; j--) {
+            char t[NAME_CAP]; size_t tl = s->len[j], tr = rank[j];
+            memcpy(t, s->path[j], tl); memcpy(s->path[j], s->path[j - 1], s->len[j - 1]); s->len[j] = s->len[j - 1]; rank[j] = rank[j - 1];
+            memcpy(s->path[j - 1], t, tl); s->len[j - 1] = tl; rank[j - 1] = tr;
+        }
+    return e->ok;
+}
+
+priv void write_ahead(Emit *e, const FieldTypes *f, size_t k) {
+    Detail d;
+    char name[NAME_CAP];
+    emit.common.detail_of(e->ast, keel_buffer_KIsland_ptr(&e->ast->islands, f->ahead[k]), &d);
+    size_t nl = ahead_of(e, &d, name, sizeof name);
+    emit.writer.raw(&e->w, (keel_slice_char){ 8, (char *)"typedef " });
+    emit.writer.raw(&e->w, (keel_slice_char){ nl, name });
+    emit.writer.raw(&e->w, (keel_slice_char){ 1, (char *)" " });
+    emit.writer.raw(&e->w, (keel_slice_char){ d.sym_len, (char *)d.sym });
+    emit.writer.raw(&e->w, (keel_slice_char){ 2, (char *)";\n" });
+}
+
+/* The .h of what the translation of a construction calls: the verbs of the container of `x[i]` and
+ * `x[a..b]` (the island's symbol), and of `foreach` and `walk` (the traversal's). False when the
+ * list is full. */
+priv bool construction_includes(const KAst *ast, const KIsland *is, const char *self, size_t sl, Includes *s) {
+    keel_slice_char sym = {0};
+    char verb[NAME_CAP];
+    if (is->kind == K_ISLAND_INDEX || is->kind == K_ISLAND_RANGE_INDEX) {
+        Detail d;
+        if (emit.common.detail_of(ast, is, &d)) sym = (keel_slice_char){ d.sym_len, (char *)d.sym };
+    } else if (is->kind == K_ISLAND_FOREACH || is->kind == K_ISLAND_WALK) {
+        const KTraversal *t = keel_buffer_KTraversal_ptr(&ast->traversals, is->trav);
+        if (t->container != K_TRAV_TYPED) return true;
+        sym = (keel_slice_char){ t->verbs_len, (char *)k_text_at(&ast->island_text, t->verbs) };
+        /* verbs of a name of the chain (spec §5.1, rule 3): only the module's prefix, and any verb finds it */
+        if (t->chain) {
+            if (sym.len + 1 > sizeof verb) return true;
+            memcpy(verb, sym.ptr, sym.len);
+            verb[sym.len] = '_';
+            sym = (keel_slice_char){ sym.len + 1, verb };
+        }
+    }
+    if (!sym.len || (sym.len == 4 && memcmp(sym.ptr, "core", 4) == 0)) return true;
+    char path[NAME_CAP];
+    size_t pl = emit.use_paths.header_of(ast, sym.ptr, sym.len, ".h", path, sizeof path);
+    if (!pl || (self && pl == sl && memcmp(path, self, pl) == 0)) return true;
+    return emit.use_paths.add_include(s, path, pl);
+}
+
+/* whether the .h being written holds the body of `n` */
+priv bool body_in_h(const Emit *e, const KAstNode *n) {
+    bool proto_instance = e->inst && e->inst->proto_fn.len;
+    return n->kind == K_AST_FUNCTION && n->is_public && (n->is_inline || proto_instance) && n->body_first != NO_TOKEN &&
+           !emit.decls.skip(e, n);
+}
+
+/* .h, section 3: the .h of each module and instance a `pub inline` body calls,
+ * in the order of the path; not this file's own, nor the instance's own verbs */
+priv bool body_calls(Emit *e, Includes *s) {
+    const KAst *ast = e->ast;
+    char self[NAME_CAP];
+    size_t sl = e->inst ? emit.mangle.instance_path(e->inst->module, k_emit_unit(e->inst), ".h", (keel_slice_char){ sizeof self, self })
+                        : emit.mangle.path(e->module, ".h", (keel_slice_char){ sizeof self, self });
+    s->n = 0;
+    for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
+        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
+        Detail d;
+        /* a function over a protocol (spec §4.14) lives in its own header, apart from its
+           declaring mod's: a call to that mod's own other verbs — not `foreign` by
+           foreign_island, since they share the .k — still needs that mod's .h here */
+        bool proto_instance = e->inst && e->inst->proto_fn.len;
+        bool body = false;
+        for (size_t k = 0; k < ast->nodes.len && !body; k++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+            body = is->anchor >= n->body_first && is->anchor < n->end && body_in_h(e, n);   /* the test of the body is the dear one */
+        }
+        if (!body) continue;
+        if (!construction_includes(ast, is, self, sl, s)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+        if (is->kind != K_ISLAND_CALL || !(proto_instance || handles_use(ast, is)) || !emit.common.detail_of(ast, is, &d)) continue;
+        /* emit.use_paths.own_instance treats "this module already declares it" as "already in this
+           very file" — true of an ordinary mod's one .h, false of a protocol function's
+           own, separate one: there, only the instance's own symbol is truly here */
+        bool own;
+        if (proto_instance) {
+            keel_slice_char u = e->inst->symbol;
+            own = d.sym_len == u.len ? memcmp(d.sym, u.ptr, u.len) == 0
+                : d.sym_len > u.len && memcmp(d.sym, u.ptr, u.len) == 0 && d.sym[u.len] == '_';
+        } else own = emit.use_paths.own_instance(e, d.sym, d.sym_len);
+        if (own) continue;
+        char path[NAME_CAP];
+        size_t pl = header_of_use(ast, is, &d, ".h", path, sizeof path);
+        if (!pl || (pl == sl && memcmp(path, self, pl) == 0)) continue;
+        if (!emit.use_paths.add_include(s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+    }
+    sort_includes(s);
+    return e->ok;
+}
+
+/* The .type.h the bodies of the .h need whole (backend §4.3.2, rule 3): a type of another module a body
+ * names, or takes by pointer, and the aggregates a field points to, which the .type.h only declares
+ * ahead (`s->owner->x`). One whose module the bodies also call comes with that .h, in section 3. */
+priv bool body_types(Emit *e, Includes *s, size_t *rank) {
+    const KAst *ast = e->ast;
+    bool any = false;
+    for (size_t k = 0; k < ast->nodes.len && !any; k++) any = body_in_h(e, keel_buffer_KAstNode_ptr(&ast->nodes, k));
+    if (!any) return true;
+    Includes calls;
+    bool called_read = false;   /* what the bodies call, read at the first type that asks */
+    FieldTypes f = { .na = 0 };
+    if (!(e->inst && e->inst->proto_fn.len) && !field_types(e, &f)) return false;
+    for (size_t i = 0; i < ast->islands.len; i++) {
+        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
+        if (is->kind != K_ISLAND_TYPE || !handles_use(ast, is)) continue;
+        bool reached = false;
+        for (size_t k = 0; k < f.na && !reached; k++) reached = f.ahead[k] == i;
+        for (size_t k = 0; k < ast->nodes.len && !reached; k++) {
+            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
+            reached = is->anchor >= n->first && is->anchor < n->end && body_in_h(e, n);
+        }
+        if (!reached) continue;
+        Detail d;
+        char path[NAME_CAP];
+        emit.common.detail_of(ast, is, &d);
+        if (emit.use_paths.own_instance(e, d.sym, d.sym_len) || sibling_type(e, is)) continue;
+        if (!called_read && !body_calls(e, &calls)) return false;
+        called_read = true;
+        size_t pl = header_of_use(ast, is, &d, ".h", path, sizeof path);
+        bool called = false;
+        for (size_t k = 0; k < calls.n && !called; k++) called = pl == calls.len[k] && memcmp(calls.path[k], path, pl) == 0;
+        if (called) continue;
+        pl = emit.use_paths.arg_header(e, d.sym, d.sym_len, ".type.h", path, sizeof path);
+        if (pl == SIZE_MAX) continue;
+        if (!pl) pl = header_of_use(ast, is, &d, ".type.h", path, sizeof path);
+        if (!pl && e->inst && e->inst->user) pl = emit.use_paths.header_of(e->inst->user, d.sym, d.sym_len, ".type.h", path, sizeof path);
+        if (!pl) continue;
+        size_t before = s->n;
+        if (!emit.use_paths.add_include(s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
+        if (s->n > before) rank[s->n - 1] = emit.use_paths.import_rank(ast, d.sym, d.sym_len);
+    }
+    return true;
+}
+
 /* .h, section 1: the .type.h of each type of another module a public signature
  * takes by value, in the order of the imports, and of the first use within one
  * (codegen design E2: the include stands for the import) */
@@ -636,12 +860,14 @@ pub void h_type_includes(Emit *e) {
         if (e->inst->arg_module[k].len) continue;
         keel_slice_char arg = emit_instances_unqualified(e->inst->arg_spell[k].len ? e->inst->arg_spell[k] : e->inst->arg[k]);
         char path[NAME_CAP];
-        if (!emit.use_paths.declared_ahead(e->inst->user, arg.ptr, arg.len, path, sizeof path)) continue;
+        size_t al = emit.use_paths.declared_ahead(e->inst->user, arg.ptr, arg.len, path, sizeof path);
+        if (!is_aggregate(path, al)) continue;
         size_t pl = emit.use_paths.header_of(e->inst->user, arg.ptr, arg.len, ".type.h", path, sizeof path);
         size_t before = s.n;
         if (pl && !emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return; }
         if (s.n > before) rank[s.n - 1] = (size_t)-1;
     }
+    if (!body_types(e, &s, rank)) return;
     /* stable: by the import, then by the first use */
     for (size_t i = first + 1; i < s.n; i++)
         for (size_t j = i; j > first && rank[j - 1] > rank[j]; j--) {
@@ -650,34 +876,6 @@ pub void h_type_includes(Emit *e) {
             memcpy(s.path[j - 1], t, tl); s.len[j - 1] = tl; rank[j - 1] = tr;
         }
     for (size_t k = first; k < s.n; k++) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
-}
-
-/* The .h of what the translation of a construction calls: the verbs of the container of `x[i]` and
- * `x[a..b]` (the island's symbol), and of `foreach` and `walk` (the traversal's). False when the
- * list is full. */
-priv bool construction_includes(const KAst *ast, const KIsland *is, const char *self, size_t sl, Includes *s) {
-    keel_slice_char sym = {0};
-    char verb[NAME_CAP];
-    if (is->kind == K_ISLAND_INDEX || is->kind == K_ISLAND_RANGE_INDEX) {
-        Detail d;
-        if (emit.common.detail_of(ast, is, &d)) sym = (keel_slice_char){ d.sym_len, (char *)d.sym };
-    } else if (is->kind == K_ISLAND_FOREACH || is->kind == K_ISLAND_WALK) {
-        const KTraversal *t = keel_buffer_KTraversal_ptr(&ast->traversals, is->trav);
-        if (t->container != K_TRAV_TYPED) return true;
-        sym = (keel_slice_char){ t->verbs_len, (char *)k_text_at(&ast->island_text, t->verbs) };
-        /* verbs of a name of the chain (spec §5.1, rule 3): only the module's prefix, and any verb finds it */
-        if (t->chain) {
-            if (sym.len + 1 > sizeof verb) return true;
-            memcpy(verb, sym.ptr, sym.len);
-            verb[sym.len] = '_';
-            sym = (keel_slice_char){ sym.len + 1, verb };
-        }
-    }
-    if (!sym.len || (sym.len == 4 && memcmp(sym.ptr, "core", 4) == 0)) return true;
-    char path[NAME_CAP];
-    size_t pl = emit.use_paths.header_of(ast, sym.ptr, sym.len, ".h", path, sizeof path);
-    if (!pl || (self && pl == sl && memcmp(path, self, pl) == 0)) return true;
-    return emit.use_paths.add_include(s, path, pl);
 }
 
 /* whether the island is of the .c being written: all of a module's; of an instance, the ones
@@ -773,115 +971,36 @@ pub void use_includes(Emit *e) {
     for (size_t k = 0; k < s.n; k++) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
 }
 
-/* .h, section 3: the .h of each module and instance a `pub inline` body calls,
- * in the order of the path; not this file's own, nor the instance's own verbs */
 pub bool h_body_includes(Emit *e) {
-    const KAst *ast = e->ast;
-    char self[NAME_CAP];
-    size_t sl = e->inst ? emit.mangle.instance_path(e->inst->module, k_emit_unit(e->inst), ".h", (keel_slice_char){ sizeof self, self })
-                        : emit.mangle.path(e->module, ".h", (keel_slice_char){ sizeof self, self });
-    Includes s = { .n = 0 };
-    for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
-        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
-        Detail d;
-        /* a function over a protocol (spec §4.14) lives in its own header, apart from its
-           declaring mod's: a call to that mod's own other verbs — not `foreign` by
-           foreign_island, since they share the .k — still needs that mod's .h here */
-        bool proto_instance = e->inst && e->inst->proto_fn.len;
-        bool body = false;
-        for (size_t k = 0; k < ast->nodes.len && !body; k++) {
-            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-            body = n->kind == K_AST_FUNCTION && n->is_public && (n->is_inline || proto_instance) && n->body_first != NO_TOKEN &&
-                   is->anchor >= n->body_first && is->anchor < n->end && !emit.decls.skip(e, n);
-        }
-        if (!body) continue;
-        if (!construction_includes(ast, is, self, sl, &s)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
-        if (is->kind != K_ISLAND_CALL || !(proto_instance || handles_use(ast, is)) || !emit.common.detail_of(ast, is, &d)) continue;
-        /* emit.use_paths.own_instance treats "this module already declares it" as "already in this
-           very file" — true of an ordinary mod's one .h, false of a protocol function's
-           own, separate one: there, only the instance's own symbol is truly here */
-        bool own;
-        if (proto_instance) {
-            keel_slice_char u = e->inst->symbol;
-            own = d.sym_len == u.len ? memcmp(d.sym, u.ptr, u.len) == 0
-                : d.sym_len > u.len && memcmp(d.sym, u.ptr, u.len) == 0 && d.sym[u.len] == '_';
-        } else own = emit.use_paths.own_instance(e, d.sym, d.sym_len);
-        if (own) continue;
-        char path[NAME_CAP];
-        size_t pl = header_of_use(ast, is, &d, ".h", path, sizeof path);
-        if (!pl || (pl == sl && memcmp(path, self, pl) == 0)) continue;
-        if (!emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
-    }
-    sort_includes(&s);
+    Includes s;
+    if (!body_calls(e, &s)) return false;
     for (size_t k = 0; k < s.n; k++) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
     return s.n > 0;
 }
 
-/* .type.h: the .type.h of each type of another module a field of a struct of
- * the module holds by value (backend §4.3.2, rule 2), in the order of the
- * imports and then of the first use; by pointer, the declaration ahead of an
- * aggregate, after the includes and a blank (E6), or the .type.h of a type C
- * cannot declare ahead (a scalar, an enum). True when it wrote a declaration. */
+/* .type.h: the .type.h of each type of another module a field of a struct of the module holds by
+ * value; by pointer, the declaration ahead, after the includes and a blank (E6), or the .type.h of a
+ * type C cannot declare ahead (an enum). True when it wrote a declaration. */
 pub bool type_h_includes(Emit *e) {
-    const KAst *ast = e->ast;
-    Includes s = { .n = 0 };
-    size_t rank[MAX_INCLUDES];
-    size_t ahead[MAX_INCLUDES], na = 0;   /* the islands whose type is declared ahead, once each */
-    for (size_t i = 0; i < ast->islands.len && e->ok; i++) {
-        const KIsland *is = keel_buffer_KIsland_ptr(&ast->islands, i);
-        if (is->kind != K_ISLAND_TYPE || !handles_use(ast, is)) continue;
-        bool field = false;
-        for (size_t k = 0; k < ast->nodes.len && !field; k++) {
-            const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-            field = n->kind == K_AST_TYPE && is->anchor >= n->first && is->anchor < n->end && !emit.decls.skip(e, n);
-        }
-        if (!field) continue;
-        Detail d;
-        emit.common.detail_of(ast, is, &d);
-        size_t end = span_end(ast, is->anchor, &d);
-        char path[NAME_CAP];
-        if (end < ast->tokens.len && emit.shared.text_is(emit.shared.tok(ast, end), "*")) {
-            KToken before = is->anchor > 0 ? emit.shared.tok(ast, is->anchor - 1) : (KToken){0};
-            if (emit.shared.text_is(before, "struct") || emit.shared.text_is(before, "union")) continue;   /* the tag is enough */
-            if (emit.use_paths.declared_ahead(ast, d.sym, d.sym_len, path, sizeof path)) {
-                bool seen = false;
-                for (size_t k = 0; k < na && !seen; k++) {
-                    Detail o;
-                    emit.common.detail_of(ast, keel_buffer_KIsland_ptr(&ast->islands, ahead[k]), &o);
-                    seen = o.sym_len == d.sym_len && memcmp(o.sym, d.sym, d.sym_len) == 0;
-                }
-                if (seen) continue;
-                if (na == MAX_INCLUDES) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
-                ahead[na++] = i;
-                continue;
-            }
-        }
-        size_t pl = header_of_use(ast, is, &d, ".type.h", path, sizeof path);
-        if (!pl) { e->ok = false; return false; }
-        size_t before = s.n;
-        if (!emit.use_paths.add_include(&s, path, pl)) { emit.shared.limit(e, K_EMIT_LIMIT_INCLUDES); return false; }
-        if (s.n > before) rank[s.n - 1] = emit.use_paths.import_rank(ast, d.sym, d.sym_len);
+    FieldTypes f;
+    if (!field_types(e, &f)) return false;
+    for (size_t k = 0; k < f.s.n; k++) emit.use_paths.raw_include(e, f.s.path[k], f.s.len[k]);
+    if (f.na) emit.writer.raw(&e->w, (keel_slice_char){ 1, (char *)"\n" });
+    for (size_t k = 0; k < f.na; k++) write_ahead(e, &f, k);
+    return f.na > 0;
+}
+
+/* The same for the fields of an instance's modifier, in the two passes of its .type.h: 0, the
+ * includes; 1, the declarations ahead, whose blank comes before the first (`ahead`). */
+pub void instance_field_types(Emit *e, int pass, bool *ahead) {
+    FieldTypes f;
+    if (e->inst->proto_fn.len || !field_types(e, &f)) return;
+    for (size_t k = 0; pass == 0 && k < f.s.n; k++) emit.use_paths.raw_include(e, f.s.path[k], f.s.len[k]);
+    for (size_t k = 0; pass == 1 && k < f.na; k++) {
+        if (!*ahead) emit.writer.raw(&e->w, (keel_slice_char){ 1, (char *)"\n" });
+        *ahead = true;
+        write_ahead(e, &f, k);
     }
-    for (size_t i = 1; i < s.n; i++)
-        for (size_t j = i; j > 0 && rank[j - 1] > rank[j]; j--) {
-            char t[NAME_CAP]; size_t tl = s.len[j], tr = rank[j];
-            memcpy(t, s.path[j], tl); memcpy(s.path[j], s.path[j - 1], s.len[j - 1]); s.len[j] = s.len[j - 1]; rank[j] = rank[j - 1];
-            memcpy(s.path[j - 1], t, tl); s.len[j - 1] = tl; rank[j - 1] = tr;
-        }
-    for (size_t k = 0; k < s.n; k++) emit.use_paths.raw_include(e, s.path[k], s.len[k]);
-    for (size_t k = 0; k < na; k++) {
-        Detail d;
-        char name[NAME_CAP];
-        emit.common.detail_of(ast, keel_buffer_KIsland_ptr(&ast->islands, ahead[k]), &d);
-        size_t nl = emit.use_paths.declared_ahead(ast, d.sym, d.sym_len, name, sizeof name);
-        if (k == 0) emit.writer.raw(&e->w, (keel_slice_char){ 1, (char *)"\n" });
-        emit.writer.raw(&e->w, (keel_slice_char){ 8, (char *)"typedef " });
-        emit.writer.raw(&e->w, (keel_slice_char){ nl, name });
-        emit.writer.raw(&e->w, (keel_slice_char){ 1, (char *)" " });
-        emit.writer.raw(&e->w, (keel_slice_char){ d.sym_len, (char *)d.sym });
-        emit.writer.raw(&e->w, (keel_slice_char){ 2, (char *)";\n" });
-    }
-    return na > 0;
 }
 
 /* .type.h of an instance that is a unit of its own: the .type.h of what the typedefs

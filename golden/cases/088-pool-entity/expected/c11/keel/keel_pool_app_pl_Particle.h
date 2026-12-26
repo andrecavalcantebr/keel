@@ -19,9 +19,9 @@ static inline void keel_pool_app_pl_Particle_free(keel_pool_app_pl_Particle *p, 
 #line 77 "keel/pool.k"
 static inline void keel_pool_app_pl_Particle_reset(keel_pool_app_pl_Particle *p);
 #line 86 "keel/pool.k"
-static inline struct app_pl_Particle *keel_pool_app_pl_Particle_ptr(keel_pool_app_pl_Particle *p, keel_entity e);
+static inline struct app_pl_Particle *keel_pool_app_pl_Particle_ptr(const keel_pool_app_pl_Particle *p, keel_entity e);
 #line 96 "keel/pool.k"
-static inline keel_outcome_app_pl_Particle keel_pool_app_pl_Particle_at(keel_pool_app_pl_Particle *p, keel_entity e);
+static inline keel_outcome_app_pl_Particle keel_pool_app_pl_Particle_at(const keel_pool_app_pl_Particle *p, keel_entity e);
 #line 105 "keel/pool.k"
 static inline size_t keel_pool_app_pl_Particle_length  (const keel_pool_app_pl_Particle *p);
 static inline size_t keel_pool_app_pl_Particle_capacity(const keel_pool_app_pl_Particle *p);
@@ -68,13 +68,13 @@ static inline void keel_pool_app_pl_Particle_reset(keel_pool_app_pl_Particle *p)
     p->top = p->cap;
 }
 #line 86 "keel/pool.k"
-static inline struct app_pl_Particle *keel_pool_app_pl_Particle_ptr(keel_pool_app_pl_Particle *p, keel_entity e) {
+static inline struct app_pl_Particle *keel_pool_app_pl_Particle_ptr(const keel_pool_app_pl_Particle *p, keel_entity e) {
     keel_pool_app_pl_Particle_check_region(p);
     KEEL_CHECK(e.index < p->cap && e.gen == p->gen[e.index], "entity-generation-mismatch");
     return &p->data[e.index];
 }
 #line 96 "keel/pool.k"
-static inline keel_outcome_app_pl_Particle keel_pool_app_pl_Particle_at(keel_pool_app_pl_Particle *p, keel_entity e) {
+static inline keel_outcome_app_pl_Particle keel_pool_app_pl_Particle_at(const keel_pool_app_pl_Particle *p, keel_entity e) {
     keel_outcome_app_pl_Particle r = {0};
     if (p->stamp == keel_arena_generation(p->owner) && e.index < p->cap && e.gen == p->gen[e.index])
         return keel_outcome_app_pl_Particle_win1(&r, p->data[e.index]);

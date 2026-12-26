@@ -58,11 +58,11 @@ priv bool tok_closes(const KAst *ast, size_t i) {
     return tok_is(ast, i, "]") || tok_is(ast, i, ")") || tok_is(ast, i, "}");
 }
 
-/* the function, file-scope variable or type whose tokens hold token `tok`, or NULL */
+/* the function, file-scope variable, type or modifier whose tokens hold token `tok`, or NULL */
 priv const KAstNode *enclosing_fn(const KAst *ast, size_t tok) {
     for (size_t k = 0; k < ast->nodes.len; k++) {
         const KAstNode *n = keel_buffer_KAstNode_ptr(&ast->nodes, k);
-        if ((n->kind == K_AST_FUNCTION || n->kind == K_AST_VARIABLE || n->kind == K_AST_TYPE) &&
+        if ((n->kind == K_AST_FUNCTION || n->kind == K_AST_VARIABLE || n->kind == K_AST_TYPE || n->kind == K_AST_MODIFIER) &&
             n->first <= tok && tok < n->end) return n;
     }
     return NULL;

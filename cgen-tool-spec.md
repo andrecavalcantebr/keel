@@ -770,7 +770,7 @@ keel-1.0.0-linux-x86_64/
       arena.k  buffer.k  slice.k  outcome.k
       corot.k  range.k  tagged.k  routine.k  parallel.k
   lib/src/
-    …            o fonte do cgen: ferramenta, parser e backend, com a base de apoio dele
+    …            o fonte do cgen: os módulos em `.k`, o C escrito à mão e o C gerado (`gen-k/`)
 ```
 
 `install.sh` cria um symlink de `bin/cgen` em um diretório do `PATH` (`~/.local/bin`
@@ -779,10 +779,13 @@ própria árvore. Cada versão é uma árvore separada, e trocar de versão é r
 link. `doc/`, `editors/` e `gdb/` não são lidos pelo `cgen`.
 
 **`lib/base` é a fonte dos módulos `keel.*`**, e o nome do módulo é o caminho:
-`keel.k` é o prelúdio, `keel/buffer.k` é `keel.buffer`. **`lib/src` é o fonte
-do próprio cgen**, para quem quiser reconstruí-lo. Na primeira versão ele traz o
-C da sua base de apoio já gerado, porque o cgen ainda não compila a si mesmo; a
-partir da segunda, traz `.k`.
+`keel.k` é o prelúdio, `keel/buffer.k` é `keel.buffer`.
+
+**`lib/src` é o fonte do próprio cgen**, para quem quiser reconstruí-lo. *(desde
+0.6.0)* Ele traz os módulos em `.k`, as poucas partes que continuam em C e, em
+`gen-k/`, o C já gerado desses módulos e da base que eles usam. Basta um
+compilador C para reconstruir o cgen; um cgen já instalado só é preciso para
+gerar `gen-k/` de novo, depois de mudar um `.k`.
 
 **Resolução da base, nesta ordem:**
 

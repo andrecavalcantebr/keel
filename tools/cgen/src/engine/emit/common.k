@@ -41,6 +41,27 @@ pub bool detail_of(const KAst *ast, const KIsland *is, Detail *d) {
     return d->sym_len > 0 && d->left_len > 0;
 }
 
+/* whether the declaration that ends at the name `at` has a `const` on its type (`const buffer.buffer T *b`,
+ * a parameter or a local), so a pointer to the container keeps it: the one that opens the declaration, and
+ * not that of an argument (`buffer.buffer const T b`) */
+pub bool const_declared(const KAst *ast, size_t from, size_t at) {
+    size_t first = at, depth = 0;
+    while (first > from) {
+        KToken t = emit.shared.tok(ast, first - 1);
+        if (emit.shared.text_is(t, ")") || emit.shared.text_is(t, "]")) depth++;
+        else if (emit.shared.text_is(t, "(") || emit.shared.text_is(t, "[")) { if (!depth) break; depth--; }
+        else if (!depth && (emit.shared.text_is(t, ";") || emit.shared.text_is(t, "{") || emit.shared.text_is(t, "}") ||
+                            emit.shared.text_is(t, ",") || emit.shared.text_is(t, ":"))) break;
+        first--;
+    }
+    for (; first < at; first++) {
+        KToken t = emit.shared.tok(ast, first);
+        if (emit.shared.text_is(t, "const")) return true;
+        if (!emit.shared.text_is(t, "volatile") && !emit.shared.text_is(t, "static") && !emit.shared.text_is(t, "register")) return false;
+    }
+    return false;
+}
+
 /* The dimension 0 of the `array` named by the single token `tok`, as its
  * declaration writes it (a decimal), from the array island `name [d0, ...]`. */
 pub bool array_dim0(const KAst *ast, size_t tok, const char **p, size_t *len, bool *binder) {

@@ -1153,6 +1153,26 @@ static bool parser_islands_pool(Ctx *c, const char *p, size_t n, size_t *at) {
 
 
 
+static size_t parser_islands_modifier_instances(Ctx *c, const KAst *home, const KAstNode *m, int inst, int *found, size_t cap) {
+    size_t n = 0, open = m->name_end;
+    while (open < m->end && !parser_islands_isl_punct(home, open, "{")) open++;
+    for (size_t i = open + 1; i < m->end; i++) {
+        if (!(parser_islands_isl_punct(home, i - 1, "{") || parser_islands_isl_punct(home, i - 1, ";"))) continue;
+        size_t at = parser_islands_isl_word(home, i, "array") ? i + 1 : i, e = at, depth = 0;
+        for (; e < m->end; e++) {
+            if (parser_islands_isl_punct(home, e, "(")) depth++;
+            else if (parser_islands_isl_punct(home, e, ")") && depth) depth--;
+            else if (!depth && (parser_islands_isl_punct(home, e, ";") || parser_islands_isl_punct(home, e, ",") || parser_islands_isl_punct(home, e, "[") || parser_islands_isl_punct(home, e, "}"))) break;
+        }
+        if (e >= m->end || e < at + 2 || !parser_islands_isl_ident(home, e - 1)) continue;
+        for (e--; e > at && parser_islands_isl_punct(home, e - 1, "*"); e--) {}
+        if (e > at) n = parser_islands_isl_instances_in(c, parser_islands_isl_kt_from_home(c, home, parser_islands_isl_range_text(home, (Range){ at, e }), inst), found, n, cap, 0);
+    }
+    return n;
+}
+
+
+
 
 
 
@@ -1192,15 +1212,17 @@ static void parser_islands_close_instances(Ctx *c) {
         if (!home || home == a) continue;
         for (size_t i = 0; i < home->nodes.len; i++) {
             const KAstNode *fn = parser_islands_isl_node_at(home, i);
-            if (fn->kind != K_AST_FUNCTION) continue;
+            bool fields = fn->kind == K_AST_MODIFIER && fn->name_first < fn->name_end && k_symtab_same_name(parser_islands_isl_tok(home, fn->name_first), k->name);
+            if (fn->kind != K_AST_FUNCTION && !fields) continue;
             Param p[K_PARAMS_MAX];
-            size_t np = parser_islands_isl_params_of(home, fn, p, K_PARAMS_MAX, NULL);
+            size_t np = fields ? 0 : parser_islands_isl_params_of(home, fn, p, K_PARAMS_MAX, NULL);
             if (np == SIZE_MAX || (np && p[0].is_protocol)) continue;
             const char *cause = NULL;
-            if (!parser_islands_isl_verb_available(c, home, fn, inst[q], &cause)) continue;
+            if (!fields && !parser_islands_isl_verb_available(c, home, fn, inst[q], &cause)) continue;
             int pinned = c->type_count;
             int found[16];
-            size_t nf = parser_islands_isl_instances_in(c, parser_islands_isl_ret_type(c, home, fn, inst[q]), found, 0, 16, 0);
+            size_t nf = fields ? parser_islands_modifier_instances(c, home, fn, inst[q], found, 16)
+                               : parser_islands_isl_instances_in(c, parser_islands_isl_ret_type(c, home, fn, inst[q]), found, 0, 16, 0);
             for (size_t m = 0; m < np; m++) {
                 if (p[m].is_type || p[m].is_array) continue;
                 Range r = parser_islands_isl_param_type(home, &p[m]);
@@ -1242,7 +1264,7 @@ static void parser_islands_close_instances(Ctx *c) {
                 origin[count] = K_CLOSURE_VERB;
                 from[count] = (int)q;
                 verb[count] = parser_islands_isl_tok(home, fn->name_first);
-                arity[count] = np;
+                arity[count] = fields ? SIZE_MAX : np;
                 inst[count++] = t;
             }
         }
@@ -5320,7 +5342,8 @@ static void parser_islands_isl_struct_fields(Ctx *c, const KAstNode *n) {
         size_t at = i;
         while (parser_islands_isl_word(a, at, "const") || parser_islands_isl_word(a, at, "volatile")) at++;
         if (parser_islands_isl_word(a, at, "struct") || parser_islands_isl_word(a, at, "union") || parser_islands_isl_word(a, at, "enum")) at++;
-        if (!parser_islands_isl_ident(a, at) || parser_islands_isl_word(a, at, "array")) continue;
+        if (parser_islands_isl_word(a, at, "array")) at++;
+        if (!parser_islands_isl_ident(a, at)) continue;
         parser_islands_specifier_island(c, at);
     }
 }

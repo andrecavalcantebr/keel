@@ -83,7 +83,7 @@ pub inline void reset(invalidates pool *p) {
 // checked in debug, like `buffer.ptr` (spec §5.9, rule 4): an index outside
 // `cap`, or a generation that does not match the slot's, is `entity` that
 // never came from this `pool` or no longer does.
-pub inline child T *ptr(parent pool *p, entity e) {
+pub inline child T *ptr(parent const pool *p, entity e) {
     check_region(p);
     KEEL_CHECK(e.index < p->cap && e.gen == p->gen[e.index], "entity-generation-mismatch");
     return &p->data[e.index];
@@ -93,7 +93,7 @@ pub inline child T *ptr(parent pool *p, entity e) {
 // abort (spec §5.9, rule 4) — so the region check here cannot be the
 // `debug`-only `check_region`: `at` promises no UB in release either, and
 // folds both checks into the one condition, still O(1).
-pub inline outcome T at(parent pool *p, entity e) {
+pub inline outcome T at(parent const pool *p, entity e) {
     outcome T r = {0};
     if (p->stamp == arena.generation(p->owner) && e.index < p->cap && e.gen == p->gen[e.index])
         return outcome.win(r, p->data[e.index]);

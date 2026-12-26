@@ -75,6 +75,7 @@
 
 
 
+
 static bool emit_parallels_word(const KAst *ast, size_t i, const char *s) {
     return i < ast->tokens.len && emit_shared_text_is(emit_shared_tok(ast, i), s);
 }
@@ -233,6 +234,7 @@ static bool emit_parallels_analyze(Emit *e, const KAst *ast, const KIsland *is, 
     for (size_t i = fn->first + 1; i < p->kw && !found; i++) {
         KToken x = emit_shared_tok(ast, i);
         if (x.len != c.len || memcmp(x.ptr, c.ptr, c.len) != 0) continue;
+        p->is_const = emit_common_const_declared(ast, fn->first, i);
         if (emit_parallels_word(ast, i - 1, "*")) { p->by_pointer = true; found = true; }
         else if (emit_parallels_ident(ast, i - 1)) { p->by_pointer = false; found = true; }
     }
@@ -352,6 +354,7 @@ void emit_parallels_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t
             q = LIT(w, q, " };\n");
             q = emit_parallels_spaces(w, q, ind_n);
             q = LIT(w, q, "{   ");
+            if (p.is_const) q = LIT(w, q, "const ");
             q = emit_parallels_put(w, q, p.sym, p.sym_len);
             q = LIT(w, q, " *keel__c");
             q = emit_parallels_put_uint(w, q, N);

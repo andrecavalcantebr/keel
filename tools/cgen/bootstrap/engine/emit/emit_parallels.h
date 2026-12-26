@@ -4,19 +4,19 @@
 
 #include "emit/emit_parallels.type.h"
 
-#line 255 "emit/parallels.k"
+#line 257 "emit/parallels.k"
 bool emit_parallels_handles_parallel(Emit *e, const KIsland *is);
-#line 281 "emit/parallels.k"
+#line 283 "emit/parallels.k"
 bool emit_parallels_parallel_worker_target(const KAst *ast, size_t token, KEmJump *out);
-#line 318 "emit/parallels.k"
+#line 320 "emit/parallels.k"
 void emit_parallels_edits_parallel(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-#line 474 "emit/parallels.k"
+#line 477 "emit/parallels.k"
 size_t emit_parallels_parallel_cut(const KAst *ast, size_t a, size_t b);
-#line 485 "emit/parallels.k"
+#line 488 "emit/parallels.k"
 bool emit_parallels_handles_worker_exit(const KAst *ast, const KIsland *is);
-#line 492 "emit/parallels.k"
+#line 495 "emit/parallels.k"
 void emit_parallels_edits_worker_exit(Emit *e, const KAstNode *fn, size_t a, size_t b, Edit *ed, size_t *cnt);
-#line 537 "emit/parallels.k"
+#line 540 "emit/parallels.k"
 bool emit_parallels_parallel_interrupted(Emit *e, const KIsland *is, size_t a, size_t b, Edit *ed, size_t *cnt);
 
 #endif /* EMIT_EMIT_PARALLELS_H */

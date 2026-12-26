@@ -44,11 +44,11 @@ pub inline bitbuffer of(u8 *p, size_t n) {
     return (bitbuffer){ p ? n : 0, p ? n : 0, p };
 }
 
-pub inline size_t length(bitbuffer *b) { return b->len; }
-pub inline size_t capacity(bitbuffer *b) { return b->cap; }
-pub inline size_t bytes(bitbuffer *b) { return bits.bytes(b->cap, W); }
+pub inline size_t length(const bitbuffer *b) { return b->len; }
+pub inline size_t capacity(const bitbuffer *b) { return b->cap; }
+pub inline size_t bytes(const bitbuffer *b) { return bits.bytes(b->cap, W); }
 
-pub inline T get(bitbuffer *b, size_t i) {
+pub inline T get(const bitbuffer *b, size_t i) {
     KEEL_CHECK(i < b->len, "index-out-of-length");
     return (T)bits.read(b->words, i * W, W);
 }
@@ -77,29 +77,29 @@ pub inline outcome T pop(bitbuffer *b) {
 pub inline void clear(bitbuffer *b) { b->len = 0; }
 
 // the only accessor checked in release (spec §5.8).
-pub inline outcome T at(bitbuffer *b, size_t i) {
+pub inline outcome T at(const bitbuffer *b, size_t i) {
     outcome T r = {0};
     return i < b->len ? outcome.win(r, (T)bits.read(b->words, i * W, W)) : outcome.none(r);
 }
 
 // slicing is a memory verb, not a view verb (rationale, "Memória e visão").
-pub inline child bitslice.bitslice(W) T as_slice(parent bitbuffer *b) {
+pub inline child bitslice.bitslice(W) T as_slice(parent const bitbuffer *b) {
     return (bitslice.bitslice(W) T){ b->len, 0, b->words };
 }
 
-pub inline child bitslice.bitslice(W) T as_slice(parent bitbuffer *b, size_t a, size_t c) {
+pub inline child bitslice.bitslice(W) T as_slice(parent const bitbuffer *b, size_t a, size_t c) {
     if (c > b->len) c = b->len;
     if (a > c) a = c;
     size_t pos = a * W;
     return (bitslice.bitslice(W) T){ c - a, pos & 7, b->words + (pos >> 3) };
 }
 
-pub inline child bitslice.bitslice(W) T as_slice(parent bitbuffer *b, range r) {
+pub inline child bitslice.bitslice(W) T as_slice(parent const bitbuffer *b, range r) {
     return as_slice(b, r.first, r.limit);
 }
 
 // allocates in `a`, copies the source's length (spec §5.8); the arena's memory is never const.
-pub inline child outcome bitbuffer clone(parent arena *a, bitbuffer *b) {
+pub inline child outcome bitbuffer clone(parent arena *a, const bitbuffer *b) {
     outcome bitbuffer r = {0};
     u8 *data = arena.alloc(a, u8, bits.bytes(b->cap, W));
     if (!data) return outcome.none(r);
@@ -109,6 +109,6 @@ pub inline child outcome bitbuffer clone(parent arena *a, bitbuffer *b) {
 }
 
 // `k` disjoint parts covering the container; see `bitslice.partition`.
-pub inline child bitslice.bitslice(W) T partition(parent bitbuffer *b, size_t k, size_t w) {
+pub inline child bitslice.bitslice(W) T partition(parent const bitbuffer *b, size_t k, size_t w) {
     return bitslice.partition(as_slice(b), k, w);
 }

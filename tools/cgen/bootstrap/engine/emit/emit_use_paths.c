@@ -183,6 +183,42 @@ static size_t emit_use_paths_aggregate_of(const KAst *ast, keel_slice_char mod, 
 
 
 
+
+static size_t emit_use_paths_alias_of(const KAst *m, keel_slice_char mod, const KAstNode *n, char *out, size_t cap, int depth) {
+    size_t k = n->first + (emit_shared_is_visibility(emit_shared_tok(m, n->first)) ? 1 : 0);
+    if (!emit_shared_text_is(emit_shared_tok(m, k), "typedef") || n->name_first < k + 2) return 0;
+    if (!emit_shared_text_is(emit_shared_tok(m, n->name_first + 1), ";")) return 0;
+    size_t at = 0;
+    for (size_t j = ++k; j < n->name_first; j++) {
+        KToken t = emit_shared_tok(m, j);
+        keel_slice_char word = { t.len, (char *)t.ptr };
+        static const char *const PLAIN[] = { "*", "const", "volatile", "signed", "unsigned", "short", "int", "long", "float", "double" };
+        bool plain = names_primitive(word) != NULL;
+        for (size_t q = 0; q < sizeof PLAIN / sizeof *PLAIN && !plain; q++) plain = emit_shared_text_is(t, PLAIN[q]);
+        if (!plain) {
+            if (n->name_first != k + 1 || depth == 0) return 0;
+            for (size_t q = 0; q < m->nodes.len; q++) {
+                const KAstNode *d = keel_buffer_KAstNode_ptr(&m->nodes, q);
+                if (d->kind != K_AST_TYPE || d == n || d->name_first >= d->name_end) continue;
+                KToken x = emit_shared_tok(m, d->name_first);
+                if (x.len != t.len || memcmp(x.ptr, t.ptr, t.len) != 0) continue;
+                size_t al = emit_use_paths_aggregate_of(m, mod, d, out, cap);
+                return al ? al : emit_use_paths_alias_of(m, mod, d, out, cap, depth - 1);
+            }
+            return 0;
+        }
+        if (at + t.len + 1 > cap) return 0;
+        if (at) out[at++] = ' ';
+        memcpy(out + at, t.ptr, t.len);
+        at += t.len;
+    }
+    return at;
+}
+
+
+
+
+
 size_t emit_use_paths_declared_ahead(const KAst *ast, const char *sym, size_t len, char *out, size_t cap) {
     for (size_t c = 0; c < ast->closure.len; c++) {
         const KClosure *k = keel_buffer_KClosure_ptr(&ast->closure, c);
@@ -207,7 +243,10 @@ size_t emit_use_paths_declared_ahead(const KAst *ast, const char *sym, size_t le
             if (n->kind != K_AST_TYPE || n->name_first >= n->name_end || emit_generic_generic_out(m, n)) continue;
             KToken t = emit_shared_tok(m, n->name_first);
             ml = emit_mangle_decl(mods[q]->name, (keel_slice_char){ t.len, (char *)t.ptr }, true, (keel_slice_char){ sizeof ms, ms });
-            if (ml == len && memcmp(ms, sym, len) == 0) return emit_use_paths_aggregate_of(m, mods[q]->name, n, out, cap);
+            if (ml == len && memcmp(ms, sym, len) == 0) {
+                size_t al = emit_use_paths_aggregate_of(m, mods[q]->name, n, out, cap);
+                return al ? al : emit_use_paths_alias_of(m, mods[q]->name, n, out, cap, 8);
+            }
         }
     }
     return 0;

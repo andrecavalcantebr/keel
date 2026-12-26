@@ -60,18 +60,18 @@ a marca *(desde X.Y.Z)* com a linha no `CHANGELOG.md`.
 
 **Achado fechado sai desta pasta**, no commit do conserto: o arquivo e a linha são
 apagados. Quem guarda a história é o `CHANGELOG.md`, o caso do golden ou o teste, e
-o git. A próxima letra livre é **Q**; letra usada não se repete.
+o git. A próxima letra livre é **R**; letra usada não se repete.
 
 ## Abertos
 
 | Achado | Tipo | Falta |
 | :-- | :-- | :-- |
 | [G](G-macro-de-recursos-tarde-demais.md): macro de teste de recursos sai tarde demais | emissor | estudo futuro |
-| [H](H-tipo-e-conteiner-no-mesmo-modulo.md): `typedef` de escalar e contêiner dele no mesmo módulo | C inválido, sem aviso | decisão |
-| [I](I-buffer-const.md): verbos de leitura de `keel.buffer` e contêiner `const` | base | decisão |
+| [H](H-tipo-e-conteiner-no-mesmo-modulo.md): `tags` ou `enum` e contêiner dele no mesmo módulo | C inválido, sem aviso | decisão |
 | [K](K-construcao-sobre-campo.md): `foreach` e `walk` sobre contêiner num campo ou numa expressão | limite do emissor | conserto |
 | [N](N-tempo-de-geracao.md): tempo de geração | desempenho | perfil |
 | [P](P-genericos-diagnostico-perdido.md): erro no corpo de um genérico chega cru ao C | sem diagnóstico | conserto |
+| [Q](Q-campo-ponteiro-a-funcao.md): parâmetro de um campo ponteiro a função não é traduzido | C inválido, sem aviso | conserto |
 
 ## Recusados, adiados ou não reproduzidos
 
